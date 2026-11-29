@@ -1,105 +1,28 @@
+import { checkDeadline, createDeadline } from '@do-epub-studio/shared';
 import type { MediaOverlayClip, MediaOverlaySequence, MediaOverlayManifest } from './epub-types';
+import {
+  MAX_SMIL_BYTES,
+  MAX_CLIPS_PER_SEQUENCE,
+  MAX_CLIP_DURATION_SECONDS,
+  MediaOverlayError,
+  normalizePublicationPath,
+  parseSmilClock,
+  createSmilClip,
+  injectEpubNamespaceLinear,
+  parseSmilHeadlessFallback,
+} from './media-overlay-smil';
 
-/** Maximum allowed SMIL document size in bytes (1 MiB) */
-export const MAX_SMIL_BYTES = 1024 * 1024;
+export {
+  MAX_SMIL_BYTES,
+  MAX_CLIPS_PER_SEQUENCE,
+  MAX_CLIP_DURATION_SECONDS,
+  MediaOverlayError,
+  normalizePublicationPath,
+  parseSmilClock,
+};
 
-/** Maximum allowed clips per sequence to prevent resource exhaustion */
-export const MAX_CLIPS_PER_SEQUENCE = 5_000;
+const DEFAULT_SMIL_TIMEOUT_MS = 5_000;
 
-/** Maximum allowed duration for a single clip in seconds (4 hours) */
-export const MAX_CLIP_DURATION_SECONDS = 14_400;
-
-export class MediaOverlayError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'MediaOverlayError';
-  }
-}
-
-/**
- * Normalizes a path relative to a base directory inside the publication archive.
- * Rejects absolute URLs, protocols, Windows drive letters, and traversal escaping the root.
- */
-export function normalizePublicationPath(baseDir: string, relativePath: string): string {
-  const trimmed = relativePath.trim();
-  if (!trimmed) throw new MediaOverlayError('Empty resource path');
-  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) || trimmed.startsWith('//')) {
-    throw new MediaOverlayError(`Remote resources are forbidden: ${trimmed}`);
-  }
-  if (/^[a-zA-Z]:/.test(trimmed)) {
-    throw new MediaOverlayError(`Absolute drive paths are forbidden: ${trimmed}`);
-  }
-  const hashIdx = trimmed.indexOf('#');
-  const pathPart = hashIdx >= 0 ? trimmed.slice(0, hashIdx) : trimmed;
-  const fragmentPart = hashIdx >= 0 ? trimmed.slice(hashIdx) : '';
-  const combined = pathPart.startsWith('/')
-    ? pathPart.split('/').filter(Boolean)
-    : [
-        ...(baseDir ? baseDir.split('/').filter(Boolean) : []),
-        ...pathPart.split('/').filter(Boolean),
-      ];
-  const resolved: string[] = [];
-  for (const seg of combined) {
-    if (seg === '.' || !seg) continue;
-    if (seg === '..') {
-      if (resolved.length === 0) {
-        throw new MediaOverlayError(`Path traverses above archive root: ${relativePath}`);
-      }
-      resolved.pop();
-    } else {
-      resolved.push(seg);
-    }
-  }
-  const normalized = resolved.join('/');
-  return fragmentPart ? `${normalized}${fragmentPart}` : normalized;
-}
-
-/**
- * Parses SMIL 3.0 / EPUB 3 Clock Values into seconds.
- * Supports:
- *  - Full clock: "01:02:03" or "01:02:03.456"
- *  - Partial clock: "02:03" or "02:03.456"
- *  - Timecount with units: "10s", "250ms", "1.5min", "2h", "10"
- */
-export function parseSmilClock(value: string | null | undefined): number {
-  if (!value) return 0;
-  const trimmed = value.trim();
-  if (!trimmed) return 0;
-  if (trimmed.startsWith('-')) {
-    throw new MediaOverlayError(`Negative clock value forbidden: ${value}`);
-  }
-  if (trimmed.includes(':')) {
-    const parts = trimmed.split(':');
-    if (parts.length === 3) {
-      const [h, m, s] = [Number(parts[0]), Number(parts[1]), Number(parts[2])];
-      if (isNaN(h) || isNaN(m) || isNaN(s) || h < 0 || m < 0 || m >= 60 || s < 0 || s >= 60) {
-        throw new MediaOverlayError(`Invalid full clock value: ${value}`);
-      }
-      return h * 3600 + m * 60 + s;
-    } else if (parts.length === 2) {
-      const [m, s] = [Number(parts[0]), Number(parts[1])];
-      if (isNaN(m) || isNaN(s) || m < 0 || s < 0 || s >= 60) {
-        throw new MediaOverlayError(`Invalid partial clock value: ${value}`);
-      }
-      return m * 60 + s;
-    }
-    throw new MediaOverlayError(`Malformed clock value: ${value}`);
-  }
-  const match = /^([0-9]+(?:\.[0-9]+)?)\s*(ms|s|min|h)?$/i.exec(trimmed);
-  if (!match || !match[1]) throw new MediaOverlayError(`Malformed timecount clock value: ${value}`);
-  const count = parseFloat(match[1]);
-  const unit = (match[2] ?? 's').toLowerCase();
-  const multiplier = unit === 'ms' ? 0.001 : unit === 'min' ? 60 : unit === 'h' ? 3600 : 1;
-  const seconds = count * multiplier;
-  if (!isFinite(seconds) || seconds < 0) {
-    throw new MediaOverlayError(`Invalid computed clock seconds: ${value}`);
-  }
-  return seconds;
-}
-
-/**
- * Extracts directory name from a publication-relative path.
- */
 function getDirectory(filePath: string): string {
   const lastSlash = filePath.lastIndexOf('/');
   return lastSlash >= 0 ? filePath.slice(0, lastSlash) : '';
@@ -108,37 +31,8 @@ function getDirectory(filePath: string): string {
 export interface ParseSmilOptions {
   maxClips?: number;
   maxDuration?: number;
-}
-
-function createClip(
-  smilDir: string,
-  parId: string | undefined,
-  rawTextSrc: string,
-  rawAudioSrc: string,
-  rawBegin: string | null | undefined,
-  rawEnd: string | null | undefined,
-  maxDuration: number,
-): MediaOverlayClip {
-  const textHref = normalizePublicationPath(smilDir, rawTextSrc);
-  const audioSrc = normalizePublicationPath(smilDir, rawAudioSrc);
-  const hashIdx = textHref.indexOf('#');
-  const elementId = hashIdx >= 0 ? textHref.slice(hashIdx + 1) : undefined;
-  const clipBegin = parseSmilClock(rawBegin);
-  const clipEnd = rawEnd ? parseSmilClock(rawEnd) : clipBegin;
-
-  if (clipEnd < clipBegin) {
-    throw new MediaOverlayError(
-      `clipEnd (${clipEnd}) cannot be less than clipBegin (${clipBegin})`,
-    );
-  }
-  const duration = Math.round((clipEnd - clipBegin) * 1_000_000) / 1_000_000;
-  if (duration > maxDuration) {
-    throw new MediaOverlayError(
-      `Clip duration (${duration}s) exceeds maximum allowed (${maxDuration}s)`,
-    );
-  }
-
-  return { id: parId, textHref, elementId, audioSrc, clipBegin, clipEnd, duration };
+  timeoutMs?: number;
+  traceId?: string;
 }
 
 /**
@@ -160,51 +54,48 @@ export function parseSmilDocument(
 
   const maxClips = options?.maxClips ?? MAX_CLIPS_PER_SEQUENCE;
   const maxDuration = options?.maxDuration ?? MAX_CLIP_DURATION_SECONDS;
+  const timeoutMs = options?.timeoutMs ?? DEFAULT_SMIL_TIMEOUT_MS;
+  const deadline = createDeadline(timeoutMs);
+  checkDeadline(deadline, 'smil-parse', timeoutMs, options?.traceId);
   const smilDir = getDirectory(smilPath);
 
-  // Parse using DOMParser when available, with regex fallback for headless environments
   const clips: MediaOverlayClip[] = [];
   let seqId: string | undefined;
   let textRef: string | undefined;
 
-  let normalizedXml = smilXml;
-  if (normalizedXml.includes('epub:') && !normalizedXml.includes('xmlns:epub')) {
-    normalizedXml = normalizedXml.replace(
-      /<smil\b([^>]*)>/i,
-      '<smil$1 xmlns:epub="http://www.idpf.org/2007/ops">',
-    );
-  }
+  const normalizedXml =
+    smilXml.includes('epub:') && !smilXml.includes('xmlns:epub')
+      ? injectEpubNamespaceLinear(smilXml)
+      : smilXml;
 
   let parsedWithDom = false;
   if (typeof DOMParser !== 'undefined') {
     const parser = new DOMParser();
     const doc = parser.parseFromString(normalizedXml, 'application/xml');
-    const parserError = doc.querySelector('parsererror');
-    if (!parserError) {
+    if (!doc.querySelector('parsererror')) {
       parsedWithDom = true;
       const seqElem = doc.querySelector('seq');
       if (seqElem) {
         seqId = seqElem.getAttribute('id') ?? undefined;
         const rawTextRef =
           seqElem.getAttribute('epub:textref') ?? seqElem.getAttribute('textref') ?? undefined;
-        if (rawTextRef) {
-          textRef = normalizePublicationPath(smilDir, rawTextRef);
-        }
+        if (rawTextRef) textRef = normalizePublicationPath(smilDir, rawTextRef);
       }
 
-      const parElements = doc.querySelectorAll('par');
-      for (const par of Array.from(parElements)) {
+      const parElements = Array.from(doc.querySelectorAll('par'));
+      for (let i = 0; i < parElements.length; i++) {
+        if ((i & 63) === 0) checkDeadline(deadline, 'smil-parse', timeoutMs, options?.traceId);
         if (clips.length >= maxClips) {
           throw new MediaOverlayError(`Clip count exceeds maximum allowed (${maxClips})`);
         }
-        const textNode = par.querySelector('text');
-        const audioNode = par.querySelector('audio');
-        const rawTextSrc = textNode?.getAttribute('src');
+        const par = parElements[i];
+        const rawTextSrc = par?.querySelector('text')?.getAttribute('src');
+        const audioNode = par?.querySelector('audio');
         const rawAudioSrc = audioNode?.getAttribute('src');
-        if (!audioNode || !rawTextSrc || !rawAudioSrc) continue;
+        if (!par || !audioNode || !rawTextSrc || !rawAudioSrc) continue;
 
         clips.push(
-          createClip(
+          createSmilClip(
             smilDir,
             par.getAttribute('id') ?? undefined,
             rawTextSrc,
@@ -218,51 +109,20 @@ export function parseSmilDocument(
     }
   }
   if (!parsedWithDom) {
-    const seqMatch = /<seq\b([^>]*)>/i.exec(smilXml);
-    if (seqMatch && seqMatch[1]) {
-      const attrs = seqMatch[1];
-      const idMatch = /\bid=["']([^"']+)["']/i.exec(attrs);
-      if (idMatch?.[1]) seqId = idMatch[1];
-      const trMatch = /\b(?:epub:)?textref=["']([^"']+)["']/i.exec(attrs);
-      if (trMatch?.[1]) textRef = normalizePublicationPath(smilDir, trMatch[1]);
-    }
-
-    const parRegex = /<par\b([^>]*)>([\s\S]*?)<\/par>/gi;
-    let parMatch: RegExpExecArray | null;
-    while ((parMatch = parRegex.exec(smilXml)) !== null) {
-      if (clips.length >= maxClips) {
-        throw new MediaOverlayError(`Clip count exceeds maximum allowed (${maxClips})`);
-      }
-      const parAttrs = parMatch[1];
-      const parBody = parMatch[2];
-      if (!parAttrs || !parBody) continue;
-      const idMatch = /\bid=["']([^"']+)["']/i.exec(parAttrs);
-      const textMatch = /<text\b[^>]*\bsrc=["']([^"']+)["'][^>]*\/?>/i.exec(parBody);
-      const audioMatch = /<audio\b([^>]*)\/?>/i.exec(parBody);
-      if (!textMatch?.[1] || !audioMatch?.[1]) continue;
-
-      const audioAttrs = audioMatch[1];
-      const srcMatch = /\bsrc=["']([^"']+)["']/i.exec(audioAttrs);
-      if (!srcMatch?.[1]) continue;
-
-      const beginMatch = /\bclipBegin=["']([^"']+)["']/i.exec(audioAttrs);
-      const endMatch = /\bclipEnd=["']([^"']+)["']/i.exec(audioAttrs);
-
-      clips.push(
-        createClip(
-          smilDir,
-          idMatch?.[1],
-          textMatch[1],
-          srcMatch[1],
-          beginMatch?.[1] ?? null,
-          endMatch?.[1] ?? null,
-          maxDuration,
-        ),
-      );
-    }
+    const fallback = parseSmilHeadlessFallback(
+      smilXml,
+      smilDir,
+      maxClips,
+      maxDuration,
+      deadline,
+      timeoutMs,
+      options?.traceId,
+    );
+    seqId = fallback.seqId;
+    textRef = fallback.textRef;
+    clips.push(...fallback.clips);
   }
 
-  // Total duration is sum of non-overlapping clips or highest clipEnd
   let totalDuration = 0;
   for (const c of clips) {
     if (c.clipEnd > totalDuration) {
@@ -270,13 +130,7 @@ export function parseSmilDocument(
     }
   }
 
-  return {
-    id: seqId,
-    textRef,
-    smilPath,
-    clips,
-    totalDuration,
-  };
+  return { id: seqId, textRef, smilPath, clips, totalDuration };
 }
 
 /**
@@ -358,7 +212,7 @@ export async function extractMediaOverlays(book: unknown): Promise<MediaOverlayM
         for (const c of candidates) {
           smilXml = await bookCandidate.archive.getText(c);
           if (smilXml) {
-            smilArchivePath = c.replace(/^\//, '');
+            smilArchivePath = c.startsWith('/') ? c.slice(1) : c;
             break;
           }
         }
@@ -376,7 +230,7 @@ export async function extractMediaOverlays(book: unknown): Promise<MediaOverlayM
     try {
       const sequence = parseSmilDocument(smilXml, smilArchivePath);
       if (sequence.clips.length > 0) {
-        const normHref = it.href ? it.href.replace(/^\//, '') : '';
+        const normHref = it.href ? (it.href.startsWith('/') ? it.href.slice(1) : it.href) : '';
         sequencesByChapter[normHref] = sequence;
         const filename = normHref.split('/').pop();
         if (filename && filename !== normHref) {
