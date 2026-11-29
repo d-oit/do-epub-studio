@@ -114,13 +114,38 @@ STUB
     [[ "$output" == *"INCONCLUSIVE"* ]]
 }
 
-@test "ignores explicitly opted-out non-required checks while preserving failure detection" {
+@test "ignores explicitly opted-out pending checks while still failing if an ignored check fails" {
     export FAKE_CHECKS='[{"name":"ci","state":"SUCCESS","bucket":"pass"},{"name":"UI Tests","state":"PENDING","bucket":"pending"}]'
     ATOMIC_COMMIT_IGNORED_CHECKS="UI Tests" run "$VERIFY" 1 1800
     [ "$status" -eq 0 ]
     [[ "$output" == *"1 ignored"* ]]
 
-    export FAKE_CHECKS='[{"name":"ci","state":"FAILURE","bucket":"fail"},{"name":"UI Tests","state":"PENDING","bucket":"pending"}]'
+    export FAKE_CHECKS='[{"name":"ci","state":"SUCCESS","bucket":"pass"},{"name":"UI Tests","state":"FAILURE","bucket":"fail"}]'
     ATOMIC_COMMIT_IGNORED_CHECKS="UI Tests" run "$VERIFY" 1 1800
     [ "$status" -eq 1 ]
+}
+
+@test "parses valid JSON from gh pr checks even on exit 1 (failed) or exit 8 (pending)" {
+    cat > "$STUB_DIR/gh" <<'STUB'
+#!/usr/bin/env bash
+case "$1 $2" in
+    "pr checks")
+        printf '%s\n' "${FAKE_CHECKS:-[]}"
+        exit "${FAKE_GH_EXIT:-0}"
+        ;;
+    "pr view") printf '%s\n' "https://example.test/pull/1" ;;
+    *)         printf '%s\n' "" ;;
+esac
+STUB
+    chmod +x "$STUB_DIR/gh"
+
+    export FAKE_CHECKS='[{"name":"ci","state":"FAILURE","bucket":"fail"}]'
+    export FAKE_GH_EXIT=1
+    ATOMIC_COMMIT_MAX_GH_ERRORS=1 run "$VERIFY" 1 1800
+    [ "$status" -eq 1 ]
+
+    export FAKE_CHECKS='[{"name":"ci","state":"SUCCESS","bucket":"pass"},{"name":"UI Tests","state":"PENDING","bucket":"pending"}]'
+    export FAKE_GH_EXIT=8
+    ATOMIC_COMMIT_MAX_GH_ERRORS=1 ATOMIC_COMMIT_IGNORED_CHECKS="UI Tests" run "$VERIFY" 1 1800
+    [ "$status" -eq 0 ]
 }

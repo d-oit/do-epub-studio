@@ -124,7 +124,10 @@ while true; do
     : > "$GH_ERR_FILE"
     GH_EXIT=0
     CHECKS_JSON=$(timeout "$GH_CALL_TIMEOUT" gh pr checks "$PR_NUMBER" "${GH_REPO_ARGS[@]}" --json name,state,bucket 2>"$GH_ERR_FILE") || GH_EXIT=$?
-    if [[ $GH_EXIT -ne 0 ]]; then
+    # `gh pr checks` exits 8 when checks are pending and 1 when a check failed,
+    # while still printing valid JSON to stdout. Only treat non-zero exits as
+    # transport/auth errors when stdout is not a valid JSON array.
+    if [[ $GH_EXIT -ne 0 ]] && ! jq -e 'type == "array"' >/dev/null 2>&1 <<<"$CHECKS_JSON"; then
         GH_ERR_TEXT=$(tr '\n' ' ' < "$GH_ERR_FILE" | sed -E 's/[[:space:]]+/ /g; s/^ //; s/ $//')
         CONSECUTIVE_GH_ERRORS=$((CONSECUTIVE_GH_ERRORS + 1))
         warn "gh pr checks exited $GH_EXIT (${CONSECUTIVE_GH_ERRORS}/${MAX_GH_ERRORS}): ${GH_ERR_TEXT:-no stderr}"
@@ -147,7 +150,7 @@ while true; do
 
     while IFS='|' read -r name state bucket; do
         [[ -z "$name" ]] && continue
-        if is_ignored_check "$name"; then
+        if is_ignored_check "$name" && [[ "$bucket" == "pending" || "$bucket" == "skipping" ]]; then
             IGNORED_COUNT=$((IGNORED_COUNT + 1))
             continue
         fi
