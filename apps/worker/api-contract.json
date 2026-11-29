@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-22T06:37:17.735Z",
+  "generatedAt": "2026-11-29T19:46:37.284Z",
   "routes": [
     {
       "path": "/api/admin/account/mfa/passkey/:id",
@@ -3484,7 +3484,8 @@
           "properties": {
             "bookSlug": {
               "type": "string",
-              "maxLength": 255
+              "maxLength": 255,
+              "pattern": "^[a-zA-Z0-9._-]+$"
             },
             "email": {
               "type": "string",

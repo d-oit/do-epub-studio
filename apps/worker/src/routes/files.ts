@@ -4,10 +4,18 @@ import { SignedUrlSchema } from '@do-epub-studio/schema';
 import type { Env } from '../lib/env';
 import { queryFirst } from '../db/client';
 import { verifySignedUrlExpiry, verifySignedUrlSignature } from '../storage/signed-url';
-import { createRequestContext, logRequestEnd, withTraceHeaders } from '../lib/observability';
+import {
+  createRequestContext,
+  logRequestEnd,
+  withTraceHeaders,
+  type RequestContext,
+} from '../lib/observability';
 import { NotFoundError, ForbiddenError } from '../lib/http-errors';
 
-export const filesRouter = new Hono<{ Bindings: Env }>();
+export const filesRouter = new Hono<{
+  Bindings: Env;
+  Variables: { requestContext?: RequestContext };
+}>();
 
 filesRouter.get('/:bookId/:remainder{.+}', zValidator('query', SignedUrlSchema), async (c) => {
   const bookId = c.req.param('bookId');
@@ -48,7 +56,7 @@ filesRouter.get('/:bookId/:remainder{.+}', zValidator('query', SignedUrlSchema),
   object.writeHttpMetadata(headers);
   headers.set('etag', object.httpEtag);
 
-  const ctx = createRequestContext(c.req.raw);
+  const ctx = c.get('requestContext') ?? createRequestContext(c.req.raw);
   logRequestEnd(ctx, 200, {
     route: '/files/:bookId/:remainder',
     assetType: object.httpMetadata?.contentType || 'unknown',

@@ -101,7 +101,7 @@ accessRouter.post('/recovery-request', zValidator('json', RecoveryRequestSchema)
         traceId,
         bookId: book.id,
       });
-      const recoveryUrl = `${c.env.APP_BASE_URL}/login?book=${bookSlug}&token=${token}`;
+      const recoveryUrl = `${c.env.APP_BASE_URL}/login?book=${encodeURIComponent(book.slug)}&token=${encodeURIComponent(token)}`;
 
       const transport = createEmailTransport(c.env);
       // Fire-and-forget: don't let the response latency reveal account existence

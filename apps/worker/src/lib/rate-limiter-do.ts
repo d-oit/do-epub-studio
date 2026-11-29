@@ -17,6 +17,16 @@ const DEFAULT_CONFIG: RateLimitConfig = {
   windowMs: 60_000,
 };
 
+const MAX_REQUESTS_CAP = 100_000;
+const MAX_WINDOW_MS = 86_400_000; // 24h
+
+function parsePositiveInt(raw: string | null, fallback: number, max: number): number {
+  if (raw === null || raw.trim() === '') return fallback;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) return fallback;
+  return Math.min(Math.floor(parsed), max);
+}
+
 export class RateLimiterDO extends DurableObject {
   async alarm(): Promise<void> {
     const now = Date.now();
@@ -51,13 +61,15 @@ export class RateLimiterDO extends DurableObject {
       const key = checkMatch[1];
       const scope = checkMatch[2];
       if (!key || !scope) return new Response('Not found', { status: 404 });
-      const maxRequests = parseInt(
-        url.searchParams.get('maxRequests') ?? String(DEFAULT_CONFIG.maxRequests),
-        10,
+      const maxRequests = parsePositiveInt(
+        url.searchParams.get('maxRequests'),
+        DEFAULT_CONFIG.maxRequests,
+        MAX_REQUESTS_CAP,
       );
-      const windowMs = parseInt(
-        url.searchParams.get('windowMs') ?? String(DEFAULT_CONFIG.windowMs),
-        10,
+      const windowMs = parsePositiveInt(
+        url.searchParams.get('windowMs'),
+        DEFAULT_CONFIG.windowMs,
+        MAX_WINDOW_MS,
       );
       return this.handleCheck(key, scope, { maxRequests, windowMs });
     }
