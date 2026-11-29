@@ -1,6 +1,6 @@
 # GOAP-276: Benchmark adoption — github-template-ai-agents + do-harness
 
-**Status:** IN PROGRESS (Phase 0 remediation 7/7 DONE; **Phase 1 COMPLETE 2026-10-17** — release set, release preflight, `--record`, gate sensors, release-notes shape enforcement, Rationalizations + Red Flags in all 42 SKILL.md, untrusted-ingest sink lint, and the CI-enforced completion contract (ADR-1008) DONE, with dropped-PR detection advisory by decision; Phase 2 version-propagation DONE 2026-10-18, duplicate-PR pre-flight guard DONE 2026-10-20, `act` local rehearsal DONE 2026-10-21, and the agent-level eval lift recorded as NOT ADOPTED (frontmatter schema conflict); the Stop hook remains open - see Progress reconciliation)
+**Status:** DONE (Phase 0 remediation 7/7 DONE; Phase 1 COMPLETE 2026-10-17; applicable Phase 2 work completed, including Claude Stop-hook back-pressure on 2026-11-29. The agent-level eval lift remains intentionally NOT ADOPTED because its frontmatter contract conflicts with the repository's validator.)
 **Date:** 2026-09-23
 
 Benchmark analysis of `d-o-hub/github-template-ai-agents` (template) and
@@ -183,8 +183,10 @@ verify`) in release notes template.
   back-pressure (silent success / exit 2 failure) per `agents-docs/HOOKS.md` —
   **drift check DONE 2026-10-20** (`scripts/check-llms-drift.sh`); **`act`
   rehearsal DONE 2026-10-21** (`act` v0.2.89 lists every workflow and a
-  `--dryrun` of `duplicate-pr-guard` validated all of its steps); the Stop
-  hook remains open.
+  rehearsal validated all its steps); Stop-hook back-pressure DONE 2026-11-29
+  (`scripts/hooks/claude-stop.sh`: `pnpm typecheck`, `pnpm lint`,
+  `pnpm format:check`, and `scripts/validate-skills.sh`; silent success, exit 2
+  with failure diagnostics; BATS coverage in `scripts/tests/claude-stop.bats`).
 - Agent-level `EVALS.md` (or `do-harness eval --agent-cmd` Skill Lift) —
   **NOT ADOPTED 2026-10-21**: the repo already carries per-skill
   `evals/evals.json` files and a `skill-evaluator` skill, but `do-harness
@@ -207,4 +209,4 @@ releases (blocked on P0 #2 truthfulness).
 - do-harness contract job must stay green independently of app CI jobs
   (separate failure surface).
 
-**Index disposition (2026-11-16):** IN PROGRESS (Phase 0 remediation 7/7 DONE; Phase 1 release set, release preflight, --record, gate validator sensors, release-notes shape enforcement, and Rationalizations + Red Flags sections in all 42 SKILL.md with `validate-skill-format.sh` enforcement and the untrusted-ingest sink lint DONE 2026-10-17/18, and the CI-enforced completion contract (ADR-1008) DONE 2026-10-17 — Phase 1 COMPLETE — dropped-PR detection is advisory; Phase 2 version-propagation, release-skill troubleshooting additions, the user-facing release verification recipe and the do-harness CLI cluster (overlap sensor, skills suggest, skills drift N/A) DONE 2026-10-17/18; see Progress reconciliation)
+**Index disposition (2026-11-29):** DONE (all applicable Phase 0, Phase 1 and Phase 2 work is complete; agent-level eval lift remains deliberately NOT ADOPTED because the frontmatter contracts conflict; Stop-hook back-pressure is implemented and tested.)
