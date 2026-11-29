@@ -19,17 +19,23 @@ teardown() {
 
 write_stub_driver() {
     local fail_script="$1"
+    local fail_runtime="${2:-false}"
+    local unsupported="${3:-false}"
     cat > "$TEST_TMP/stub-driver.mjs" <<EOF
 #!/usr/bin/env node
 import { createServer } from 'node:http';
 import { FIXTURES } from '$FIXTURES_MODULE';
 const fail = ${fail_script};
+const failRuntime = ${fail_runtime};
+const unsupported = ${unsupported};
+const runtimeErrorScript = 'return JSON.stringify(window.__smokeErrors);';
 const expectations = new Map();
 for (const fixture of FIXTURES) {
   for (const check of fixture.checks) {
     expectations.set(check.script, fail ? false : check.expect);
   }
 }
+expectations.set(runtimeErrorScript, failRuntime ? '["runtime error"]' : '[]');
 let sessionCounter = 0;
 const server = createServer((req, res) => {
   let body = '';
@@ -46,6 +52,11 @@ const server = createServer((req, res) => {
       return;
     }
     if (req.method === 'POST' && req.url.endsWith('/execute/sync')) {
+      if (unsupported) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ value: { error: 'unknown command' } }));
+        return;
+      }
       const payload = JSON.parse(body || '{}');
       respond(expectations.has(payload.script) ? expectations.get(payload.script) : true);
       return;
@@ -62,6 +73,25 @@ server.listen(Number(process.env.STUB_PORT), '127.0.0.1', () => {
 });
 EOF
     chmod +x "$TEST_TMP/stub-driver.mjs"
+}
+
+@test "fails when a fixture captures page runtime errors" {
+    write_stub_driver "false" "true"
+    run run_harness 19743
+    [ "$status" -eq 1 ]
+    grep -q '"status": "fail"' "$OUT_DIR/report.json"
+    grep -q '"check": "runtime-errors"' "$OUT_DIR/report.json"
+    grep -q '"outcome": "fail"' "$OUT_DIR/report.json"
+    grep -q '"classification": "application-defect"' "$OUT_DIR/report.json"
+}
+
+@test "fails when WebDriver reports a check as unsupported" {
+    write_stub_driver "false" "false" "true"
+    run run_harness 19744
+    [ "$status" -eq 1 ]
+    grep -q '"status": "fail"' "$OUT_DIR/report.json"
+    grep -q '"webdriverUnsupported": [1-9]' "$OUT_DIR/report.json"
+    grep -q '"classification": "webdriver-unsupported"' "$OUT_DIR/report.json"
 }
 
 run_harness() {

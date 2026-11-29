@@ -20,7 +20,7 @@ experiment never gate merges or releases.
   Playwright backend);
 - serves a deterministic fixture book generated in-process — the same content
   categories as the multilingual reader corpus (`packages/testkit/src/
-  multilingual-epub-factory.ts`): RTL (Arabic/Hebrew), vertical writing
+multilingual-epub-factory.ts`): RTL (Arabic/Hebrew), vertical writing
   (Japanese), CJK punctuation, ruby, bidi isolation, and embedded SVG — via
   the driver's `--resource-map` (no network, no local server);
 - per fixture: loads the page, runs JS checks (direction, writing mode, ruby
@@ -30,12 +30,12 @@ experiment never gate merges or releases.
 
 Failure classification:
 
-| Classification         | Meaning                                                        |
-| ---------------------- | -------------------------------------------------------------- |
-| `application-defect`   | Content/parsing-level check failed — likely a reader defect     |
-| `engine-limitation`    | Computed-style/rendering check failed — likely an engine gap    |
-| `webdriver-unsupported | The WebDriver endpoint/feature is not implemented by the driver |
-| `alpha-instability`    | Crash/disconnect/screenshot failure — alpha stability issue     |
+| Classification          | Meaning                                                         |
+| ----------------------- | --------------------------------------------------------------- |
+| `application-defect`    | Content/parsing-level check failed — likely a reader defect     |
+| `engine-limitation`     | Computed-style/rendering check failed — likely an engine gap    |
+| `webdriver-unsupported` | The WebDriver endpoint/feature is not implemented by the driver |
+| `alpha-instability`     | Crash/disconnect/screenshot failure — alpha stability issue     |
 
 ## Run it locally (opt-in)
 

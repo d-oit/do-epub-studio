@@ -33,7 +33,6 @@ import { parseArgs } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { FIXTURES, FIXTURE_CSS, FIXTURE_ORIGIN, FIXTURE_SCRIPT } from './fixtures.mjs';
 
-
 /**
  * Fixture pages. Content mirrors the curated multilingual corpus categories
  * (RTL/bidi, vertical writing, CJK punctuation, ruby, embedded SVG/images) so
@@ -65,8 +64,7 @@ function parseCli() {
     driverBin: values['driver-bin'] ?? process.env.LADYBIRD_DRIVER_BIN ?? '',
     port: Number(values.port),
     deadlineMs: Number(values['deadline-ms']),
-    outputDir: values['output-dir']
-      ?? resolve(process.cwd(), 'test-results', 'ladybird-smoke'),
+    outputDir: values['output-dir'] ?? resolve(process.cwd(), 'test-results', 'ladybird-smoke'),
   };
 }
 
@@ -124,8 +122,18 @@ async function waitForPollLoop(driver, deadline) {
 
 async function runChecks(driver, sessionId, fixture) {
   const results = [];
-  for (const check of fixture.checks) {
+  const checks = [
+    ...fixture.checks,
+    {
+      name: 'runtime-errors',
+      script: 'return JSON.stringify(window.__smokeErrors);',
+      expect: '[]',
+      classification: 'application-defect',
+    },
+  ];
+  for (const check of checks) {
     let verdict = OUTCOME.PASS;
+    let classification = check.classification;
     let detail = '';
     try {
       const value = await driver.request('POST', `/session/${sessionId}/execute/sync`, {
@@ -137,10 +145,17 @@ async function runChecks(driver, sessionId, fixture) {
         detail = `expected ${JSON.stringify(check.expect)}, got ${JSON.stringify(value)}`;
       }
     } catch (error) {
-      verdict = classifyWebDriverError(error);
+      verdict = OUTCOME.FAIL;
+      classification = classifyWebDriverError(error);
       detail = String(error.message);
     }
-    results.push({ fixture: fixture.id, check: check.name, outcome: verdict, classification: check.classification, detail });
+    results.push({
+      fixture: fixture.id,
+      check: check.name,
+      outcome: verdict,
+      classification,
+      detail,
+    });
   }
   return results;
 }
@@ -176,10 +191,18 @@ function writeFixtureFiles(root) {
   }
   const cssFile = join(root, 'smoke.css');
   writeFileSync(cssFile, FIXTURE_CSS, 'utf8');
-  map.substitutions.push({ url: `${FIXTURE_ORIGIN}/smoke.css`, file: cssFile, content_type: 'text/css' });
+  map.substitutions.push({
+    url: `${FIXTURE_ORIGIN}/smoke.css`,
+    file: cssFile,
+    content_type: 'text/css',
+  });
   const jsFile = join(root, 'smoke.js');
   writeFileSync(jsFile, FIXTURE_SCRIPT, 'utf8');
-  map.substitutions.push({ url: `${FIXTURE_ORIGIN}/smoke.js`, file: jsFile, content_type: 'text/javascript' });
+  map.substitutions.push({
+    url: `${FIXTURE_ORIGIN}/smoke.js`,
+    file: jsFile,
+    content_type: 'text/javascript',
+  });
   const mapFile = join(root, 'resource-map.json');
   writeFileSync(mapFile, JSON.stringify(map, null, 2), 'utf8');
   return mapFile;
@@ -192,12 +215,25 @@ async function main() {
   const reportPath = join(config.outputDir, 'report.json');
 
   if (process.env.LADYBIRD_SMOKE_OFF === '1') {
-    writeFileSync(reportPath, JSON.stringify({ status: OUTCOME.SKIPPED, reason: 'LADYBIRD_SMOKE_OFF=1' }, null, 2));
+    writeFileSync(
+      reportPath,
+      JSON.stringify({ status: OUTCOME.SKIPPED, reason: 'LADYBIRD_SMOKE_OFF=1' }, null, 2),
+    );
     console.log('[ladybird-smoke] skipped: LADYBIRD_SMOKE_OFF=1');
     process.exit(0);
   }
   if (!config.driverBin) {
-    writeFileSync(reportPath, JSON.stringify({ status: OUTCOME.SKIPPED, reason: 'no driver binary configured (set LADYBIRD_DRIVER_BIN)' }, null, 2));
+    writeFileSync(
+      reportPath,
+      JSON.stringify(
+        {
+          status: OUTCOME.SKIPPED,
+          reason: 'no driver binary configured (set LADYBIRD_DRIVER_BIN)',
+        },
+        null,
+        2,
+      ),
+    );
     console.log('[ladybird-smoke] skipped: no driver binary configured');
     process.exit(0);
   }
@@ -212,12 +248,19 @@ async function main() {
   const deadline = Date.now() + config.deadlineMs;
   const driver = new WebDriverClient(`http://127.0.0.1:${port}`, deadline);
 
-  const child = spawn(config.driverBin, [
-    '--headless',
-    '--listen-address', '127.0.0.1',
-    '--port', String(port),
-    '--resource-map', resourceMap,
-  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(
+    config.driverBin,
+    [
+      '--headless',
+      '--listen-address',
+      '127.0.0.1',
+      '--port',
+      String(port),
+      '--resource-map',
+      resourceMap,
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] },
+  );
   child.on('error', (error) => {
     driverLog.push(`[harness] driver spawn failed: ${error?.message}\n`);
   });
@@ -240,7 +283,9 @@ async function main() {
 
     for (const fixture of FIXTURES) {
       try {
-        await driver.request('POST', `/session/${sessionId}/url`, { url: `${FIXTURE_ORIGIN}/${fixture.id}.html` });
+        await driver.request('POST', `/session/${sessionId}/url`, {
+          url: `${FIXTURE_ORIGIN}/${fixture.id}.html`,
+        });
         results.push(...(await runChecks(driver, sessionId, fixture)));
         const screenshot = await driver.request('GET', `/session/${sessionId}/screenshot`);
         const png = Buffer.from(screenshot, 'base64');
@@ -263,8 +308,15 @@ async function main() {
       }
     }
   } catch (error) {
-    status = classifyWebDriverError(error) === OUTCOME.FAIL ? OUTCOME.FAIL : classifyWebDriverError(error);
-    results.push({ fixture: null, check: 'harness', outcome: OUTCOME.FAIL, classification: classifyWebDriverError(error), detail: String(error?.message ?? error) });
+    status =
+      classifyWebDriverError(error) === OUTCOME.FAIL ? OUTCOME.FAIL : classifyWebDriverError(error);
+    results.push({
+      fixture: null,
+      check: 'harness',
+      outcome: OUTCOME.FAIL,
+      classification: classifyWebDriverError(error),
+      detail: String(error?.message ?? error),
+    });
   } finally {
     if (sessionId !== null) {
       await driver.request('DELETE', `/session/${sessionId}`).catch(() => {});
@@ -281,23 +333,31 @@ async function main() {
   }
 
   writeFileSync(logPath, driverLog.join(''), 'utf8');
-  const failures = results.filter((r) => r.outcome === OUTCOME.FAIL);
+  const failures = results.filter((r) => r.outcome !== OUTCOME.PASS);
   const finalStatus = status === OUTCOME.PASS && failures.length > 0 ? OUTCOME.FAIL : status;
   const report = {
     status: finalStatus,
-    driverBin: createHash('sha256').update(readFileSync(config.driverBin)).digest('hex').slice(0, 12),
+    driverBin: createHash('sha256')
+      .update(readFileSync(config.driverBin))
+      .digest('hex')
+      .slice(0, 12),
     generatedAt: new Date().toISOString(),
     summary: {
       total: results.length,
       passed: results.filter((r) => r.outcome === OUTCOME.PASS).length,
       failed: failures.length,
-      webdriverUnsupported: results.filter((r) => r.outcome === OUTCOME.WEBDRIVER_UNSUPPORTED).length,
-      alphaInstability: results.filter((r) => r.outcome === OUTCOME.ALPHA_INSTABILITY).length,
+      webdriverUnsupported: results.filter(
+        (r) => r.classification === OUTCOME.WEBDRIVER_UNSUPPORTED,
+      ).length,
+      alphaInstability: results.filter((r) => r.classification === OUTCOME.ALPHA_INSTABILITY)
+        .length,
     },
     results,
   };
   writeFileSync(reportPath, JSON.stringify(report, null, 2), 'utf8');
-  console.log(`[ladybird-smoke] status=${finalStatus} passed=${report.summary.passed} failed=${report.summary.failed} webdriver-unsupported=${report.summary.webdriverUnsupported} alpha-instability=${report.summary.alphaInstability}`);
+  console.log(
+    `[ladybird-smoke] status=${finalStatus} passed=${report.summary.passed} failed=${report.summary.failed} webdriver-unsupported=${report.summary.webdriverUnsupported} alpha-instability=${report.summary.alphaInstability}`,
+  );
   console.log(`[ladybird-smoke] report: ${reportPath}`);
   process.exit(finalStatus === OUTCOME.PASS || finalStatus === OUTCOME.SKIPPED ? 0 : 1);
 }

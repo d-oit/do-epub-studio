@@ -35,9 +35,24 @@ export const FIXTURES = [
     title: 'دخان RTL',
     body: '<p id="p1">هذه فقرة عربية مع <span lang="en" class="bidi-run">English run</span> داخل النص.</p><p><a id="next" href="/ja-vertical.html">الفصل التالي</a></p>',
     checks: [
-      { name: 'heading-visible', script: 'return document.querySelector("h1") !== null;', expect: true, classification: 'application-defect' },
-      { name: 'rtl-direction', script: 'return getComputedStyle(document.body).direction;', expect: 'rtl', classification: 'engine-limitation' },
-      { name: 'bidi-isolation', script: 'return getComputedStyle(document.querySelector(".bidi-run")).unicodeBidi;', expect: 'isolate', classification: 'engine-limitation' },
+      {
+        name: 'heading-visible',
+        script: 'return document.querySelector("h1") !== null;',
+        expect: true,
+        classification: 'application-defect',
+      },
+      {
+        name: 'rtl-direction',
+        script: 'return getComputedStyle(document.body).direction;',
+        expect: 'rtl',
+        classification: 'engine-limitation',
+      },
+      {
+        name: 'bidi-isolation',
+        script: 'return getComputedStyle(document.querySelector(".bidi-run")).unicodeBidi;',
+        expect: 'isolate',
+        classification: 'engine-limitation',
+      },
     ],
   },
   {
@@ -47,7 +62,12 @@ export const FIXTURES = [
     title: 'עשן RTL',
     body: '<p id="p1">פסקה בעברית הנקראת מימין לשמאל.</p>',
     checks: [
-      { name: 'rtl-direction', script: 'return getComputedStyle(document.body).direction;', expect: 'rtl', classification: 'engine-limitation' },
+      {
+        name: 'rtl-direction',
+        script: 'return getComputedStyle(document.body).direction;',
+        expect: 'rtl',
+        classification: 'engine-limitation',
+      },
     ],
   },
   {
@@ -56,8 +76,19 @@ export const FIXTURES = [
     title: '縦書き',
     body: '<div id="v1" class="vertical"><p>縦書きの文章です。句読点、「かぎかっこ」も保持されます。</p></div>',
     checks: [
-      { name: 'vertical-writing-mode', script: 'return getComputedStyle(document.querySelector("#v1")).writingMode;', expect: 'vertical-rl', classification: 'engine-limitation' },
-      { name: 'cjk-punctuation-preserved', script: 'return document.querySelector("#v1").textContent.includes("、") && document.querySelector("#v1").textContent.includes("「");', expect: true, classification: 'application-defect' },
+      {
+        name: 'vertical-writing-mode',
+        script: 'return getComputedStyle(document.querySelector("#v1")).writingMode;',
+        expect: 'vertical-rl',
+        classification: 'engine-limitation',
+      },
+      {
+        name: 'cjk-punctuation-preserved',
+        script:
+          'return document.querySelector("#v1").textContent.includes("、") && document.querySelector("#v1").textContent.includes("「");',
+        expect: true,
+        classification: 'application-defect',
+      },
     ],
   },
   {
@@ -66,7 +97,12 @@ export const FIXTURES = [
     title: '注音',
     body: '<p id="p1"><ruby>汉<rt>hàn</rt></ruby><ruby>字<rt>zì</rt></ruby></p>',
     checks: [
-      { name: 'ruby-rt-present', script: 'return document.querySelectorAll("ruby rt").length;', expect: 2, classification: 'engine-limitation' },
+      {
+        name: 'ruby-rt-present',
+        script: 'return document.querySelectorAll("ruby rt").length;',
+        expect: 2,
+        classification: 'engine-limitation',
+      },
     ],
   },
   {
@@ -75,7 +111,13 @@ export const FIXTURES = [
     title: 'SVG and images',
     body: '<svg id="svg1" class="svg-box" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="20" height="20" fill="currentColor"/></svg><p><a id="next" href="/ar-rtl.html">back</a></p>',
     checks: [
-      { name: 'svg-rendered', script: 'const rect = document.querySelector("#svg1 rect"); return rect !== null && rect.getBoundingClientRect().width > 0;', expect: true, classification: 'engine-limitation' },
+      {
+        name: 'svg-rendered',
+        script:
+          'const rect = document.querySelector("#svg1 rect"); return rect !== null && rect.getBoundingClientRect().width > 0;',
+        expect: true,
+        classification: 'engine-limitation',
+      },
     ],
   },
   {
@@ -84,8 +126,18 @@ export const FIXTURES = [
     title: 'Mixed script',
     body: '<p id="p1">Latin text with <span dir="rtl" lang="ar" class="bidi-run">عربي</span> inline and <span lang="ja">日本語</span> after.</p>',
     checks: [
-      { name: 'rtl-run-isolated', script: 'return getComputedStyle(document.querySelector(".bidi-run")).unicodeBidi;', expect: 'isolate', classification: 'engine-limitation' },
-      { name: 'cjk-text-present', script: 'return document.body.textContent.includes("日本語");', expect: true, classification: 'application-defect' },
+      {
+        name: 'rtl-run-isolated',
+        script: 'return getComputedStyle(document.querySelector(".bidi-run")).unicodeBidi;',
+        expect: 'isolate',
+        classification: 'engine-limitation',
+      },
+      {
+        name: 'cjk-text-present',
+        script: 'return document.body.textContent.includes("日本語");',
+        expect: true,
+        classification: 'application-defect',
+      },
     ],
   },
 ];
