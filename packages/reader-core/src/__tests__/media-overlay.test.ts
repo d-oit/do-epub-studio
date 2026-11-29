@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import fc from 'fast-check';
+import { TimeoutError } from '@do-epub-studio/shared';
 import {
   parseSmilClock,
   normalizePublicationPath,
@@ -317,5 +319,53 @@ describe('resolveAudioClipUrl', () => {
     };
     const result = await resolveAudioClipUrl(mockBook, 'missing.mp3');
     expect(result).toBeNull();
+  });
+});
+
+describe('ADR-034 bounded regex, deadline, and ReDoS resilience', () => {
+  it('rejects oversized paths and clock strings', () => {
+    expect(() => normalizePublicationPath('', 'a'.repeat(2049))).toThrow(MediaOverlayError);
+    expect(() => parseSmilClock('9'.repeat(65))).toThrow(MediaOverlayError);
+  });
+
+  it('enforces parser deadline in parseSmilDocument', () => {
+    const smil =
+      '<smil><body><seq><par id="p1"><text src="c.xhtml#a"/><audio src="a.mp3" clipBegin="0s" clipEnd="1s"/></par></seq></body></smil>';
+    expect(() => parseSmilDocument(smil, 'OEBPS/o.smil', { timeoutMs: -1 })).toThrow(TimeoutError);
+  });
+
+  it('parses headless fallback linearly on adversarial unclosed <par> tags', () => {
+    const origDomParser = globalThis.DOMParser;
+    vi.stubGlobal('DOMParser', undefined);
+    try {
+      const adversarial = `<smil><body><seq id="s1">${'<par id="x">'.repeat(20_000)}</seq></body></smil>`;
+      const start = performance.now();
+      const seq = parseSmilDocument(adversarial, 'OEBPS/o.smil');
+      expect(performance.now() - start).toBeLessThan(100);
+      expect(seq.clips).toHaveLength(0);
+      expect(seq.id).toBe('s1');
+    } finally {
+      vi.stubGlobal('DOMParser', origDomParser);
+    }
+  });
+
+  it('completes parseSmilClock and normalizePublicationPath within 25ms on arbitrary strings', () => {
+    fc.assert(
+      fc.property(fc.string({ maxLength: 512 }), (input) => {
+        const start = performance.now();
+        try {
+          parseSmilClock(input);
+        } catch {
+          // invalid clock expected
+        }
+        try {
+          normalizePublicationPath('OEBPS', input);
+        } catch {
+          // invalid path expected
+        }
+        expect(performance.now() - start).toBeLessThan(25);
+      }),
+      { numRuns: 100 },
+    );
   });
 });
