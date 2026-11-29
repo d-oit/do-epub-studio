@@ -122,3 +122,8 @@ pipe` after `grep` exits on the first match. Use `find -print -quit`.
 - `check-adr-index.mjs` accepts at most **one ADR row per base number**; a second row with the same leading number fails with `Exact duplicate: ADR <n>` even when both files are real. Sibling records (ADR + GOAP pair, or a second ADR sharing a number) are expressed as a **multi-file File cell**: `` `plans/250-adr-a.md`, `plans/250-adr-b.md` `` — row-level duplicate detection counts rows, not backticked paths.
 - GOAP-only rows (File cell without `-adr-`) never enter the duplicate map, which is what lets a numbered plan pair coexist with its ADR row.
 - Root `plans/*.md` records must be reachable from some File cell; a plan renamed into `plans/archive/` needs its index row's path updated in the same change or the `File not found` check fires.
+
+### Ladybird smoke harness outcomes
+
+- Keep each fixture's verdict (`pass`/`fail`/`unsupported`) separate from its classification (`application-defect`/`alpha-instability`/`webdriver-unsupported`). The process exit and failed count must include every non-pass verdict; an unsupported runtime is not a successful smoke.
+- The fixture's resource-mapped `smoke.js` records `window.__smokeErrors`, but those exceptions affect the report only if the harness explicitly queries and asserts that array. Values written to `$GITHUB_ENV` are inherited by later steps; avoid re-exporting the same value through a step-level `${{ env.* }}` expression.

@@ -1,0 +1,60 @@
+name: Ladybird Smoke (experimental)
+run-name: Ladybird Smoke - ${{ github.event_name }}
+
+# Opt-in experiment (issue #1524). Never a required check: runs only when the
+# repository variable LADYBIRD_SMOKE_ENABLED=1 and LADYBIRD_DRIVER_URL are set.
+# Ladybird is an alpha engine; results are evidence, not gates.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 5 * * 1'
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Ladybird WebDriver smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: vars.LADYBIRD_SMOKE_ENABLED == '1' && vars.LADYBIRD_DRIVER_URL != ''
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download Ladybird alpha driver
+        run: |
+          curl -fsSL "$LADYBIRD_DRIVER_URL" -o /tmp/ladybird.tar.gz
+          mkdir -p /tmp/ladybird
+          tar -xzf /tmp/ladybird.tar.gz -C /tmp/ladybird
+          DRIVER_BIN=$(find /tmp/ladybird -type f -name 'ladybird-driver' | head -1)
+          if [ -z "$DRIVER_BIN" ]; then
+            echo "ladybird-driver binary not found in the archive"
+            exit 1
+          fi
+          chmod +x "$DRIVER_BIN"
+          echo "LADYBIRD_DRIVER_BIN=$DRIVER_BIN" >> "$GITHUB_ENV"
+        env:
+          LADYBIRD_DRIVER_URL: ${{ vars.LADYBIRD_DRIVER_URL }}
+
+      - name: Run smoke harness
+        run: node scripts/ladybird-smoke/run-smoke.mjs --deadline-ms 300000
+
+      - name: Upload smoke artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ladybird-smoke-results
+          path: test-results/ladybird-smoke/
+          retention-days: 30
+          if-no-files-found: warn
