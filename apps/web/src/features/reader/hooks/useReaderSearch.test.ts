@@ -314,4 +314,79 @@ describe('highlightRanges', () => {
     const parts = highlightRanges('fox and fox', 'fox');
     expect(parts.filter((p) => p.hit)).toHaveLength(2);
   });
+
+  it('marks Arabic matches inside a mixed Latin/RTL excerpt (issue #1491)', () => {
+    const excerpt = 'The title reads \u0643\u062a\u0627\u0628 in the original.';
+    const parts = highlightRanges(excerpt, '\u0643\u062a\u0627\u0628');
+    expect(parts.filter((p) => p.hit)).toHaveLength(1);
+    expect(parts.find((p) => p.hit)?.text).toBe('\u0643\u062a\u0627\u0628');
+    expect(parts.map((p) => p.text).join('')).toBe(excerpt);
+  });
+
+  it('marks CJK matches and keeps the joined output identical to the input', () => {
+    const excerpt = 'The chapter \u7b2c\u4e00\u7ae0 covers basics.';
+    const parts = highlightRanges(excerpt, '\u7b2c\u4e00\u7ae0');
+    expect(parts.filter((p) => p.hit)).toHaveLength(1);
+    expect(parts.find((p) => p.hit)?.text).toBe('\u7b2c\u4e00\u7ae0');
+    expect(parts.map((p) => p.text).join('')).toBe(excerpt);
+  });
+});
+
+describe('mixed-script reader search (issue #1491)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('finds an Arabic query in a Latin/Arabic chapter and preserves the RTL excerpt', async () => {
+    vi.useFakeTimers();
+    const excerpt =
+      'The quote \u0627\u0642\u062a\u0628\u0627\u0633 \u0639\u0631\u0628\u064a is preserved verbatim.';
+    const mockBook = makeMockBook({
+      findResult: (q) =>
+        q === '\u0627\u0642\u062a\u0628\u0627\u0633' ? [{ cfi: 'cfi-ar', excerpt }] : [],
+    });
+    const { result } = renderHook(() =>
+      useReaderSearch(mockBook, '\u0627\u0642\u062a\u0628\u0627\u0633'),
+    );
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    vi.useRealTimers();
+
+    await waitFor(() => expect(result.current.results.length).toBe(1), { timeout: 5000 });
+    expect(result.current.results[0]).toMatchObject({
+      cfi: 'cfi-ar',
+      excerpt,
+      chapterTitle: 'Chapter 1',
+    });
+    expect(result.current.results[0]?.excerpt).toContain(
+      '\u0627\u0642\u062a\u0628\u0627\u0633 \u0639\u0631\u0628\u064a',
+    );
+  });
+
+  it('finds a CJK query in a Japanese chapter', async () => {
+    vi.useFakeTimers();
+    const excerpt = '\u7b2c\u4e00\u7ae0 \u306f\u57fa\u672c\u3092\u8aac\u660e\u3059\u308b\u3002';
+    const mockBook = makeMockBook({
+      findResult: (q) => (q === '\u57fa\u672c' ? [{ cfi: 'cfi-ja', excerpt }] : []),
+    });
+    const { result } = renderHook(() => useReaderSearch(mockBook, '\u57fa\u672c'));
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    vi.useRealTimers();
+
+    await waitFor(() => expect(result.current.results.length).toBe(1), { timeout: 5000 });
+    expect(result.current.results[0]?.excerpt).toContain('\u57fa\u672c');
+    expect(result.current.results[0]?.chapterTitle).toBe('Chapter 1');
+  });
+
+  it('highlightRanges keeps grapheme order across an RTL/LTR boundary', () => {
+    const excerpt = '\u0627\u0644\u0643\u062a\u0627\u0628 book \u0627\u0644\u0641\u0635\u0644';
+    const parts = highlightRanges(excerpt, '\u0627\u0644\u0643\u062a\u0627\u0628');
+    expect(parts.filter((p) => p.hit)).toHaveLength(1);
+    expect(parts.map((p) => p.text).join('')).toBe(excerpt);
+  });
 });
