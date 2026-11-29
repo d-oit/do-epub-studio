@@ -54,7 +54,7 @@ echo ""
 # --- Validate git hooks configuration (always run) ---
 printf '%sValidating git hooks configuration...%s\n' "${BLUE}" "${NC}"
 if ! "$REPO_ROOT/scripts/validate-git-hooks.sh" 2>&1; then
-    printf '%s⚠ Git hooks config warning (non-blocking)%s\n' "${YELLOW}" "${NC}"
+    printf '%s✗ Git hooks configuration validation failed%s\n' "${RED}" "${NC}"
     FAILED=1
 fi
 echo ""
@@ -172,7 +172,14 @@ if [[ " ${DETECTED_LANGUAGES[*]} " =~ " typescript " ]]; then
         # drops the flag) must still not pass silently. "No failings and no
         # warnings" is the policy; this enforces it rather than trusting it.
         if [ "${SKIP_LINT:-false}" != "true" ]; then
-            if ! OUTPUT=$($RUN lint 2>&1); then
+            # validate-workflows.sh already ran above; invoke turbo lint directly
+            # under pnpm so workflows are not validated twice per gate run.
+            if [[ "$PM" == "pnpm" ]]; then
+                LINT_CMD=(pnpm turbo run lint)
+            else
+                LINT_CMD=(npm run lint)
+            fi
+            if ! OUTPUT=$("${LINT_CMD[@]}" 2>&1); then
                 printf '%s  ✗ %s lint failed%s\n' "${RED}" "$PM" "${NC}"
                 echo "$OUTPUT" >&2
                 FAILED=1
@@ -335,25 +342,20 @@ if [[ " ${DETECTED_LANGUAGES[*]} " =~ " markdown " ]]; then
     printf '%sRunning Markdown checks...%s\n' "${BLUE}" "${NC}"
 
     if command -v markdownlint &> /dev/null; then
-        MD_FILES=$(find . \
+        MD_FILES=()
+        while IFS= read -r -d '' md_file; do
+            MD_FILES+=("$md_file")
+        done < <(find . \
             -path "./node_modules" -prune -o \
             -path "./.opencode/node_modules" -prune -o \
             -path "./target" -prune -o \
             -path "./.git" -prune -o \
-            -name "*.md" -print 2>/dev/null || true)
-        if [ -n "$MD_FILES" ]; then
-            md_failed=0
-            while IFS= read -r md_file; do
-                [ -n "$md_file" ] || continue
-                if ! markdownlint "$md_file" 2>&1; then
-                    printf '%s  ✗ markdownlint failed: %s%s\n' "${RED}" "$md_file" "${NC}"
-                    md_failed=1
-                fi
-            done <<< "$MD_FILES"
-
-            if [ $md_failed -eq 0 ]; then
-                printf '%s  ✓ markdownlint passed%s\n' "${GREEN}" "${NC}"
+            -name "*.md" -print0 2>/dev/null || true)
+        if [ "${#MD_FILES[@]}" -gt 0 ]; then
+            if printf '%s\0' "${MD_FILES[@]}" | xargs -0 markdownlint 2>&1; then
+                printf '%s  ✓ markdownlint passed (%d files)%s\n' "${GREEN}" "${#MD_FILES[@]}" "${NC}"
             else
+                printf '%s  ✗ markdownlint failed%s\n' "${RED}" "${NC}"
                 FAILED=1
             fi
         fi

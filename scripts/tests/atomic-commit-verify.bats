@@ -96,3 +96,31 @@ STUB
     [ "$(decide_verify_action 7)" = "keep" ]
     [ "$(decide_verify_action "")" = "keep" ]
 }
+
+@test "surfaces gh stderr and exits 2 early after consecutive gh failures" {
+    cat > "$STUB_DIR/gh" <<'STUB'
+#!/usr/bin/env bash
+if [[ "$1 $2" == "pr checks" ]]; then
+    printf 'gh: authentication failed (HTTP 401)\n' >&2
+    exit 1
+fi
+printf '%s\n' ""
+STUB
+    chmod +x "$STUB_DIR/gh"
+
+    ATOMIC_COMMIT_MAX_GH_ERRORS=1 run "$VERIFY" 1 1800
+    [ "$status" -eq 2 ]
+    [[ "$output" == *"authentication failed"* ]]
+    [[ "$output" == *"INCONCLUSIVE"* ]]
+}
+
+@test "ignores explicitly opted-out non-required checks while preserving failure detection" {
+    export FAKE_CHECKS='[{"name":"ci","state":"SUCCESS","bucket":"pass"},{"name":"UI Tests","state":"PENDING","bucket":"pending"}]'
+    ATOMIC_COMMIT_IGNORED_CHECKS="UI Tests" run "$VERIFY" 1 1800
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"1 ignored"* ]]
+
+    export FAKE_CHECKS='[{"name":"ci","state":"FAILURE","bucket":"fail"},{"name":"UI Tests","state":"PENDING","bucket":"pending"}]'
+    ATOMIC_COMMIT_IGNORED_CHECKS="UI Tests" run "$VERIFY" 1 1800
+    [ "$status" -eq 1 ]
+}

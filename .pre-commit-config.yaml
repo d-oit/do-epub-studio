@@ -56,7 +56,7 @@ repos:
       - id: markdownlint
         args: ['--config', '.markdownlint.json']
 
-  # Local hooks (custom quality gate)
+  # Local hooks (file-scoped checks; full quality gate runs via scripts/hooks/pre-commit & CI)
   - repo: local
     hooks:
       - id: validate-workflows
@@ -64,13 +64,6 @@ repos:
         entry: scripts/validate-workflows.sh
         language: script
         files: ^\.github/workflows/.*\.yml$
-      - id: quality-gate
-        name: Run quality gate
-        entry: ./scripts/minimal_quality_gate.sh
-        language: script
-        pass_filenames: false
-        always_run: true
-        verbose: true
 
   # Secret scanning (Pinned SHA for supply-chain security, see issue #447)
   - repo: https://github.com/gitleaks/gitleaks

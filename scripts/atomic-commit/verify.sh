@@ -28,6 +28,29 @@ NO_CHECKS_GRACE="${ATOMIC_COMMIT_NO_CHECKS_GRACE:-300}"
 # A hung `gh` call must not stall the poll loop indefinitely; treat a slow API
 # as "no data this round" instead.
 GH_CALL_TIMEOUT="${ATOMIC_COMMIT_GH_TIMEOUT:-60}"
+# Optional comma-separated list of non-required external check names to ignore
+# while waiting (e.g. ATOMIC_COMMIT_IGNORED_CHECKS="UI Tests"). Empty by default
+# so every check is counted unless explicitly opted out.
+IGNORED_CHECKS="${ATOMIC_COMMIT_IGNORED_CHECKS:-}"
+# Consecutive `gh pr checks` invocation failures before failing inconclusive
+# early instead of silently waiting out NO_CHECKS_GRACE.
+MAX_GH_ERRORS="${ATOMIC_COMMIT_MAX_GH_ERRORS:-3}"
+
+is_ignored_check() {
+    local check_name="$1"
+    [[ -z "$IGNORED_CHECKS" ]] && return 1
+    local IFS=','
+    local item
+    for item in $IGNORED_CHECKS; do
+        # Trim leading/trailing whitespace around comma-separated entries.
+        item="${item#"${item%%[![:space:]]*}"}"
+        item="${item%"${item##*[![:space:]]}"}"
+        if [[ -n "$item" && "$item" == "$check_name" ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
 
 # Source shared libs
 # shellcheck source=scripts/lib/colors.sh
@@ -37,8 +60,19 @@ source "$REPO_ROOT/scripts/lib/logging.sh" verify
 
 cd "$REPO_ROOT"
 
+# Capture owner/repo once so subsequent `gh` queries keep working even if the
+# caller's working directory becomes unavailable (scripts/AGENTS.md).
+REPO_NWO="${ATOMIC_COMMIT_REPO:-}"
+if [[ -z "$REPO_NWO" ]]; then
+    REPO_NWO=$(timeout "$GH_CALL_TIMEOUT" gh repo view --json nameWithOwner --jq '.nameWithOwner' 2>/dev/null || echo "")
+fi
+GH_REPO_ARGS=()
+if [[ "$REPO_NWO" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then
+    GH_REPO_ARGS=(--repo "$REPO_NWO")
+fi
+
 if [[ -z "$PR_NUMBER" ]]; then
-    PR_NUMBER=$(gh pr view --json number --jq '.number' 2>/dev/null || echo "")
+    PR_NUMBER=$(gh pr view "${GH_REPO_ARGS[@]}" --json number --jq '.number' 2>/dev/null || echo "")
 fi
 
 if [[ -z "$PR_NUMBER" ]]; then
@@ -49,12 +83,18 @@ fi
 log "Monitoring PR #$PR_NUMBER"
 log "Timeout: ${TIMEOUT}s"
 log "Poll interval: ${BASE_POLL_INTERVAL}s (exponential backoff up to ${MAX_POLL_INTERVAL}s)"
+if [[ -n "$IGNORED_CHECKS" ]]; then
+    log "Ignoring non-required checks: $IGNORED_CHECKS"
+fi
 echo ""
 
 START_TIME=$(date +%s)
 POLL_INTERVAL=$BASE_POLL_INTERVAL
 SLEPT_TOTAL=0
 CLOCK_WARNED=0
+CONSECUTIVE_GH_ERRORS=0
+GH_ERR_FILE=$(mktemp)
+trap 'rm -f "$GH_ERR_FILE"' EXIT
 
 while true; do
     CURRENT_TIME=$(date +%s)
@@ -72,8 +112,8 @@ while true; do
         error "Deadline reached while checks were still pending (${TIMEOUT}s budget)"
         error "This is INCONCLUSIVE, not a failure: the PR and branch are left as they are."
         error "Check manually:"
-        timeout "$GH_CALL_TIMEOUT" gh pr checks "$PR_NUMBER" 2>&1 || true
-        timeout "$GH_CALL_TIMEOUT" gh pr view "$PR_NUMBER" --json url --jq '.url' 2>/dev/null || true
+        timeout "$GH_CALL_TIMEOUT" gh pr checks "$PR_NUMBER" "${GH_REPO_ARGS[@]}" 2>&1 || true
+        timeout "$GH_CALL_TIMEOUT" gh pr view "$PR_NUMBER" "${GH_REPO_ARGS[@]}" --json url --jq '.url' 2>/dev/null || true
         exit 2
     fi
 
@@ -81,16 +121,36 @@ while true; do
     # `status` are GraphQL fields exposed by `gh pr view`, but are not valid
     # `gh pr checks --json` fields; `bucket` is the stable pass/fail/pending/
     # skipping classification for this command.
-    CHECKS_JSON=$(timeout "$GH_CALL_TIMEOUT" gh pr checks "$PR_NUMBER" --json name,state,bucket 2>/dev/null || echo "[]")
+    : > "$GH_ERR_FILE"
+    GH_EXIT=0
+    CHECKS_JSON=$(timeout "$GH_CALL_TIMEOUT" gh pr checks "$PR_NUMBER" "${GH_REPO_ARGS[@]}" --json name,state,bucket 2>"$GH_ERR_FILE") || GH_EXIT=$?
+    if [[ $GH_EXIT -ne 0 ]]; then
+        GH_ERR_TEXT=$(tr '\n' ' ' < "$GH_ERR_FILE" | sed -E 's/[[:space:]]+/ /g; s/^ //; s/ $//')
+        CONSECUTIVE_GH_ERRORS=$((CONSECUTIVE_GH_ERRORS + 1))
+        warn "gh pr checks exited $GH_EXIT (${CONSECUTIVE_GH_ERRORS}/${MAX_GH_ERRORS}): ${GH_ERR_TEXT:-no stderr}"
+        CHECKS_JSON="[]"
+        if [[ $CONSECUTIVE_GH_ERRORS -ge $MAX_GH_ERRORS ]]; then
+            error "gh pr checks failed $CONSECUTIVE_GH_ERRORS consecutive times — stopping early."
+            error "INCONCLUSIVE: the PR and branch are left as they are."
+            exit 2
+        fi
+    else
+        CONSECUTIVE_GH_ERRORS=0
+    fi
 
     # Parse check states
     PENDING_COUNT=0
     FAILED_COUNT=0
     SUCCESS_COUNT=0
+    IGNORED_COUNT=0
     TOTAL_COUNT=0
 
     while IFS='|' read -r name state bucket; do
         [[ -z "$name" ]] && continue
+        if is_ignored_check "$name"; then
+            IGNORED_COUNT=$((IGNORED_COUNT + 1))
+            continue
+        fi
         TOTAL_COUNT=$((TOTAL_COUNT + 1))
 
         case "$bucket" in
@@ -119,7 +179,11 @@ while true; do
 
     # Show progress
     if [[ $TOTAL_COUNT -gt 0 ]]; then
-        log "Checks: $SUCCESS_COUNT passed, $FAILED_COUNT failed, $PENDING_COUNT pending (${ELAPSED}s elapsed)"
+        if [[ $IGNORED_COUNT -gt 0 ]]; then
+            log "Checks: $SUCCESS_COUNT passed, $FAILED_COUNT failed, $PENDING_COUNT pending, $IGNORED_COUNT ignored (${ELAPSED}s elapsed)"
+        else
+            log "Checks: $SUCCESS_COUNT passed, $FAILED_COUNT failed, $PENDING_COUNT pending (${ELAPSED}s elapsed)"
+        fi
     else
         log "No checks found... (${ELAPSED}s elapsed)"
     fi
@@ -128,7 +192,7 @@ while true; do
     if [[ $FAILED_COUNT -gt 0 ]]; then
         error "Checks failed!"
         echo ""
-        timeout "$GH_CALL_TIMEOUT" gh pr checks "$PR_NUMBER" 2>&1 || true
+        timeout "$GH_CALL_TIMEOUT" gh pr checks "$PR_NUMBER" "${GH_REPO_ARGS[@]}" 2>&1 || true
         exit 1
     fi
 
@@ -162,7 +226,7 @@ success "  All CI Checks PASSED"
 success "═════════════════════════════════════════════════════════════════"
 echo ""
 
-PR_URL=$(timeout "$GH_CALL_TIMEOUT" gh pr view "$PR_NUMBER" --json url --jq '.url' 2>/dev/null || echo "")
+PR_URL=$(timeout "$GH_CALL_TIMEOUT" gh pr view "$PR_NUMBER" "${GH_REPO_ARGS[@]}" --json url --jq '.url' 2>/dev/null || echo "")
 success "PR ready: $PR_URL"
 
 exit 0

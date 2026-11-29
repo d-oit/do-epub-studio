@@ -216,7 +216,12 @@ main() {
         exit $E_SUCCESS
     fi
 
-    if ! run_phase "COMMIT" "$SCRIPT_DIR/commit.sh" --message "$MESSAGE" --body "$BODY"; then
+    # Snapshot the validated staged tree hash so scripts/hooks/pre-commit can
+    # skip re-running quality_gate.sh if framework hooks do not rewrite the index.
+    local validated_tree=""
+    validated_tree=$(git write-tree 2>/dev/null || echo "")
+
+    if ! ATOMIC_COMMIT_VALIDATED_TREE="$validated_tree" run_phase "COMMIT" "$SCRIPT_DIR/commit.sh" --message "$MESSAGE" --body "$BODY"; then
         rollback_commit
         exit $E_COMMIT
     fi
