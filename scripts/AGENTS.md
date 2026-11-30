@@ -129,3 +129,8 @@ pipe` after `grep` exits on the first match. Use `find -print -quit`.
 
 - Keep each fixture's verdict (`pass`/`fail`/`unsupported`) separate from its classification (`application-defect`/`alpha-instability`/`webdriver-unsupported`). The process exit and failed count must include every non-pass verdict; an unsupported runtime is not a successful smoke.
 - The fixture's resource-mapped `smoke.js` records `window.__smokeErrors`, but those exceptions affect the report only if the harness explicitly queries and asserts that array. Values written to `$GITHUB_ENV` are inherited by later steps; avoid re-exporting the same value through a step-level `${{ env.* }}` expression.
+
+### Pre-commit SHA pinning and tool checksum verification (`#1538`)
+
+- Never trust `# sha:` comments in `.pre-commit-config.yaml` when converting mutable tags to SHAs — `gitleaks@v8.18.4` and `yamllint@v1.35.1` carried wrong commented SHAs. Resolve directly with `git ls-remote --tags <repo> <tag> "<tag>^{}"` and pin the dereferenced `^{}` commit object when present (annotated tags). On hosts with npm 12+ (`npm` removed `--ignore-prepublish`), `pre-commit`'s `language: node` `markdownlint` hook fails fresh env init; use `SKIP=markdownlint` locally (`quality_gate.sh` still runs system `markdownlint` over all markdown files).
+- `scripts/validate-workflows.sh` verifies `actionlint` tarballs against pinned SHA-256 digests before extraction and pins `zizmor==1.26.1`; bump both together with `.github/workflows/ci.yml` and `scripts/tests/supply-chain-hygiene.bats`.
