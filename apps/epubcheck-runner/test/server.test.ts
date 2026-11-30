@@ -224,11 +224,12 @@ describe('epubcheck runner helper functions', () => {
     const extraction = extractOpfFromZip(epubBytes);
     assert.equal(extraction.opfPath, 'OEBPS/content.opf');
     assert.ok(extraction.opf?.includes('schema:accessMode'));
+    const extractedOpf = extraction.opf ?? '';
 
-    const version = extractEpubVersion(extraction.opf!);
+    const version = extractEpubVersion(extractedOpf);
     assert.equal(version, '3.0');
 
-    const metadata = metadataFromOpf(extraction.opf!);
+    const metadata = metadataFromOpf(extractedOpf);
     assert.equal(metadata.length, 2);
   });
 

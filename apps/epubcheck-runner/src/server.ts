@@ -109,7 +109,7 @@ async function spool(request: IncomingMessage, target: string): Promise<string> 
   return hash.digest('hex');
 }
 
-const ADVISORIES: Array<{ category: string; message: string; source: string }> = [
+const ADVISORY_TUPLES: ReadonlyArray<readonly [string, string, string]> = [
   [
     'language',
     'Confirm language declarations match the publication and its passages.',
@@ -129,7 +129,10 @@ const ADVISORIES: Array<{ category: string; message: string; source: string }> =
     'Review captions, transcripts, and audio descriptions where applicable.',
     'manual-review',
   ],
-].map(([category, message, source]) => ({ category, message, source }));
+];
+
+const ADVISORIES: Array<{ category: string; message: string; source: string }> =
+  ADVISORY_TUPLES.map(([category, message, source]) => ({ category, message, source }));
 
 export async function executeEpubcheck(
   inputPath: string,
@@ -172,10 +175,15 @@ export async function executeEpubcheck(
 
 async function validate(request: IncomingMessage, response: ServerResponse): Promise<void> {
   const authorization = request.headers.authorization ?? '';
-  if (!TOKEN || !safeEqual(authorization, `Bearer ${TOKEN}`))
-    return send(response, 401, { error: 'unauthorized' });
+  if (!TOKEN || !safeEqual(authorization, `Bearer ${TOKEN}`)) {
+    send(response, 401, { error: 'unauthorized' });
+    return;
+  }
   const declared = Number(request.headers['content-length'] ?? 0);
-  if (declared > MAX_INPUT_BYTES) return send(response, 413, { error: 'input_limit' });
+  if (declared > MAX_INPUT_BYTES) {
+    send(response, 413, { error: 'input_limit' });
+    return;
+  }
   const workDir = await mkdtemp(join(tmpdir(), 'epubcheck-'));
   try {
     const inputPath = join(workDir, 'input.epub');
@@ -185,12 +193,13 @@ async function validate(request: IncomingMessage, response: ServerResponse): Pro
       await validateArchive(bytes);
     } catch (error) {
       const code = error instanceof ArchiveRejectionError ? error.code : 'invalid-archive';
-      return send(response, 422, {
+      send(response, 422, {
         safetyStatus: 'rejected',
         failureCode: `ARCHIVE_${code.toUpperCase().replace('-', '_')}`,
         validatorVersion: VERSION,
         sha256,
       });
+      return;
     }
     const result = await executeEpubcheck(inputPath, workDir);
     let opf: string | null = null;
@@ -206,10 +215,11 @@ async function validate(request: IncomingMessage, response: ServerResponse): Pro
       if (error instanceof EpubExtractionError) {
         const status =
           error.code === 'OPF_TOO_LARGE' || error.code === 'CONTAINER_TOO_LARGE' ? 413 : 422;
-        return send(response, status, {
+        send(response, status, {
           error: error.code.toLowerCase(),
           message: error.message,
         });
+        return;
       }
       throw error;
     }
@@ -229,7 +239,12 @@ async function validate(request: IncomingMessage, response: ServerResponse): Pro
 
     let accessibility: RunnerAccessibilityReport;
     if (opf && extraction) {
-      const context = extractEpubContainerContext(bytes, opf, extraction.opfPath ?? '');
+      const rawContext = extractEpubContainerContext(bytes, opf, extraction.opfPath ?? '');
+      const context = {
+        ...rawContext,
+        navXml: rawContext.navXml ?? undefined,
+        navPath: rawContext.navPath ?? undefined,
+      };
       const a11y11 = assessAccessibility({ opfXml: opf, context }, { specProfile: '1.1' });
       const a11y12 = assessAccessibility({ opfXml: opf, context }, { specProfile: '1.2-draft' });
       accessibility = {
@@ -280,7 +295,8 @@ async function validate(request: IncomingMessage, response: ServerResponse): Pro
     }
 
     if (result.code !== 0 && !findings.some((finding) => finding.severity === 'error')) {
-      return send(response, 503, { error: 'runner_unavailable' });
+      send(response, 503, { error: 'runner_unavailable' });
+      return;
     }
     send(response, 200, {
       validatorVersion: VERSION,
@@ -307,10 +323,14 @@ async function validate(request: IncomingMessage, response: ServerResponse): Pro
   }
 }
 const server = createServer((request, response) => {
-  if (request.method === 'GET' && request.url === '/health')
-    return send(response, 200, { validatorVersion: VERSION });
-  if (request.method === 'POST' && request.url === '/validate')
-    return void validate(request, response);
+  if (request.method === 'GET' && request.url === '/health') {
+    send(response, 200, { validatorVersion: VERSION });
+    return;
+  }
+  if (request.method === 'POST' && request.url === '/validate') {
+    void validate(request, response);
+    return;
+  }
   send(response, 404, { error: 'not_found' });
 });
 

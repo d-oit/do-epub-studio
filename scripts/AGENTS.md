@@ -63,7 +63,7 @@ pipe` after `grep` exits on the first match. Use `find -print -quit`.
 
 ## gate-manifest.json documents, it does not control
 
-- **Nothing in `.github/workflows/` reads `scripts/gate-manifest.json`** — only `validate-gate-parity.sh` (parity) and `validate-coverage-parity.sh` (asserts `local.checks` contains `coverage-parity`) consume it, and matching is `grep -qi` of normalized text over the whole workflow file, not job identity. It is therefore documentation-with-a-linter: renaming an entry is safe (no workflow effect), which is also how it drifted — 6/8 `release.checks` strings had zero hits in `release.yml` (3 naming drift, 3 genuinely absent; GOAP-283 / ADR-283 / issue #1207).
+- **Nothing in `.github/workflows/` reads `scripts/gate-manifest.json`** — only `validate-gate-parity.sh` (which delegates PR/release checks to parser-backed `scripts/validate-gate-parity.mjs`, matching real `js-yaml` job-level check contexts and `release-readiness` steps) and `validate-coverage-parity.sh` (asserts `local.checks` contains `coverage-parity`) consume it. It is therefore documentation-with-a-linter: renaming an entry has no workflow effect, which is also how it drifted — 6/8 `release.checks` strings had zero hits in `release.yml` (3 naming drift, 3 genuinely absent; GOAP-283 / ADR-283 / issue #1207).
 - **Never delete an unmet manifest claim just to quiet the `⚠`.** Removing it converts a true warning into a false green — "weakening a sensor to obtain a passing result" — so the warning stays until the gate is actually implemented or the claim retired by an explicit ADR decision.
 
 ## check-plan-references.mjs complements check-adr-index.mjs

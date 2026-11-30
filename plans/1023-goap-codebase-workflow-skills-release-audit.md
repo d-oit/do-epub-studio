@@ -12,13 +12,13 @@ Establish an evidence-backed, non-overlapping remediation and feature roadmap ac
 
 ## Progress Summary
 
-| Phase          | Scope                                                                                                                                                   | Status                | Evidence                                                                               |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | -------------------------------------------------------------------------------------- |
-| Phase 0        | Seven-domain codebase audit, deduplication against open issues/PRs, file 16 GitHub issues, reconcile `plans/ADR-INDEX.md`                               | **DONE (2026-11-29)** | Issues #1532–#1547 created; ADR-1023 + GOAP-1023 indexed; `check-adr-index.mjs` passes |
-| Wave 1 (P0)    | Security hardening, bounded EPUB regexes, local & CI gate deduplication, `apps/epubcheck-runner` in Turbo                                               | **IN PROGRESS**       | #1536 implemented; #1532, #1533, #1537 open                                            |
-| Wave 2 (P1)    | Observability/coverage, CI supply-chain hygiene, `.agents/skills/` optimization, `v0.3.0` release cut, deps/toolchain cleanup, standalone Worker deploy | **OPEN**              | #1534, #1538, #1539, #1540, #1541, #1542                                               |
-| Wave 3 (P1/P2) | Born-accessible EPUB 3 authoring, Creator-to-Author round-trip editing, footnote/glossary popover, qualified cloud editorial provider                   | **OPEN**              | #1543, #1544, #1545, #1546                                                             |
-| Wave 4 (P2)    | Drain 3 >500-LOC + 10 warn-zone LOC files, DRY worker helpers, remove `any` escapes, `plans/` collision hygiene                                         | **OPEN**              | #1535, #1547                                                                           |
+| Phase          | Scope                                                                                                                                                   | Status                       | Evidence                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------- |
+| Phase 0        | Seven-domain codebase audit, deduplication against open issues/PRs, file 16 GitHub issues, reconcile `plans/ADR-INDEX.md`                               | **DONE (2026-11-29)**        | Issues #1532–#1547 created; ADR-1023 + GOAP-1023 indexed; `check-adr-index.mjs` passes |
+| Wave 1 (P0)    | Security hardening, bounded EPUB regexes, local & CI gate deduplication, `apps/epubcheck-runner` in Turbo                                               | **IN PROGRESS (3/4 merged)** | #1536 (PR #1548), #1533 (PR #1549), #1532 (PR #1550) merged; #1537 in PR               |
+| Wave 2 (P1)    | Observability/coverage, CI supply-chain hygiene, `.agents/skills/` optimization, `v0.3.0` release cut, deps/toolchain cleanup, standalone Worker deploy | **OPEN**                     | #1534, #1538, #1539, #1540, #1541, #1542                                               |
+| Wave 3 (P1/P2) | Born-accessible EPUB 3 authoring, Creator-to-Author round-trip editing, footnote/glossary popover, qualified cloud editorial provider                   | **OPEN**                     | #1543, #1544, #1545, #1546                                                             |
+| Wave 4 (P2)    | Drain 3 >500-LOC + 10 warn-zone LOC files, DRY worker helpers, remove `any` escapes, `plans/` collision hygiene                                         | **OPEN**                     | #1535, #1547                                                                           |
 
 ## Baseline Findings (2026-11-29)
 
@@ -38,10 +38,10 @@ Establish an evidence-backed, non-overlapping remediation and feature roadmap ac
 
 | ID     | Issue                                                                                                                                                                    | Domain            | Priority | Deps              | Status                  |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- | -------- | ----------------- | ----------------------- |
-| SEC-01 | [#1532](https://github.com/d-oit/do-epub-studio/issues/1532) Harden `RateLimiterDO` tests/validation, auth revocation coverage, and Wrangler preview isolation           | Security / Worker | P0       | None              | [ ] Open                |
-| SEC-02 | [#1533](https://github.com/d-oit/do-epub-studio/issues/1533) Enforce ADR-034 bounded regexes and parser deadlines on EPUB SMIL/XML/OPF inputs                            | Security / EPUB   | P0       | None              | [ ] Open                |
-| WF-01  | [#1536](https://github.com/d-oit/do-epub-studio/issues/1536) Eliminate local `atomic-commit`/`pre-commit` 2x–5x gate cascade and batch `markdownlint`/`shellcheck` loops | Workflow / DX     | P0       | None              | [x] Implemented (in PR) |
-| HRN-01 | [#1537](https://github.com/d-oit/do-epub-studio/issues/1537) Deduplicate PR CI jobs, wire `apps/epubcheck-runner` into Turbo, and fix harness config/fail-open drift     | Harness / CI      | P0       | WF-01 recommended | [ ] Open                |
+| SEC-01 | [#1532](https://github.com/d-oit/do-epub-studio/issues/1532) Harden `RateLimiterDO` tests/validation, auth revocation coverage, and Wrangler preview isolation           | Security / Worker | P0       | None              | [x] Done (PR #1550)     |
+| SEC-02 | [#1533](https://github.com/d-oit/do-epub-studio/issues/1533) Enforce ADR-034 bounded regexes and parser deadlines on EPUB SMIL/XML/OPF inputs                            | Security / EPUB   | P0       | None              | [x] Done (PR #1549)     |
+| WF-01  | [#1536](https://github.com/d-oit/do-epub-studio/issues/1536) Eliminate local `atomic-commit`/`pre-commit` 2x–5x gate cascade and batch `markdownlint`/`shellcheck` loops | Workflow / DX     | P0       | None              | [x] Done (PR #1548)     |
+| HRN-01 | [#1537](https://github.com/d-oit/do-epub-studio/issues/1537) Deduplicate PR CI jobs, wire `apps/epubcheck-runner` into Turbo, and fix harness config/fail-open drift     | Harness / CI      | P0       | WF-01 recommended | [x] Implemented (in PR) |
 
 **Wave 1 Quality Gate:**
 
