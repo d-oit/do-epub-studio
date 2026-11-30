@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import JSZip from 'jszip';
+import { strFromU8, unzipSync } from 'fflate';
 import { buildZip, EPUB_ANNOTATION_EXPORT_LIMITS } from '@do-epub-studio/reader-core/packager';
 import type { Env } from '../lib/env';
 import {
@@ -260,12 +260,16 @@ describe('GET /api/books/:id/export?format=epub', () => {
     ]);
 
     const output = new Uint8Array(await response.arrayBuffer());
-    const zip = await JSZip.loadAsync(output);
-    const packageXml = await zip.file('OEBPS/content.opf')?.async('string');
-    const nav = await zip.file('OEBPS/nav.xhtml')?.async('string');
-    const appendix = (await zip.file('OEBPS/annotations.xhtml')?.async('string')) ?? '';
-    const chapter = await zip.file('OEBPS/chapter.xhtml')?.async('uint8array');
-    const image = await zip.file('OEBPS/images/image.png')?.async('uint8array');
+    const entries = unzipSync(output);
+    const packageXml = entries['OEBPS/content.opf']
+      ? strFromU8(entries['OEBPS/content.opf'])
+      : undefined;
+    const nav = entries['OEBPS/nav.xhtml'] ? strFromU8(entries['OEBPS/nav.xhtml']) : undefined;
+    const appendix = entries['OEBPS/annotations.xhtml']
+      ? strFromU8(entries['OEBPS/annotations.xhtml'])
+      : '';
+    const chapter = entries['OEBPS/chapter.xhtml'];
+    const image = entries['OEBPS/images/image.png'];
 
     expect(packageXml).toContain('<dc:identifier id="uid">urn:test:annotations</dc:identifier>');
     expect(packageXml).toContain('<dc:title>Original title</dc:title>');

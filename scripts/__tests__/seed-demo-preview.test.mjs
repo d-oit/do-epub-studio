@@ -13,7 +13,7 @@ import { RESERVED } from '../seed-demo-accounts.mjs';
 
 const workerRequire = createRequire(new URL('../../apps/worker/package.json', import.meta.url));
 const { createClient } = workerRequire('@libsql/client');
-const JSZip = workerRequire('jszip');
+const { strFromU8, unzipSync } = workerRequire('fflate');
 const clients = [];
 const silent = { log: vi.fn(), error: vi.fn(), warn: vi.fn() };
 
@@ -160,10 +160,10 @@ describe('isolated preview provisioning', () => {
     expect(files.rows[0].storage_key).toBe(key);
     expect(files.rows[0].file_size_bytes).toBe(bytes.length);
     expect(files.rows[0].sha256).toBe(createHash('sha256').update(bytes).digest('hex'));
-    const archive = await JSZip.loadAsync(bytes);
-    expect(await archive.file('mimetype').async('string')).toBe('application/epub+zip');
-    expect(await archive.file('EPUB/start.xhtml').async('string')).toContain(SAMPLE_TEXT);
-    expect(await archive.file('EPUB/next.xhtml').async('string')).toContain('Try annotations');
+    const archive = unzipSync(new Uint8Array(bytes));
+    expect(strFromU8(archive['mimetype'])).toBe('application/epub+zip');
+    expect(strFromU8(archive['EPUB/start.xhtml'])).toContain(SAMPLE_TEXT);
+    expect(strFromU8(archive['EPUB/next.xhtml'])).toContain('Try annotations');
   });
 
   it('enables the preview administrator only on deliberate opt-in', async () => {

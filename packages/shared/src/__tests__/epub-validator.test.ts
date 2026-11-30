@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import JSZip from 'jszip';
+import { strToU8, zipSync } from 'fflate';
 import { validateEpub } from '../epub-validator';
 
-async function createEpubZip(
+function createEpubZip(
   options: {
     includeMimetype?: boolean;
     mimetypeContent?: string;
@@ -13,10 +13,10 @@ async function createEpubZip(
     opfPath?: string;
   } = {},
 ): Promise<ArrayBuffer> {
-  const zip = new JSZip();
+  const entries: Record<string, Uint8Array> = {};
 
   if (options.includeMimetype !== false) {
-    zip.file('mimetype', options.mimetypeContent ?? 'application/epub+zip');
+    entries['mimetype'] = strToU8(options.mimetypeContent ?? 'application/epub+zip');
   }
 
   if (options.includeContainer !== false) {
@@ -29,7 +29,7 @@ async function createEpubZip(
     <rootfile full-path="${opfPath}" media-type="application/oebps-package+xml"/>
   </rootfiles>
 </container>`;
-    zip.file('META-INF/container.xml', containerContent);
+    entries['META-INF/container.xml'] = strToU8(containerContent);
   }
 
   if (options.includeOpf !== false && options.opfPath !== 'missing/path.opf') {
@@ -47,10 +47,10 @@ async function createEpubZip(
   </manifest>
   <spine/>
 </package>`;
-    zip.file(options.opfPath ?? 'OEBPS/content.opf', opfContent);
+    entries[options.opfPath ?? 'OEBPS/content.opf'] = strToU8(opfContent);
   }
 
-  return zip.generateAsync({ type: 'arraybuffer' });
+  return Promise.resolve(new Uint8Array(zipSync(entries)).buffer);
 }
 
 describe('validateEpub', () => {

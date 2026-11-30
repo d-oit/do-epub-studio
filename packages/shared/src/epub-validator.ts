@@ -1,4 +1,4 @@
-import JSZip from 'jszip';
+import { strFromU8, unzipSync } from 'fflate';
 import { matchBounded } from './safe-regex';
 
 const CONTAINER_XML_MAX_LEN = 64 * 1024;
@@ -19,7 +19,7 @@ export interface ValidationResult {
  * @param data - The EPUB file as an ArrayBuffer
  * @returns A `ValidationResult` with errors/warnings and optional epubVersion
  */
-export async function validateEpub(data: ArrayBuffer): Promise<ValidationResult> {
+export function validateEpub(data: ArrayBuffer): Promise<ValidationResult> {
   const result: ValidationResult = {
     isValid: true,
     errors: [],
@@ -27,15 +27,20 @@ export async function validateEpub(data: ArrayBuffer): Promise<ValidationResult>
   };
 
   try {
-    const zip = await JSZip.loadAsync(data);
+    const bytes = new Uint8Array(data);
+    const coreEntries = unzipSync(bytes, {
+      filter: (file) => file.name === 'mimetype' || file.name === 'META-INF/container.xml',
+    });
 
     // 1. Check mimetype file
-    const mimetypeFile = zip.file('mimetype');
-    if (!mimetypeFile) {
+    const mimetypeBytes = Object.hasOwn(coreEntries, 'mimetype')
+      ? coreEntries['mimetype']
+      : undefined;
+    if (!mimetypeBytes) {
       result.errors.push('Missing "mimetype" file.');
       result.isValid = false;
     } else {
-      const mimetype = (await mimetypeFile.async('string')).trim();
+      const mimetype = strFromU8(mimetypeBytes).trim();
       if (mimetype !== 'application/epub+zip') {
         result.errors.push(`Invalid mimetype: expected "application/epub+zip", got "${mimetype}".`);
         result.isValid = false;
@@ -43,12 +48,14 @@ export async function validateEpub(data: ArrayBuffer): Promise<ValidationResult>
     }
 
     // 2. Check META-INF/container.xml
-    const containerFile = zip.file('META-INF/container.xml');
-    if (!containerFile) {
+    const containerBytes = Object.hasOwn(coreEntries, 'META-INF/container.xml')
+      ? coreEntries['META-INF/container.xml']
+      : undefined;
+    if (!containerBytes) {
       result.errors.push('Missing "META-INF/container.xml".');
       result.isValid = false;
     } else {
-      const containerXml = await containerFile.async('string');
+      const containerXml = strFromU8(containerBytes);
       const fullPathMatch = matchBounded(
         /full-path="([^"]+)"/,
         containerXml,
@@ -60,13 +67,16 @@ export async function validateEpub(data: ArrayBuffer): Promise<ValidationResult>
         result.isValid = false;
       } else {
         const opfPath = fullPathMatch[1] as string;
-        const opfFile = zip.file(opfPath);
+        const opfEntries = unzipSync(bytes, {
+          filter: (file) => file.name === opfPath,
+        });
+        const opfBytes = Object.hasOwn(opfEntries, opfPath) ? opfEntries[opfPath] : undefined;
 
-        if (!opfFile) {
+        if (!opfBytes) {
           result.errors.push(`OPF file not found at path: ${opfPath}`);
           result.isValid = false;
         } else {
-          const opfXml = await opfFile.async('string');
+          const opfXml = strFromU8(opfBytes);
 
           // Basic version check
           const versionMatch = matchBounded(
@@ -100,5 +110,5 @@ export async function validateEpub(data: ArrayBuffer): Promise<ValidationResult>
     result.errors.push(`Failed to parse EPUB archive: ${(err as Error).message}`);
   }
 
-  return result;
+  return Promise.resolve(result);
 }

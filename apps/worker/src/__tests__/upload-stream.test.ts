@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import JSZip from 'jszip';
+import { strToU8, zipSync } from 'fflate';
 import { makeEnv, makePassThroughContext, mockQueryFirst, mockRequireAdminAuth } from './fixtures';
 import { app } from '../app';
 import { withByteCap, MaxBodySizeError, DEFAULT_MAX_BODY_BYTES } from '../lib/stream-body';
@@ -38,12 +38,13 @@ function buildEpubOpf(): string {
   ].join('');
 }
 
-async function makeEpubBuffer(): Promise<ArrayBuffer> {
-  const zip = new JSZip();
-  zip.file('mimetype', 'application/epub+zip');
-  zip.file('META-INF/container.xml', buildEpubContainer());
-  zip.file('OEBPS/content.opf', buildEpubOpf());
-  return zip.generateAsync({ type: 'arraybuffer' });
+function makeEpubBuffer(): Promise<ArrayBuffer> {
+  const bytes = zipSync({
+    mimetype: strToU8('application/epub+zip'),
+    'META-INF/container.xml': strToU8(buildEpubContainer()),
+    'OEBPS/content.opf': strToU8(buildEpubOpf()),
+  });
+  return Promise.resolve(new Uint8Array(bytes).buffer);
 }
 
 describe('stream-body', () => {
