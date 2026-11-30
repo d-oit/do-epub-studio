@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim
+FROM node:26-bookworm-slim
 
 ARG EPUBCHECK_VERSION=5.4.0
 ENV NODE_ENV=production PORT=8080
