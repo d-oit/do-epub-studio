@@ -22,7 +22,7 @@ Repo-tailored conventions for `apps/tests/` Playwright suites, PWA offline tests
 ## Repo-Specific Guardrails
 
 1. **Test isolation & `PLAYWRIGHT_MODE`:**
-   Use `BASE_URL` / `PLAYWRIGHT_BASE_URL` (never hardcode production URLs). Run smoke tests via `pnpm test:e2e:smoke` (`apps/tests/playwright.config.ts`).
+   Use `BASE_URL` / `PLAYWRIGHT_BASE_URL` (never hardcode production URLs). Run smoke tests via `pnpm test:e2e:smoke` (repo-root `playwright.config.ts`).
 2. **Non-null assertions in Playwright specs:**
    `eslint.config.js` relaxes `@typescript-eslint/no-non-null-assertion` ONLY in `apps/tests/**/*.ts` because `await expect(box).not.toBeNull()` does not narrow TypeScript types for `box!.width`. Still assert non-null before dereferencing.
 3. **No `readFileSync(new URL(..., import.meta.url))` in specs:**

@@ -24,7 +24,7 @@ End-to-end pull-request lifecycle for `d.o.EPUB Studio` combining feature-branch
 1. **Sync `main` first:** `git fetch origin main && git rebase origin/main` before starting work or merging a `BEHIND` PR.
 2. **Never commit to `main`:** Always work on a feature branch (or isolated worktree).
 3. **Never stage with `git add -A`:** Stage explicit file paths only (`git add path/a path/b`).
-4. **Verify worktree branch vs PR head:** Run `git branch --show-current` and `gh pr view <N> --json headRefName`. When they differ, push with `git push origin <worktree-branch>:<pr-head-branch> --force`.
+4. **Verify worktree branch vs PR head:** Run `git branch --show-current` and `gh pr view <N> --json headRefName`. When they differ, fetch and push with `git push origin <worktree-branch>:<pr-head-branch> --force-with-lease`.
 5. **Never use `--auto` or `--admin`:** Auto-merge silently stalls when `BEHIND` or review threads remain unresolved; `--admin` bypasses branch protection.
 6. **Never edit `KNOWN-ISSUES.md` directly:** Document unfixable or deferred findings as a GOAP plan + ADR in `plans/`.
 

@@ -171,11 +171,11 @@ See `references/migration-patterns.md` for before/after examples (React class-to
 
 - **goap-agent**: Plan and decompose large migrations
 - **code-quality**: Ensure code quality after migration
+- **testing-strategy**: Validate with tests
 
 ## References
 
 - `references/migration-patterns.md` - Common before/after framework migration snippets
-- **testing-strategy**: Validate with tests
 
 ## pnpm Lockfile Conflict Recipe
 
