@@ -72,7 +72,7 @@ export function useAdminBookMutations({
   const validateEpubLocal = async (file: File) => {
     try {
       const data = await file.arrayBuffer();
-      // EPUB validator (jszip) is lazy-loaded: only needed at book-upload time,
+      // EPUB validator (fflate) is lazy-loaded: only needed at book-upload time,
       // keeps it out of the admin-route entry chunk (bundle budget ADR-107 §3).
       const { validateEpub } = await import('@do-epub-studio/shared/src/epub-validator');
       const result = await validateEpub(data);

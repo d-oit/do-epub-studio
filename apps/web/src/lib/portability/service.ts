@@ -1,4 +1,4 @@
-import JSZip from 'jszip';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { apiRequest } from '../api/core';
 import type { LibraryBookResponse } from '@do-epub-studio/shared';
 import type { Bookmark, Comment, Highlight, ReadingProgress } from '../../stores/reader';
@@ -225,16 +225,17 @@ export async function exportPortabilityArchive(options: ExportOptions): Promise<
   const json = stringifyPortabilityEnvelope(envelope);
 
   if (options.includeBookFiles) {
-    const zip = new JSZip();
-    zip.file('portability.json', json);
+    const entries: Record<string, Uint8Array> = {
+      'portability.json': strToU8(json),
+    };
     for (const book of options.books) {
       if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
       const url = await getBookFileUrl(book.id, options.token, options.signal);
       if (!url) continue;
       const fileBytes = await fetchBytes(url, options.signal);
-      zip.file(`${book.slug}.epub`, fileBytes);
+      entries[`${book.slug}.epub`] = fileBytes;
     }
-    const blob = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    const blob = zipSync(entries, { level: 6 });
     return {
       filename: `do-epub-studio-export-${envelope.exportedAt.slice(0, 10)}.zip`,
       mimeType: 'application/zip',
@@ -291,16 +292,17 @@ export async function parsePortabilityFile(
   }
 
   const name = file.name ?? '';
-  if (name.endsWith('.zip') || (bytes.slice(0, 2)[0] === 0x50 && bytes[1] === 0x4b)) {
-    const zip = await JSZip.loadAsync(bytes);
-    const manifest = zip.file('portability.json');
+  if (name.endsWith('.zip') || (bytes[0] === 0x50 && bytes[1] === 0x4b)) {
+    const entries = unzipSync(bytes);
+    const manifest = Object.hasOwn(entries, 'portability.json')
+      ? entries['portability.json']
+      : undefined;
     if (!manifest) throw new Error('ZIP archive is missing portability.json');
-    const json = await manifest.async('string');
+    const json = strFromU8(manifest);
     const bookFiles = new Map<string, Uint8Array>();
-    for (const entry of Object.values(zip.files)) {
-      if (entry.dir || entry.name === 'portability.json') continue;
-      const data = await entry.async('uint8array');
-      bookFiles.set(entry.name, data);
+    for (const [entryName, data] of Object.entries(entries)) {
+      if (entryName.endsWith('/') || entryName === 'portability.json') continue;
+      bookFiles.set(entryName, data);
     }
     return { json, bookFiles };
   }

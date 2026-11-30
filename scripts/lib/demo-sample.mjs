@@ -5,12 +5,14 @@ const workerRequire = createRequire(new URL('../../apps/worker/package.json', im
 export const SAMPLE_TITLE = 'Demo Book';
 export const SAMPLE_TEXT = 'Welcome to the demo';
 
-export async function createDemoEpub() {
-  const JSZip = workerRequire('jszip');
-  const zip = new JSZip();
+export function createDemoEpub() {
+  const { strToU8, zipSync } = workerRequire('fflate');
   // ZIP's DOS timestamp epoch: stable archive bytes make reseeds idempotent.
   const archiveDate = new Date(Date.UTC(1980, 0, 1));
-  const add = (name, text) => zip.file(name, text, { date: archiveDate, createFolders: false });
+  const entries = {};
+  const add = (name, text) => {
+    entries[name] = strToU8(text);
+  };
   add('mimetype', 'application/epub+zip');
   add(
     'META-INF/container.xml',
@@ -51,5 +53,5 @@ export async function createDemoEpub() {
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><title>Try annotations</title></head>
 <body><h1>Try annotations</h1><p>Select this sentence to add a highlight or comment.</p></body></html>`,
   );
-  return zip.generateAsync({ type: 'nodebuffer', compression: 'STORE' });
+  return Promise.resolve(Buffer.from(zipSync(entries, { level: 0, mtime: archiveDate })));
 }

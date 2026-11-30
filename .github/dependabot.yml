@@ -66,9 +66,9 @@ updates:
       - dependency-name: '@intity/epub-js'
         versions: ['>=0.3.97, <0.4.0']
 
-  # Docker (if used)
+  # Docker (EPUBCheck runner service)
   - package-ecosystem: 'docker'
-    directory: '/'
+    directory: '/apps/epubcheck-runner'
     schedule:
       interval: 'monthly'
       time: '09:00'

@@ -244,9 +244,6 @@ export default defineConfig({
             if (id.includes('epubjs')) {
               return 'epubjs';
             }
-            if (id.includes('jszip')) {
-              return 'vendor-jszip';
-            }
             if (id.includes('idb')) {
               return 'vendor-idb';
             }
