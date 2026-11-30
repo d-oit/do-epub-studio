@@ -550,4 +550,25 @@ describe('createEpubLoader', () => {
     loader.on('custom', handler);
     loader.off('custom', handler);
   });
+
+  it('reports load failures via optional onLog callback without writing raw console.error', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const onLog = vi.fn();
+    vi.mocked(globalThis.fetch).mockRejectedValueOnce(new Error('corrupt archive'));
+
+    const loader = createEpubLoader({ onLog });
+    await expect(loader.load('broken.epub')).rejects.toThrow('Failed to load EPUB:');
+
+    expect(onLog).toHaveBeenCalledTimes(1);
+    expect(onLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        level: 'error',
+        event: 'epub-loader.error',
+        traceId: expect.any(String),
+        spanId: expect.any(String),
+      }),
+    );
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
 });

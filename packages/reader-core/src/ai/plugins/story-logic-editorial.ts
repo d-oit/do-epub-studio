@@ -100,6 +100,8 @@ export interface StoryLogicEditorialPluginOptions {
    * exercise the `engine_missing` path in an environment with no WebGPU.
    */
   forceUnavailable?: boolean;
+  /** Optional debug callback invoked with raw model output when supplied. */
+  onDebugLog?: (message: string, rawOutput: string) => void;
 }
 
 /**
@@ -303,10 +305,10 @@ export function createStoryLogicEditorialPlugin(
       return { status: 'unavailable', reason: 'engine_missing' };
     }
     answered = true;
-    // Opt-in raw-output capture. The corpus harness sets SL_DEBUG=1 to diagnose
-    // an unparseable answer; a normal run never prints engine output.
-    if (process.env.SL_DEBUG === '1') {
-      console.warn('[story-logic] raw output:', JSON.stringify(raw).slice(0, 600));
+    // Opt-in raw-output capture via caller-supplied callback; a normal run never
+    // emits engine output to console.
+    if (options.onDebugLog) {
+      options.onDebugLog('[story-logic] raw output', JSON.stringify(raw).slice(0, 600));
     }
     const parsed = extractJsonObject(raw);
     if (!isRecord(parsed) || !Array.isArray(parsed.findings)) {
