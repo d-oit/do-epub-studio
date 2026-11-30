@@ -139,3 +139,9 @@ pipe` after `grep` exits on the first match. Use `find -print -quit`.
 
 - `scripts/generate-available-skills.py` and `.agents/skills/skill-evaluator/scripts/check_structure.py` skip `_*` directories (matching `validate-skills.sh` and `validate-skill-format.sh`) so `_archived/` skills never pollute `AVAILABLE_SKILLS.md` or fail structure checks.
 - Always run Prettier on `.agents/skills/` **before** recomputing SHA-256 hashes in `skills-lock.json` (`sourceType: "local"`), because `check-agent-sync.mjs` hashes the final formatted `SKILL.md` bytes.
+
+### Standalone Worker deploy & preflight (`#1542`)
+
+- Name Worker deployment workflows `.github/workflows/worker-*.yml` so `scripts/harness/profiles.json` automatically routes changes through the Worker harness profile.
+- `scripts/deploy-smoke.mjs` intentionally rejects `*.workers.dev` origins (frontend `VITE_API_BASE_URL` guard), so standalone Worker verification lives in `scripts/worker-deploy-smoke.mjs` (validating `/api/health`, `/workers/scripts/{script}/schedules` cron triggers, and `/queues` consumer + DLQ attachment).
+- `scripts/preflight-cloudflare.mjs` shares binding extraction and ADR-1014 isolation checks via `scripts/lib/cloudflare-bindings.mjs` (keeping both scripts well under the 450-LOC warn zone). KV may share an ID across environments because `apps/worker/src/lib/edge-cache.ts` namespaces keys by `ENVIRONMENT`, whereas D1, R2, and Queues/DLQs must stay strictly isolated.

@@ -1,6 +1,6 @@
 # GOAP-310: Restore the telemetry-retention owner (A8)
 
-**Status:** DONE (implementation restored; deployment acceptance OPEN)
+**Status:** DONE (implementation + CI standalone deploy workflow wired via #1542; operator live activation pending)
 **Date:** 2026-10-06
 **Type:** Corrective implementation (restores an artefact deleted upstream)
 **ADR:** `plans/310-adr-telemetry-retention-owner.md` (ADR-310, Accepted)
@@ -83,4 +83,4 @@ merge commit's subject line.
 - No new telemetry, schema or migration is introduced.
 - No claim of production enforcement is made from a local test pass.
 
-**Index disposition (2026-11-16):** DONE — deployment acceptance OPEN (2026-10-06): restored after the first merge (PR #1287) was clobbered by a stale-branch squash (`46d7a98f` re-deleted the module, handler, cron, suite, runbook contract and plan). Worker suite asserts the `triggers.crons` wiring; Pages-only releases still run no cron, so enforcement needs the standalone Worker deploy
+**Index disposition (2026-11-30):** DONE (implementation + standalone Worker CI deploy workflow wired via #1542; awaiting operator production run & first live cron firing per ADR-310 §5)

@@ -23,13 +23,14 @@ admin audit views.
 
 ## Cleanup job
 
-> **Activation status (2026-10-03): the cron is configured but not yet active.**
-> The standard release deploys Pages only (`release.yml`: "the API rides the
-> same Pages deployment via `functions/` — no separate Worker deploy"), and
-> Pages Functions have no scheduled events, so this cleanup runs only after
-> `apps/worker` is deployed standalone against the same D1 database. Until then
-> the manual path below is the operational control, and A8's deployment
-> acceptance remains open.
+> **Activation status (2026-11-30, `#1542`):** Automated standalone Worker
+> deployment is wired in `.github/workflows/worker-deploy.yml` (runs on every
+> published GitHub Release and on manual `workflow_dispatch` for `preview` or
+> `production` with optional `dry_run`). Production cron enforcement and
+> `EPUB_VALIDATION_QUEUE` consumption activate as soon as an operator configures
+> the protected `production` environment secrets below and triggers the first
+> live Worker deploy; until a live firing is confirmed in `wrangler tail`, the
+> manual SQL path below remains the fallback operational control (ADR-310 §5).
 
 D1 has no built-in TTL, so the Worker owns the cleanup:
 
@@ -49,18 +50,54 @@ A failed cleanup never fails the scheduled event — it logs
 run (`telemetry.retention.completed` carries `deleted`, `batches`, `cutoff` and
 `exhausted`).
 
-### Activating the cron owner
+### Activating the cron & queue owner
 
-1. Deploy the Worker standalone with its D1 binding pointed at the Pages
-   project's database: `pnpm --filter @do-epub-studio/worker exec wrangler deploy`
-   (the `database_id` in `apps/worker/wrangler.jsonc` must match that database).
-2. Confirm the trigger is registered: `wrangler deployments` / the dashboard's
-   Cron Triggers tab.
-3. Confirm one firing: `wrangler tail` for `telemetry.retention.completed`, then
-   check the row watermark (below).
+#### Required GitHub Actions secrets & environments
+
+Configure protected GitHub Environments (`production` and `preview`) with:
+
+- `CLOUDFLARE_ACCOUNT_ID` — target Cloudflare account ID.
+- `CLOUDFLARE_API_TOKEN` — scoped API token with:
+  - **Workers Scripts: Edit** (deploy Worker and read `/workers/scripts/{script}/schedules`)
+  - **D1: Read**, **R2: Read**, **Workers KV Storage: Read** (`pnpm preflight:worker`)
+  - **Queues: Edit** (bind `EPUB_VALIDATION_QUEUE` producer/consumer and verify queues + DLQs)
+- Optional repository/environment variables: `WORKER_PRODUCTION_URL` / `WORKER_PREVIEW_URL` (override auto-detected `*.workers.dev` URL for `/api/health` probing).
+
+#### Deployment & verification procedure
+
+1. Run `.github/workflows/worker-deploy.yml` (automatically runs on GitHub
+   Release `published`, or trigger manually via `workflow_dispatch` with
+   `environment=production`, first with `dry_run=true` and then `dry_run=false`).
+   The workflow executes:
+   - `pnpm preflight:worker` — fail-closed check of all D1, R2, KV, Queue, and
+     DLQ resources plus ADR-1014 production-vs-preview binding isolation.
+   - `wrangler deploy --config wrangler.jsonc --env=""` (production) or `--env preview`.
+   - `pnpm smoke:worker -- --env production --worker-url <url> --retries 6` —
+     verifies `GET /api/health` (`200 {"ok":true}`), live cron schedule
+     registration (`0 3 * * 0` via `/workers/scripts/do-epub-studio-worker/schedules`),
+     and active `EPUB_VALIDATION_QUEUE` consumer attachment + DLQ existence.
+2. Confirm one scheduled firing in `wrangler tail do-epub-studio-worker` for
+   `telemetry.retention.completed`, then verify the D1 row watermark below.
 
 A Pages-side scheduled alternative does not exist — Pages Functions have no
-scheduled events.
+scheduled events or queue consumers.
+
+### Queue dead-letter monitoring (`EPUB_VALIDATION_QUEUE`)
+
+`apps/worker` also consumes `do-epub-studio-epub-validation` (production) and
+`do-epub-studio-epub-validation-preview` (preview), with `max_retries = 5` and
+dead-letter queues `do-epub-studio-epub-validation-dlq` /
+`do-epub-studio-epub-validation-preview-dlq`:
+
+1. Inspect backlog and dead-letter depth via Cloudflare Dashboard → **Queues**
+   or `pnpm exec wrangler queues info do-epub-studio-epub-validation-dlq`.
+2. Any non-zero DLQ depth indicates messages that exhausted 5 retries (e.g.,
+   malformed `EpubValidationMessage` payload or persistent `EPUBCHECK_RUNNER`
+   503/504 outage). Check `wrangler tail do-epub-studio-worker` for
+   `epub.validation.queue.*` logs and confirm `EPUBCHECK_RUNNER_URL` health.
+3. After resolving the upstream cause, re-trigger validation for affected
+   revisions via the admin/author re-validate endpoint rather than blind replay
+   of stale DLQ payloads.
 
 ## Manual cleanup (one-off)
 

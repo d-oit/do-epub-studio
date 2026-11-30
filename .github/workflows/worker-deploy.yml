@@ -1,0 +1,183 @@
+name: Deploy Standalone Worker
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target Cloudflare Worker environment
+        required: true
+        type: choice
+        default: preview
+        options:
+          - preview
+          - production
+      dry_run:
+        description: Run preflight and wrangler --dry-run without deploying
+        required: false
+        type: boolean
+        default: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  TURBO_TELEMETRY_DISABLED: '1'
+
+concurrency:
+  group: worker-deploy-${{ github.event_name == 'release' && 'production' || inputs.environment }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  validate:
+    name: Validate Worker Config & Contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+
+      - name: Run Worker retention & queue contract tests
+        run: >-
+          pnpm --filter @do-epub-studio/worker exec vitest run
+          src/__tests__/telemetry-retention.integration.test.ts
+          src/__tests__/queue-contract.test.ts
+
+      - name: Run Cloudflare preflight & Worker smoke unit tests
+        run: >-
+          pnpm exec vitest run
+          scripts/__tests__/preflight-cloudflare.test.mjs
+          scripts/__tests__/worker-deploy-smoke.test.mjs
+
+      - name: Validate Worker Wrangler bundle & config
+        run: pnpm --filter @do-epub-studio/worker check:deploy-config
+
+  deploy-preview:
+    name: Deploy Worker (Preview)
+    needs: [validate]
+    if: github.event_name == 'workflow_dispatch' && inputs.environment == 'preview'
+    runs-on: ubuntu-latest
+    environment: preview
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+
+      - name: Fail-closed Cloudflare Worker preflight (ADR-1014 / ADR-1015)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm preflight:worker
+
+      - name: Deploy standalone preview Worker
+        id: wrangler-deploy
+        working-directory: apps/worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          CONFIGURED_WORKER_URL: ${{ vars.WORKER_PREVIEW_URL }}
+        run: |
+          if [[ "$DRY_RUN" == "true" ]]; then
+            pnpm exec wrangler deploy --config wrangler.jsonc --env preview --dry-run
+            exit 0
+          fi
+          OUTPUT=$(pnpm exec wrangler deploy --config wrangler.jsonc --env preview 2>&1)
+          printf '%s\n' "$OUTPUT"
+          DEPLOYED_URL=$(printf '%s' "$OUTPUT" | grep -oE 'https://[a-z0-9.-]+\.workers\.dev' | head -n 1 || true)
+          TARGET_URL="${CONFIGURED_WORKER_URL:-$DEPLOYED_URL}"
+          if [[ -z "$TARGET_URL" ]]; then
+            echo "::error::Standalone preview Worker deployment produced no Worker URL (set vars.WORKER_PREVIEW_URL or verify wrangler output)."
+            exit 1
+          fi
+          echo "worker_url=$TARGET_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Post-deploy Worker smoke (health + queue consumer)
+        if: inputs.dry_run != true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WORKER_URL: ${{ steps.wrangler-deploy.outputs.worker_url }}
+        run: >-
+          node scripts/worker-deploy-smoke.mjs
+          --config apps/worker/wrangler.jsonc
+          --env preview
+          --worker-url "$WORKER_URL"
+          --retries 6
+
+  deploy-production:
+    name: Deploy Worker (Production)
+    needs: [validate]
+    if: >-
+      github.event_name == 'release' ||
+      (github.event_name == 'workflow_dispatch' && inputs.environment == 'production')
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+
+      - name: Fail-closed Cloudflare Worker preflight (ADR-1014 / ADR-1015)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm preflight:worker
+
+      - name: Deploy standalone production Worker
+        id: wrangler-deploy
+        working-directory: apps/worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          CONFIGURED_WORKER_URL: ${{ vars.WORKER_PRODUCTION_URL }}
+        run: |
+          if [[ "$DRY_RUN" == "true" ]]; then
+            pnpm exec wrangler deploy --config wrangler.jsonc --env="" --dry-run
+            exit 0
+          fi
+          OUTPUT=$(pnpm exec wrangler deploy --config wrangler.jsonc --env="" 2>&1)
+          printf '%s\n' "$OUTPUT"
+          DEPLOYED_URL=$(printf '%s' "$OUTPUT" | grep -oE 'https://[a-z0-9.-]+\.workers\.dev' | head -n 1 || true)
+          TARGET_URL="${CONFIGURED_WORKER_URL:-$DEPLOYED_URL}"
+          if [[ -z "$TARGET_URL" ]]; then
+            echo "::error::Standalone production Worker deployment produced no Worker URL (set vars.WORKER_PRODUCTION_URL or verify wrangler output)."
+            exit 1
+          fi
+          echo "worker_url=$TARGET_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Post-deploy Worker smoke (health + cron schedule + queue consumer)
+        if: inputs.dry_run != true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WORKER_URL: ${{ steps.wrangler-deploy.outputs.worker_url }}
+        run: >-
+          node scripts/worker-deploy-smoke.mjs
+          --config apps/worker/wrangler.jsonc
+          --env production
+          --worker-url "$WORKER_URL"
+          --retries 6
