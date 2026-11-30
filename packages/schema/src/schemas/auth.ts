@@ -10,7 +10,11 @@ export const AccessRequestSchema = z.object({
 export type AccessRequest = z.infer<typeof AccessRequestSchema>;
 
 export const RecoveryRequestSchema = z.object({
-  bookSlug: z.string().max(255).optional(),
+  bookSlug: z
+    .string()
+    .max(255)
+    .regex(/^[a-zA-Z0-9._-]+$/)
+    .optional(),
   email: z.string().email().max(255),
 });
 

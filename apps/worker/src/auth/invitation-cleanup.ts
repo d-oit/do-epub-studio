@@ -22,7 +22,7 @@ export async function cleanupAcceptanceRace(
     },
     {
       sql: `UPDATE reader_sessions SET revoked_at = datetime('now') WHERE book_id = ? AND lower(email) = ? AND revoked_at IS NULL`,
-      args: [invitation.book_id, invitation.email],
+      args: [invitation.book_id, invitation.email.toLowerCase()],
     },
   ];
   if (invitation.role === 'creator') {
