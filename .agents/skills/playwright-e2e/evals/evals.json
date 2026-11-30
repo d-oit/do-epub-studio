@@ -1,0 +1,27 @@
+{
+  "skill_name": "playwright-e2e",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Add a Playwright offline test verifying an opened book still renders when the browser goes offline.",
+      "expected_output": "Waits for navigator.serviceWorker.ready before toggling context.setOffline(true), avoids readFileSync(new URL(...)), declares any imported package in apps/tests/package.json, and runs pnpm test:e2e:smoke.",
+      "files": [],
+      "assertions": [
+        "Waits for serviceWorker.ready before going offline",
+        "Avoids readFileSync(new URL(...)) Codacy violation",
+        "Never skips core offline/auth specs"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Debug a Ladybird smoke harness failure where a fixture returns unsupported.",
+      "expected_output": "Keeps verdict (pass/fail/unsupported) distinct from classification, ensures non-pass verdicts fail the exit code, and avoids re-exporting $GITHUB_ENV values.",
+      "files": [],
+      "assertions": [
+        "Treats unsupported verdict as non-passing",
+        "Separates verdict from failure classification",
+        "Preserves fail-closed exit code"
+      ]
+    }
+  ]
+}

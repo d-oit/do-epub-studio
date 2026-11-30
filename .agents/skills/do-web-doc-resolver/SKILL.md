@@ -2,7 +2,8 @@
 name: do-web-doc-resolver
 version: '0.1.0'
 category: research
-description: Python implementation for resolving URLs and queries into compact, LLM-ready markdown documentation. Use when you need the Python resolver with full cascade support, quality scoring, circuit breakers, and advanced routing features.
+description: >
+  Resolve URLs and technical queries into compact LLM-ready markdown via Python cascade. Not for interactive browser actions (use agent-browser).
 license: MIT
 compatibility: Python 3.10+, async/await
 allowed-tools: Bash(python:*|do-wdr:*) Read
@@ -171,64 +172,17 @@ export WEB_RESOLVER_MIN_CHARS=200
 export WEB_RESOLVER_TIMEOUT=30
 ```
 
-## Output Format
-
-### Dictionary Response
-
-```python
-{
-    "url": "https://example.com/docs",
-    "content": "# Documentation\n\n...",
-    "source": "exa_mcp",
-    "score": 0.87,
-    "metrics": {
-        "latency_ms": 1234,
-        "providers_attempted": ["exa_mcp"],
-        "cache_hit": false
-    }
-}
-```
-
-## Skill Structure
-
-```
-do-web-doc-resolver/
-├── SKILL.md              # This file
-├── requirements.txt      # Python dependencies
-├── pyproject.toml        # Package metadata & tool config
-├── .gitignore            # Python artifacts, cache, .env
-├── .env.example          # Environment variable template
-├── __init__.py           # Package marker (re-exports resolve, resolve_url, resolve_query)
-├── __main__.py           # CLI entry point (python -m do-web-doc-resolver)
-├── scripts/
-│   ├── __init__.py
-│   ├── resolve.py        # Main resolver orchestrator & CLI
-│   ├── models.py         # Data models & enums
-│   ├── providers_impl.py # Provider implementations
-│   ├── utils.py          # Utility functions
-│   ├── quality.py        # Content quality scoring
-│   ├── routing.py        # Budget-aware routing
-│   ├── routing_memory.py # Learned provider preferences
-│   ├── synthesis.py      # LLM synthesis gate
-│   ├── circuit_breaker.py # Circuit breaker patterns
-│   └── cache_negative.py # Negative cache (failed results)
-├── tests/                # Test suite
-│   ├── __init__.py
-│   ├── conftest.py
-│   └── test_resolve.py
-└── references/           # Detailed documentation (see References below)
-```
-
 ## References
 
-| Topic                       | File                      |
-| --------------------------- | ------------------------- |
-| Full cascade logic          | `references/CASCADE.md`   |
-| CLI usage (Python + Rust)   | `references/CLI.md`       |
-| Configuration & env vars    | `references/CONFIG.md`    |
-| All providers & rate limits | `references/PROVIDERS.md` |
-| Rust CLI architecture       | `references/RUST_CLI.md`  |
-| Test structure & markers    | `references/TESTING.md`   |
+| Topic                       | File                                  |
+| --------------------------- | ------------------------------------- |
+| Output schema & layout      | `references/OUTPUT_AND_STRUCTURE.md`  |
+| Full cascade logic          | `references/CASCADE.md`               |
+| CLI usage (Python + Rust)   | `references/CLI.md`                   |
+| Configuration & env vars    | `references/CONFIG.md`                |
+| All providers & rate limits | `references/PROVIDERS.md`             |
+| Rust CLI architecture       | `references/RUST_CLI.md`              |
+| Test structure & markers    | `references/TESTING.md`               |
 
 ## Rationalizations
 

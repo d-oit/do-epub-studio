@@ -74,8 +74,17 @@ export interface EpubLoader {
   rendition: EpubRenditionHandle | null;
 }
 
+export interface EpubLoaderLogEntry {
+  level: 'error';
+  event: string;
+  traceId: string;
+  spanId: string;
+  error: ReturnType<typeof serializeError>;
+}
+
 interface EpubLoaderOptions {
   onEvent?: (event: string, data: unknown) => void;
+  onLog?: (entry: EpubLoaderLogEntry) => void;
   flow?: 'paginated' | 'scrolled' | 'scrolled-doc';
   manager?: 'default' | 'continuous';
   /** Total timeout for the entire load pipeline (default: 30s) */
@@ -156,15 +165,13 @@ export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
       });
     } catch (error) {
       const formatted = serializeError(error);
-      console.error(
-        JSON.stringify({
-          level: 'error',
-          event: 'epub-loader.error',
-          traceId,
-          spanId,
-          error: formatted,
-        }),
-      );
+      options?.onLog?.({
+        level: 'error',
+        event: 'epub-loader.error',
+        traceId,
+        spanId,
+        error: formatted,
+      });
       const wrapped = new Error(`Failed to load EPUB: ${formatted.message}`, {
         cause: error,
       });

@@ -1,0 +1,27 @@
+{
+  "skill_name": "code-quality",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Refactor a 480-LOC TypeScript file that triggers check-loc.mjs warn-zone diagnostics and has duplicated error handling.",
+      "expected_output": "Extracts cohesive pure helpers into a sibling module so each file stays well under 450 LOC, removes duplication without introducing any casts, and verifies lint + typecheck + tests.",
+      "files": [],
+      "assertions": [
+        "Splits module below the 450-LOC warn zone",
+        "Eliminates DRY violation without using any",
+        "Runs lint, typecheck, and unit tests"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Clean up unused exports and dead branches flagged by knip in packages/shared.",
+      "expected_output": "Removes dead code safely after verifying all workspace callers, re-runs pnpm knip and tests, and confirms zero regressions.",
+      "files": [],
+      "assertions": [
+        "Checks all workspace callers before deletion",
+        "Runs pnpm knip to confirm clean output",
+        "Verifies unit tests pass"
+      ]
+    }
+  ]
+}

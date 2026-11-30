@@ -403,4 +403,24 @@ describe('references and approved terms', () => {
       reason: 'incomplete_analysis',
     });
   });
+
+  it('forwards raw model output to onDebugLog callback when supplied instead of writing to console', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const onDebugLog = vi.fn();
+    const { pipeline } = pipelineReturning('{"findings":[]}');
+    const plugin = createStoryLogicEditorialPlugin({
+      loadPipeline: loaderFor(pipeline),
+      onDebugLog,
+    });
+
+    await plugin.capabilities.editorial.review(request());
+
+    expect(onDebugLog).toHaveBeenCalledTimes(1);
+    expect(onDebugLog).toHaveBeenCalledWith(
+      '[story-logic] raw output',
+      expect.stringContaining('findings'),
+    );
+    expect(warnSpy).not.toHaveBeenCalled();
+    warnSpy.mockRestore();
+  });
 });

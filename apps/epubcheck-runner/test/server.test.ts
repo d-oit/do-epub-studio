@@ -188,6 +188,16 @@ describe('epubcheck runner helper functions', () => {
 
     const none = '<container><rootfiles></rootfiles></container>';
     assert.equal(extractRootfilePath(none), null);
+
+    // Oversized container.xml and adversarial attributes fail safely and quickly.
+    assert.equal(extractRootfilePath('x'.repeat(65 * 1024)), null);
+    assert.throws(() => validateRootfilePath('a'.repeat(2049)), EpubExtractionError);
+    const hugeOpf = `<package version="3.0">${' '.repeat(2 * 1024 * 1024)}</package>`;
+    assert.equal(extractEpubVersion(hugeOpf), null);
+    assert.deepEqual(metadataFromOpf(hugeOpf), []);
+    const longFinding = `ERROR(RSC-005): ${'a'.repeat(10_000)}(12,3): msg`;
+    const parsed = parseFindings(longFinding);
+    assert.equal(parsed.length, 1);
   });
 
   it('extracts OPF content from a complete synthetic EPUB archive', () => {
@@ -214,11 +224,12 @@ describe('epubcheck runner helper functions', () => {
     const extraction = extractOpfFromZip(epubBytes);
     assert.equal(extraction.opfPath, 'OEBPS/content.opf');
     assert.ok(extraction.opf?.includes('schema:accessMode'));
+    const extractedOpf = extraction.opf ?? '';
 
-    const version = extractEpubVersion(extraction.opf!);
+    const version = extractEpubVersion(extractedOpf);
     assert.equal(version, '3.0');
 
-    const metadata = metadataFromOpf(extraction.opf!);
+    const metadata = metadataFromOpf(extractedOpf);
     assert.equal(metadata.length, 2);
   });
 

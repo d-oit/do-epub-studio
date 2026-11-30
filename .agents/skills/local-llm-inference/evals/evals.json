@@ -1,0 +1,27 @@
+{
+  "skill_name": "local-llm-inference",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Run the live story-logic corpus inference test locally on CPU without hitting OOM or Float32Array realm errors.",
+      "expected_output": "Checks free -m >= 2800 MiB before start, runs Vitest with --environment node and SL_LIVE=1 SL_DEVICE=cpu, serializes runs (never concurrent), and keeps onnxruntime-node in ignored builds.",
+      "files": [],
+      "assertions": [
+        "Verifies free -m >= 2.8 GB available before start",
+        "Passes --environment node to avoid jsdom Float32Array mismatch",
+        "Uses device cpu (never wasm) and serializes execution"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Debug why a 0.5B local model returns incomplete_analysis on every story-logic prompt.",
+      "expected_output": "Explains that 0.5B paraphrases quotes and echoes schema sketches, causing validateEditorialFindings to reject ungrounded claims; recommends Qwen2.5-1.5B-Instruct and optional onDebugLog capture.",
+      "files": [],
+      "assertions": [
+        "Identifies 1.5B minimum for verbatim quote grounding",
+        "Uses onDebugLog callback instead of raw console output",
+        "Preserves fail-closed grounding validation"
+      ]
+    }
+  ]
+}

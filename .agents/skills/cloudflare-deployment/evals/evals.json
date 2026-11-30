@@ -1,0 +1,27 @@
+{
+  "skill_name": "cloudflare-deployment",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Diagnose a Cloudflare Pages deployment failure reporting R2 bucket not found and error 10042.",
+      "expected_output": "Queries Pages deployment /history/logs, preserves BOOKS_BUCKET bindings in wrangler.toml, explains R2 Dashboard activation for 10042, and verifies with pnpm preflight:cloudflare.",
+      "files": [],
+      "assertions": [
+        "Never removes required BOOKS_BUCKET or DB bindings",
+        "Identifies error 10042 as R2 activation gate",
+        "Uses pnpm preflight:cloudflare with explicit credentials"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Verify preview Worker environment isolation before deploying a PR branch.",
+      "expected_output": "Confirms isolated preview D1/R2/KV/DO bindings in apps/worker/wrangler.jsonc:env.preview and ENVIRONMENT-scoped KV cache keys, then runs pnpm preflight:cloudflare.",
+      "files": [],
+      "assertions": [
+        "Verifies isolated preview bindings per ADR-1014",
+        "Checks KV cache key scoping by ENVIRONMENT",
+        "Runs fail-closed preflight validation"
+      ]
+    }
+  ]
+}

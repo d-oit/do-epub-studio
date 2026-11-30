@@ -68,20 +68,15 @@ if [[ " ${DETECTED_LANGUAGES[*]} " =~ " shell " ]]; then
     printf '%sRunning Shell script checks...%s\n' "${BLUE}" "${NC}"
 
     if command -v shellcheck &> /dev/null; then
-        SHELL_SCRIPTS=$(find . -path "./.git" -prune -o -path "./node_modules" -prune -o -path "./target" -prune -o -name "*.sh" -print 2>/dev/null || true)
-        if [ -n "$SHELL_SCRIPTS" ]; then
-            sc_failed=0
-            while IFS= read -r script; do
-                [ -n "$script" ] || continue
-                if ! shellcheck --severity=error -f quiet "$script" 2>/dev/null; then
-                    printf '%s  ✗ shellcheck failed: %s%s\n' "${RED}" "$script" "${NC}"
-                    sc_failed=1
-                fi
-            done <<< "$SHELL_SCRIPTS"
-
-            if [ $sc_failed -eq 0 ]; then
-                printf '%s  ✓ shellcheck passed%s\n' "${GREEN}" "${NC}"
+        SHELL_SCRIPTS=()
+        while IFS= read -r -d '' script; do
+            SHELL_SCRIPTS+=("$script")
+        done < <(find . -path "./.git" -prune -o -path "./node_modules" -prune -o -path "./target" -prune -o -name "*.sh" -print0 2>/dev/null || true)
+        if [ "${#SHELL_SCRIPTS[@]}" -gt 0 ]; then
+            if printf '%s\0' "${SHELL_SCRIPTS[@]}" | xargs -0 shellcheck --severity=error 2>&1; then
+                printf '%s  ✓ shellcheck passed (%d files)%s\n' "${GREEN}" "${#SHELL_SCRIPTS[@]}" "${NC}"
             else
+                printf '%s  ✗ shellcheck failed%s\n' "${RED}" "${NC}"
                 FAILED=1
             fi
         fi

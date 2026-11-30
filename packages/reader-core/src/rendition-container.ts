@@ -1,14 +1,35 @@
+import {
+  checkDeadline,
+  createDeadline,
+  matchAllBounded,
+  matchBounded,
+  testBounded,
+} from '@do-epub-studio/shared';
 import type { RenditionItem } from './epub-types';
 
 export const MAX_CONTAINER_BYTES = 64 * 1024;
 export const MAX_ROOTFILES_COUNT = 10;
 export const OPF_MEDIA_TYPE = 'application/oebps-package+xml';
 
+const MAX_ROOTFILE_PATH_LENGTH = 2048;
+const MAX_ROOTFILE_ATTRS_LENGTH = 4096;
+const DEFAULT_CONTAINER_TIMEOUT_MS = 2_000;
+const SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]{0,63}:/;
+const DRIVE_RE = /^[a-zA-Z]:/;
+const ROOTFILE_TAG_RE = /<rootfile\b([^<>]{0,4096})\/?>/gi;
+const FULL_PATH_ATTR_RE = /\bfull-path=["']([^"']{1,2048})["']/i;
+const MEDIA_TYPE_ATTR_RE = /\bmedia-type=["']([^"']{1,256})["']/i;
+
 export class ContainerParsingError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'ContainerParsingError';
   }
+}
+
+export interface ParseContainerOptions {
+  timeoutMs?: number;
+  traceId?: string;
 }
 
 /**
@@ -20,16 +41,22 @@ export function normalizeRootfilePath(rawPath: string): string {
   if (!trimmed) {
     throw new ContainerParsingError('Empty rootfile path');
   }
+  if (trimmed.length > MAX_ROOTFILE_PATH_LENGTH) {
+    throw new ContainerParsingError(
+      `Rootfile path exceeds maximum length (${MAX_ROOTFILE_PATH_LENGTH})`,
+    );
+  }
 
-  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) || trimmed.startsWith('//')) {
+  if (testBounded(SCHEME_RE, trimmed, MAX_ROOTFILE_PATH_LENGTH) || trimmed.startsWith('//')) {
     throw new ContainerParsingError(`Remote rootfile path forbidden: ${trimmed}`);
   }
 
-  if (/^[a-zA-Z]:/.test(trimmed)) {
+  if (testBounded(DRIVE_RE, trimmed, MAX_ROOTFILE_PATH_LENGTH)) {
     throw new ContainerParsingError(`Absolute drive rootfile path forbidden: ${trimmed}`);
   }
 
-  const parts = trimmed.replace(/^\//, '').split('/');
+  const normalized = trimmed.startsWith('/') ? trimmed.slice(1) : trimmed;
+  const parts = normalized.split('/');
   const stack: string[] = [];
   for (const part of parts) {
     if (part === '.' || !part) continue;
@@ -54,7 +81,10 @@ export interface RawRootfileEntry {
 /**
  * Parses all `<rootfile>` elements from `META-INF/container.xml`.
  */
-export function parseContainerXml(containerXml: string): RawRootfileEntry[] {
+export function parseContainerXml(
+  containerXml: string,
+  options?: ParseContainerOptions,
+): RawRootfileEntry[] {
   if (!containerXml || typeof containerXml !== 'string') {
     throw new ContainerParsingError('Empty or invalid container.xml');
   }
@@ -64,6 +94,10 @@ export function parseContainerXml(containerXml: string): RawRootfileEntry[] {
       `container.xml exceeds maximum allowed size of ${MAX_CONTAINER_BYTES} bytes`,
     );
   }
+
+  const timeoutMs = options?.timeoutMs ?? DEFAULT_CONTAINER_TIMEOUT_MS;
+  const deadline = createDeadline(timeoutMs);
+  checkDeadline(deadline, 'container-parse', timeoutMs, options?.traceId);
 
   const entries: RawRootfileEntry[] = [];
 
@@ -79,6 +113,7 @@ export function parseContainerXml(containerXml: string): RawRootfileEntry[] {
 
     const rootfileNodes = doc.querySelectorAll('rootfile');
     for (const rf of Array.from(rootfileNodes)) {
+      checkDeadline(deadline, 'container-parse', timeoutMs, options?.traceId);
       if (entries.length >= MAX_ROOTFILES_COUNT) break;
 
       const rawFullPath = rf.getAttribute('full-path');
@@ -94,17 +129,17 @@ export function parseContainerXml(containerXml: string): RawRootfileEntry[] {
       }
     }
   } else {
-    // Regex-based parsing fallback for minimal headless environments
-    const rootfileRegex = /<rootfile\b([^>]*)\/?>/gi;
-    let match: RegExpExecArray | null;
-    while ((match = rootfileRegex.exec(containerXml)) !== null) {
+    // Bounded regex fallback for minimal headless environments
+    const matches = matchAllBounded(ROOTFILE_TAG_RE, containerXml, MAX_CONTAINER_BYTES);
+    for (const match of matches) {
+      checkDeadline(deadline, 'container-parse', timeoutMs, options?.traceId);
       if (entries.length >= MAX_ROOTFILES_COUNT) break;
 
       const attrs = match[1];
       if (!attrs) continue;
 
-      const fullPathMatch = /\bfull-path=["']([^"']+)["']/i.exec(attrs);
-      const mediaTypeMatch = /\bmedia-type=["']([^"']+)["']/i.exec(attrs);
+      const fullPathMatch = matchBounded(FULL_PATH_ATTR_RE, attrs, MAX_ROOTFILE_ATTRS_LENGTH);
+      const mediaTypeMatch = matchBounded(MEDIA_TYPE_ATTR_RE, attrs, MAX_ROOTFILE_ATTRS_LENGTH);
 
       if (!fullPathMatch?.[1]) continue;
 

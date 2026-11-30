@@ -9,10 +9,16 @@
  * Reference: ADR-112 (stream upload + edge cache), Plan 198-F3 (cross-isolate cache).
  */
 
-// Cache version stored in KV for cross-isolate invalidation.
-// Falls back to per-isolate module variable when KV is unavailable (local dev).
-const KV_CACHE_KEY = 'edge-cache:version';
-let LOCAL_CACHE_VERSION = 'v1';
+// Cache version stored in KV for cross-isolate invalidation, scoped per ENVIRONMENT
+// so preview deployments can never invalidate production's edge cache.
+// Falls back to per-isolate Map when KV is unavailable (local dev).
+const KV_CACHE_KEY_PREFIX = 'edge-cache:version';
+const LOCAL_CACHE_VERSIONS = new Map<string, string>();
+
+function resolveCacheEnvKey(env?: EdgeCacheEnv): string {
+  const envName = env?.ENVIRONMENT?.trim();
+  return envName ? `${KV_CACHE_KEY_PREFIX}:${envName}` : KV_CACHE_KEY_PREFIX;
+}
 
 export interface EdgeCacheEnv {
   CACHE_KV?: KVNamespace;
@@ -23,15 +29,16 @@ export interface EdgeCacheEnv {
  * Get the current cache version. Prefers KV (cross-isolate) over local (per-isolate).
  */
 export async function getCacheVersion(env?: EdgeCacheEnv): Promise<string> {
+  const key = resolveCacheEnvKey(env);
   if (env?.CACHE_KV) {
     try {
-      const kvVersion = await env.CACHE_KV.get(KV_CACHE_KEY);
+      const kvVersion = await env.CACHE_KV.get(key);
       if (kvVersion) return kvVersion;
     } catch {
       // KV unavailable, fall back to local
     }
   }
-  return LOCAL_CACHE_VERSION;
+  return LOCAL_CACHE_VERSIONS.get(key) ?? 'v1';
 }
 
 /**
@@ -39,12 +46,13 @@ export async function getCacheVersion(env?: EdgeCacheEnv): Promise<string> {
  * Writes to KV when available for cross-isolate propagation.
  */
 export async function bumpCacheVersion(env?: EdgeCacheEnv): Promise<void> {
+  const key = resolveCacheEnvKey(env);
   const newVersion = `v${Date.now()}`;
-  LOCAL_CACHE_VERSION = newVersion;
+  LOCAL_CACHE_VERSIONS.set(key, newVersion);
 
   if (env?.CACHE_KV) {
     try {
-      await env.CACHE_KV.put(KV_CACHE_KEY, newVersion, { expirationTtl: 86400 });
+      await env.CACHE_KV.put(key, newVersion, { expirationTtl: 86400 });
     } catch {
       // KV write failed; local version is still bumped for this isolate
     }

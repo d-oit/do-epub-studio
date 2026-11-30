@@ -1,0 +1,27 @@
+{
+  "skill_name": "github-pr-workflow",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Create a feature branch from latest main, commit two edited files, push, and open a PR closing issue #1539.",
+      "expected_output": "Syncs origin/main first, creates a feature branch, stages only the two explicit paths (never git add -A), commits via atomic-commit/quality gate with <=72-char subject, and opens the PR via gh pr create.",
+      "files": [],
+      "assertions": [
+        "Fetches and bases on latest origin/main",
+        "Stages explicit file paths only (never git add -A)",
+        "Keeps commit and PR title <= 72 chars"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Merge PR #1554 once all checks pass and verify branch freshness and review threads.",
+      "expected_output": "Checks gh pr checks, confirms mergeStateStatus is CLEAN (rebasing if BEHIND), verifies zero unresolved GraphQL reviewThreads, merges manually with gh pr merge --squash (never --auto or --admin), and runs the standing post-merge Render probe.",
+      "files": [],
+      "assertions": [
+        "Checks GraphQL reviewThreads and mergeStateStatus",
+        "Uses manual gh pr merge --squash (never --auto or --admin)",
+        "Runs standing post-merge Render /api/health probe"
+      ]
+    }
+  ]
+}

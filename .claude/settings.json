@@ -13,6 +13,19 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/scripts/hooks/claude-stop.sh\"",
+            "args": [],
+            "timeout": 120,
+            "statusMessage": "Running typecheck, lint, format, and skill validation..."
+          }
+        ]
+      }
     ]
   }
 }

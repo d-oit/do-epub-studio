@@ -2,9 +2,7 @@
 version: "1.0.0"
 name: migration-refactoring
 description: >
-  Automate complex code migrations and refactorings with safety patterns. Use when
-  upgrading dependencies, migrating frameworks, modernizing languages, or performing
-  large-scale refactorings.
+  Execute dependency upgrades, framework migrations, and lockfile conflict recovery safely. Not for small local refactors (use code-quality).
 category: workflow
 allowed-tools: Read Write Edit Glob Grep Bash
 license: MIT
@@ -100,8 +98,8 @@ npx jscodeshift -t transform-class.js src/
 # Create migration branch
 git checkout -b migration/framework-upgrade
 
-# Commit incremental changes
-git add -A
+# Commit incremental changes (stage explicit paths only — never `git add -A`)
+git add <migrated-files...>
 git commit -m "chore: migrate step 1"
 
 # If failure, rollback
@@ -151,37 +149,7 @@ const data = useNewAPI
 
 ## Common Migration Patterns
 
-### React Class to Hooks
-
-```javascript
-// Before (Class)
-class Counter extends React.Component {
-  state = { count: 0 };
-  render() {
-    return <div>{this.state.count}</div>;
-  }
-}
-
-// After (Hooks)
-function Counter() {
-  const [count, setCount] = useState(0);
-  return <div>{count}</div>;
-}
-```
-
-### Express to FastAPI
-
-```python
-# Before
-@app.route('/users', methods=['GET'])
-def get_users():
-    return jsonify(users)
-
-# After
-@app.get('/users')
-def get_users():
-    return users
-```
+See `references/migration-patterns.md` for before/after examples (React class-to-hooks, framework route migrations).
 
 ## Validation
 
@@ -201,9 +169,13 @@ def get_users():
 
 ## Integration
 
-- **task-decomposition**: Plan large migrations
+- **goap-agent**: Plan and decompose large migrations
 - **code-quality**: Ensure code quality after migration
 - **testing-strategy**: Validate with tests
+
+## References
+
+- `references/migration-patterns.md` - Common before/after framework migration snippets
 
 ## pnpm Lockfile Conflict Recipe
 

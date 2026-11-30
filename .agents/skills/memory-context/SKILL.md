@@ -2,8 +2,7 @@
 version: "1.1.0"
 name: memory-context
 description: >
-  Retrieve past learnings and analysis via csm CLI. Activate at session start
-  or when facing a problem that might have been solved before.
+  Retrieve past learnings and analysis via csm CLI (or grep fallback in fresh clones). Not for recording new learnings (use learn).
 category: knowledge-management
 compatibility: Requires csm CLI v0.3.2+. Falls back to grep if unavailable.
 allowed-tools: Read Grep Glob
@@ -26,9 +25,9 @@ cargo install chaotic_semantic_memory --version 0.3.2 --bin csm
 npm install -g @d-o-hub/csm
 ```
 
-### Health Check
+### Health Check & Fresh-Clone Bootstrap
 
-Run `scripts/check_csm.sh` to verify csm is installed and the memory index is accessible. Falls back to `grep` if unavailable.
+Run `scripts/check_csm.sh` to verify `csm` is installed and `.git/memory-index/csm.db` exists. In a fresh clone or worktree where `csm.db` has not been bootstrapped yet, either initialize once (`csm init --database .git/memory-index/csm.db && csm index-dir --glob "plans/**/*.md" --glob "agents-docs/**/*.md" --heading-level 2`) or fall back cleanly to `grep -r "<terms>" agents-docs/ plans/ analysis/`.
 
 ## When to Use
 

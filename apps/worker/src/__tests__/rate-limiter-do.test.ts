@@ -1,21 +1,33 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-// Mock the cloudflare:workers module before importing RateLimiterDO
+// Mock the cloudflare:workers module before importing RateLimiterDO.
+// Only stub ctx.storage — do NOT define a `fetch` class field on DurableObject,
+// which would shadow RateLimiterDO.prototype.fetch on every instance.
 const mockStorage = new Map<string, unknown>();
+let mockAlarm: number | null = null;
 
 vi.mock('cloudflare:workers', () => ({
   DurableObject: class {
     ctx = {
       storage: {
-        get: vi.fn((key: string) => mockStorage.get(key)),
+        get: vi.fn((key: string) => Promise.resolve(mockStorage.get(key))),
         put: vi.fn((key: string, value: unknown) => {
           mockStorage.set(key, value);
+          return Promise.resolve();
         }),
-        delete: vi.fn((key: string) => {
-          mockStorage.delete(key);
+        delete: vi.fn((keys: string | string[]) => {
+          if (Array.isArray(keys)) {
+            let deleted = 0;
+            for (const k of keys) {
+              if (mockStorage.delete(k)) deleted += 1;
+            }
+            return Promise.resolve(deleted);
+          }
+          return Promise.resolve(mockStorage.delete(keys));
         }),
         deleteAll: vi.fn(() => {
           mockStorage.clear();
+          return Promise.resolve();
         }),
         list: vi.fn((opts?: { prefix?: string }) => {
           const entries = new Map<string, unknown>();
@@ -24,77 +36,15 @@ vi.mock('cloudflare:workers', () => ({
               entries.set(k, v);
             }
           }
-          return entries;
+          return Promise.resolve(entries);
         }),
-        getAlarm: vi.fn(() => {
-          const val = mockStorage.get('__alarm__');
-          return val ?? null;
-        }),
+        getAlarm: vi.fn(() => Promise.resolve(mockAlarm)),
         setAlarm: vi.fn((timestamp: number) => {
-          mockStorage.set('__alarm__', timestamp);
+          mockAlarm = timestamp;
+          return Promise.resolve();
         }),
       },
     };
-    fetch = vi.fn((request: Request) => {
-      const url = new URL(request.url);
-      const path = url.pathname;
-
-      if (request.method === 'POST' && path.startsWith('/reset/')) {
-        const namespace = path.slice('/reset/'.length);
-        if (namespace) {
-          const keys: string[] = [];
-          for (const k of mockStorage.keys()) {
-            if (k.startsWith(`${namespace}:`)) keys.push(k);
-          }
-          keys.forEach((k) => mockStorage.delete(k));
-        } else {
-          mockStorage.clear();
-        }
-        return new Response(null, { status: 204 });
-      }
-
-      if (request.method === 'DELETE' && path.startsWith('/key/')) {
-        const namespaceAndKey = path.slice('/key/'.length);
-        const slashIdx = namespaceAndKey.indexOf('/');
-        if (slashIdx === -1) return new Response('Bad request', { status: 400 });
-        const ns = namespaceAndKey.slice(0, slashIdx);
-        const k = namespaceAndKey.slice(slashIdx + 1);
-        if (!ns || !k) return new Response('Bad request', { status: 400 });
-        // Use raw (un-decoded) segments so they match the keys stored by /check
-        mockStorage.delete(`${ns}:${k}`);
-        return new Response(null, { status: 204 });
-      }
-
-      const checkMatch = path.match(/^\/check\/([^/]+)\/([^/]+)$/);
-      if (request.method === 'GET' && checkMatch) {
-        const [, namespace, key] = checkMatch;
-        const maxRequests = parseInt(url.searchParams.get('maxRequests') ?? '100', 10);
-        const windowMs = parseInt(url.searchParams.get('windowMs') ?? '60000', 10);
-        const entryKey = `${namespace}:${key}`;
-        const now = Date.now();
-        let entry = mockStorage.get(entryKey) as { count: number; resetAt: number } | undefined;
-
-        if (!entry || now >= entry.resetAt) {
-          entry = { count: 1, resetAt: now + windowMs };
-          mockStorage.set(entryKey, entry);
-          return Response.json({
-            allowed: true,
-            remaining: maxRequests - 1,
-            resetAt: entry.resetAt,
-          });
-        }
-
-        entry.count += 1;
-        mockStorage.set(entryKey, entry);
-        return Response.json({
-          allowed: entry.count <= maxRequests,
-          remaining: Math.max(0, maxRequests - entry.count),
-          resetAt: entry.resetAt,
-        });
-      }
-
-      return new Response('Not found', { status: 404 });
-    });
   },
 }));
 
@@ -106,6 +56,7 @@ describe('RateLimiterDO', () => {
 
   beforeEach(() => {
     mockStorage.clear();
+    mockAlarm = null;
     vi.clearAllMocks();
     // Create instance with minimal DurableObjectState stub
     doInstance = new (
@@ -236,11 +187,69 @@ describe('RateLimiterDO', () => {
     });
   });
 
-  describe('fetch - 404', () => {
+  describe('fetch - 404 & invalid params', () => {
     it('returns 404 for unknown paths', async () => {
       const req = new Request('http://localhost/unknown');
       const res = await doInstance.fetch(req);
       expect(res.status).toBe(404);
+    });
+
+    it('returns 400 for empty namespace or key segment on DELETE /key', async () => {
+      const resEmptyKey = await doInstance.fetch(
+        new Request('http://localhost/key/ns/', { method: 'DELETE' }),
+      );
+      expect(resEmptyKey.status).toBe(400);
+
+      const resEmptyNs = await doInstance.fetch(
+        new Request('http://localhost/key//key', { method: 'DELETE' }),
+      );
+      expect(resEmptyNs.status).toBe(400);
+    });
+
+    it('falls back safely when maxRequests or windowMs are NaN, fractional <1, zero, or negative', async () => {
+      const req = new Request('http://localhost/check/ip/9.9.9.9?maxRequests=abc&windowMs=-500');
+      const res = await doInstance.fetch(req);
+      expect(res.status).toBe(200);
+      const data: { allowed: boolean; remaining: number; resetAt: number } = await res.json();
+      expect(data.allowed).toBe(true);
+      expect(data.remaining).toBe(99); // default 100 - 1
+      expect(Number.isFinite(data.resetAt)).toBe(true);
+      expect(data.resetAt).toBeGreaterThan(Date.now());
+      expect(mockAlarm).toBe(data.resetAt);
+
+      const fracReq = new Request('http://localhost/check/ip/8.8.8.8?maxRequests=0.5&windowMs=0.5');
+      const fracRes = await doInstance.fetch(fracReq);
+      const fracData: { allowed: boolean; remaining: number; resetAt: number } =
+        await fracRes.json();
+      expect(fracData.allowed).toBe(true);
+      expect(fracData.remaining).toBe(99);
+      expect(fracData.resetAt).toBeGreaterThan(Date.now() + 1_000);
+    });
+  });
+
+  describe('alarm', () => {
+    it('deletes expired entries and reschedules alarm for earliest remaining entry', async () => {
+      const now = Date.now();
+      mockStorage.set('ip:expired', { count: 2, resetAt: now - 1_000 });
+      mockStorage.set('ip:active-later', { count: 1, resetAt: now + 60_000 });
+      mockStorage.set('ip:active-sooner', { count: 1, resetAt: now + 10_000 });
+
+      await doInstance.alarm();
+
+      expect(mockStorage.has('ip:expired')).toBe(false);
+      expect(mockStorage.has('ip:active-sooner')).toBe(true);
+      expect(mockStorage.has('ip:active-later')).toBe(true);
+      expect(mockAlarm).toBe(now + 10_000);
+    });
+
+    it('does not set a new alarm when all entries expired', async () => {
+      const now = Date.now();
+      mockStorage.set('ip:expired-only', { count: 1, resetAt: now - 500 });
+
+      await doInstance.alarm();
+
+      expect(mockStorage.size).toBe(0);
+      expect(mockAlarm).toBeNull();
     });
   });
 });

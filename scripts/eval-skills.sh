@@ -33,6 +33,21 @@ echo "=== Additional Validations ==="
 echo ""
 
 FAILED=0
+VENDORED_SKILLS=${VENDORED_SKILLS:-"impeccable"}
+
+# Require evals/evals.json on every non-vendored skill (issue #1539)
+for skill_dir in "$SKILLS_DIR"/*/; do
+    [ -d "$skill_dir" ] || continue
+    skill_name=$(basename "$skill_dir")
+    [[ "$skill_name" == _* ]] && continue
+    case " $VENDORED_SKILLS " in
+        *" $skill_name "*) continue ;;
+    esac
+    if [ ! -f "${skill_dir}evals/evals.json" ]; then
+        printf '%s[FAIL]%s %s: missing evals/evals.json\n' "${RED}" "${NC}" "$skill_name"
+        FAILED=1
+    fi
+done
 
 # Check that evals use expected_output (not should_trigger)
 for eval_file in "$SKILLS_DIR"/*/evals/evals.json; do

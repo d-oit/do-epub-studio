@@ -37,6 +37,13 @@ fi
 # success: exit 0 silently
 ```
 
+## Repository Stop Hook
+
+Claude Code registers `scripts/hooks/claude-stop.sh` in `.claude/settings.json`.
+It runs `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, then
+`./scripts/validate-skills.sh`. Passing output is suppressed; the first failure
+is reported to stderr with exit code 2 so the session can correct it.
+
 ## Validate Skills Hook
 
 Add to your stop hook to always verify symlinks are intact:

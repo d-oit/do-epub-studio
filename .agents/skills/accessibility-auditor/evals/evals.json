@@ -1,0 +1,27 @@
+{
+  "skill_name": "accessibility-auditor",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Audit the Reader toolbar and side panels for WCAG 2.2 AA contrast, keyboard navigation, and focus trap compliance.",
+      "expected_output": "Audits reader controls against WCAG 2.2 AA, verifies semantic tokens from globals.css, 44px touch targets, focus traps, and ARIA labels.",
+      "files": [],
+      "assertions": [
+        "Checks WCAG 2.2 AA contrast via semantic tokens",
+        "Verifies keyboard navigation and focus management",
+        "Flags controls below 44px or missing ARIA labels"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Run a screen-reader compatibility check on the Login and Admin MFA dialogs.",
+      "expected_output": "Verifies dialog roles, aria-labelledby/aria-describedby bindings, live regions for alerts/status, and focus restoration on close.",
+      "files": [],
+      "assertions": [
+        "Checks role=dialog and aria-labelledby bindings",
+        "Verifies role=alert/status announcements",
+        "Verifies Escape close and focus restoration"
+      ]
+    }
+  ]
+}

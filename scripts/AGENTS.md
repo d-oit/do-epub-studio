@@ -15,6 +15,8 @@ Guidance specific to authoring and testing scripts in `scripts/`.
 ## atomic-commit never stages files
 
 - **`scripts/atomic-commit/run.sh` requires a pre-staged tree**: `validate.sh` runs the full quality gate (lint/typecheck/coverage/build/smoke, plus knip/madge/impeccable) and only then lists the modified/untracked paths it will not commit, and `commit.sh` exits with `No staged changes to commit — Run 'git add <files>' first (this script does NOT auto-stage)`. An unstaged tree therefore costs a complete gate run before it stops. `git add` the intended files first, then run the orchestrator; it also refuses to start on `main`/`master`, so branch before invoking it.
+- **Tree-hash handoff avoids double quality-gate execution (`#1536`)**: after `validate.sh` passes, `run.sh` passes `ATOMIC_COMMIT_VALIDATED_TREE=$(git write-tree)` into `commit.sh`. `scripts/hooks/pre-commit` skips its duplicate `quality_gate.sh` call ONLY when the current index `git write-tree` still matches verbatim — if framework hooks rewrite and re-stage any file (or on a direct `git commit`), `quality_gate.sh` still runs in full.
+- **`verify.sh` surfaces `gh` errors and supports opt-in ignored checks (`#1536`)**: `verify.sh` pins `--repo <owner>/<name>` once at startup (validated against `owner/repo` so stubbed tests do not pass invalid values), prints `gh pr checks` stderr, exits `2` early after `ATOMIC_COMMIT_MAX_GH_ERRORS` (default 3) consecutive failures, and accepts comma-separated `ATOMIC_COMMIT_IGNORED_CHECKS` (e.g. `"UI Tests"`) when explicitly opted out.
 - **`atomic-commit` can _never_ finish green on a PR that touches `packages/ui/**`** — that path trips `visual-regression.yml`, whose Chromatic app check `UI Tests` stays `pending` until a human accepts baselines, while `verify.sh` counts _every_ pending check and exits 2 at the deadline. The exit is deliberate (`"INCONCLUSIVE, not a failure: the PR and branch are left as they are"`), so read a non-zero `atomic-commit` on such a PR as "go look", not as a red gate: confirm the GitHub-native checks yourself, then `gh pr merge` and let branch protection decide server-side — `mergeStateStatus: UNSTABLE` is still mergeable when the pending check is not required. `Visual Regression` is path-filtered to `packages/ui/**`, `apps/web/src/**/*.css`, `apps/web/tailwind.config.*` and `apps/web/src/index.css`, so editing even a `vitest.config.ts` under `packages/ui/` is enough to trigger it.
 - **Atomic rollback depends on PR ownership**: a failed check on a pre-existing PR now leaves its pushed commit and review history intact; a failed check on a PR created in the current run still closes it and force-pushes its branch back. GitHub may reject reopening after that rollback, so use a replacement PR.
 
@@ -61,7 +63,7 @@ pipe` after `grep` exits on the first match. Use `find -print -quit`.
 
 ## gate-manifest.json documents, it does not control
 
-- **Nothing in `.github/workflows/` reads `scripts/gate-manifest.json`** — only `validate-gate-parity.sh` (parity) and `validate-coverage-parity.sh` (asserts `local.checks` contains `coverage-parity`) consume it, and matching is `grep -qi` of normalized text over the whole workflow file, not job identity. It is therefore documentation-with-a-linter: renaming an entry is safe (no workflow effect), which is also how it drifted — 6/8 `release.checks` strings had zero hits in `release.yml` (3 naming drift, 3 genuinely absent; GOAP-283 / ADR-283 / issue #1207).
+- **Nothing in `.github/workflows/` reads `scripts/gate-manifest.json`** — only `validate-gate-parity.sh` (which delegates PR/release checks to parser-backed `scripts/validate-gate-parity.mjs`, matching real `js-yaml` job-level check contexts and `release-readiness` steps) and `validate-coverage-parity.sh` (asserts `local.checks` contains `coverage-parity`) consume it. It is therefore documentation-with-a-linter: renaming an entry has no workflow effect, which is also how it drifted — 6/8 `release.checks` strings had zero hits in `release.yml` (3 naming drift, 3 genuinely absent; GOAP-283 / ADR-283 / issue #1207).
 - **Never delete an unmet manifest claim just to quiet the `⚠`.** Removing it converts a true warning into a false green — "weakening a sensor to obtain a passing result" — so the warning stays until the gate is actually implemented or the claim retired by an explicit ADR decision.
 
 ## check-plan-references.mjs complements check-adr-index.mjs
@@ -122,3 +124,18 @@ pipe` after `grep` exits on the first match. Use `find -print -quit`.
 - `check-adr-index.mjs` accepts at most **one ADR row per base number**; a second row with the same leading number fails with `Exact duplicate: ADR <n>` even when both files are real. Sibling records (ADR + GOAP pair, or a second ADR sharing a number) are expressed as a **multi-file File cell**: `` `plans/250-adr-a.md`, `plans/250-adr-b.md` `` — row-level duplicate detection counts rows, not backticked paths.
 - GOAP-only rows (File cell without `-adr-`) never enter the duplicate map, which is what lets a numbered plan pair coexist with its ADR row.
 - Root `plans/*.md` records must be reachable from some File cell; a plan renamed into `plans/archive/` needs its index row's path updated in the same change or the `File not found` check fires.
+
+### Ladybird smoke harness outcomes
+
+- Keep each fixture's verdict (`pass`/`fail`/`unsupported`) separate from its classification (`application-defect`/`alpha-instability`/`webdriver-unsupported`). The process exit and failed count must include every non-pass verdict; an unsupported runtime is not a successful smoke.
+- The fixture's resource-mapped `smoke.js` records `window.__smokeErrors`, but those exceptions affect the report only if the harness explicitly queries and asserts that array. Values written to `$GITHUB_ENV` are inherited by later steps; avoid re-exporting the same value through a step-level `${{ env.* }}` expression.
+
+### Pre-commit SHA pinning and tool checksum verification (`#1538`)
+
+- Never trust `# sha:` comments in `.pre-commit-config.yaml` when converting mutable tags to SHAs — `gitleaks@v8.18.4` and `yamllint@v1.35.1` carried wrong commented SHAs. Resolve directly with `git ls-remote --tags <repo> <tag> "<tag>^{}"` and pin the dereferenced `^{}` commit object when present (annotated tags). On hosts with npm 12+ (`npm` removed `--ignore-prepublish`), `pre-commit`'s `language: node` `markdownlint` hook fails fresh env init; use `SKIP=markdownlint` locally (`quality_gate.sh` still runs system `markdownlint` over all markdown files).
+- `scripts/validate-workflows.sh` verifies `actionlint` tarballs against pinned SHA-256 digests before extraction and pins `zizmor==1.26.1`; bump both together with `.github/workflows/ci.yml` and `scripts/tests/supply-chain-hygiene.bats`.
+
+### Skill catalog & lockfile sync (`#1539`)
+
+- `scripts/generate-available-skills.py` and `.agents/skills/skill-evaluator/scripts/check_structure.py` skip `_*` directories (matching `validate-skills.sh` and `validate-skill-format.sh`) so `_archived/` skills never pollute `AVAILABLE_SKILLS.md` or fail structure checks.
+- Always run Prettier on `.agents/skills/` **before** recomputing SHA-256 hashes in `skills-lock.json` (`sourceType: "local"`), because `check-agent-sync.mjs` hashes the final formatted `SKILL.md` bytes.

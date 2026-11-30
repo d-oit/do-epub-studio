@@ -16,9 +16,9 @@ exclude: |
   )$
 
 repos:
-  # Pinned SHAs for supply-chain security
+  # Pinned 40-char commit SHAs for supply-chain security (issue #1538)
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v6.0.0 # sha: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # v6.0.0
     hooks:
       - id: check-added-large-files
         args: ['--maxkb=500']
@@ -39,7 +39,7 @@ repos:
 
   # Shell script checks
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: v0.10.0.1
+    rev: a23f6b85d0fdd5bb9d564e2579e678033debbdff # v0.10.0.1
     hooks:
       - id: shellcheck
         args: ['--severity=warning']
@@ -49,14 +49,14 @@ repos:
         # names in scripts/hooks/ and .githooks/.
         files: '(\.(sh|bash)$|^scripts/hooks/[^.]+$|^.githooks/[^.]+$)'
 
-  # Markdown linting
+  # Markdown linting (aligned with CI markdownlint-cli@0.50.1)
   - repo: https://github.com/igorshubovych/markdownlint-cli
-    rev: v0.39.0
+    rev: bf6d1792b8bc7f6cc93f10cc27735a4cb0c38e47 # v0.50.1
     hooks:
       - id: markdownlint
         args: ['--config', '.markdownlint.json']
 
-  # Local hooks (custom quality gate)
+  # Local hooks (file-scoped checks; full quality gate runs via scripts/hooks/pre-commit & CI)
   - repo: local
     hooks:
       - id: validate-workflows
@@ -64,23 +64,16 @@ repos:
         entry: scripts/validate-workflows.sh
         language: script
         files: ^\.github/workflows/.*\.yml$
-      - id: quality-gate
-        name: Run quality gate
-        entry: ./scripts/minimal_quality_gate.sh
-        language: script
-        pass_filenames: false
-        always_run: true
-        verbose: true
 
   # Secret scanning (Pinned SHA for supply-chain security, see issue #447)
   - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.18.4 # sha: 8c70e7ffe4b3659e389c98f17b3f1062b3fc73cd
+    rev: 02808f45d038526bfcceebcbf6421c1047997ff9 # v8.18.4
     hooks:
       - id: gitleaks
 
   # YAML linting (Pinned SHA, see issue #446)
   - repo: https://github.com/adrienverge/yamllint
-    rev: v1.35.1 # sha: 79a49a06b5ee2c0de1d513a6c11b7c4d3e5c9b3a
+    rev: 81e9f98ffd059efe8aa9c1b1a42e5cce61b640c6 # v1.35.1
     hooks:
       - id: yamllint
         args: ['--strict', '--config-file', '.yamllint.yml']

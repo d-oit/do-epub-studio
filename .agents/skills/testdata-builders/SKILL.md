@@ -2,8 +2,7 @@
 version: "1.0.0"
 name: testdata-builders
 description: >
-  Maintain deterministic builders for schema entities. Activate when authoring
-  tests, extending testkit, or adding schema fields that affect fixtures.
+  Maintain deterministic testkit builders and fixtures when schema entities change. Not for Vitest/RTL debugging (use vitest-react-testing).
 category: quality
 allowed-tools: Read Write Edit Grep Glob
 license: MIT

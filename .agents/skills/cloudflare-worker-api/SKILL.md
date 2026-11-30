@@ -2,8 +2,7 @@
 version: "1.0.0"
 name: cloudflare-worker-api
 description: >
-  Structure Worker API routes and handlers. Activate for route definition,
-  response helpers, and typed handler patterns. Auth belongs to secure-invite-and-access.
+  Structure Hono Worker routes, Zod validation, observability order, and typed envelopes. Not for auth/session rules (use secure-invite-and-access).
 category: workflow
 allowed-tools: Read Write Edit Grep Glob
 license: MIT
@@ -38,11 +37,14 @@ src/routes/
 - Use Zod for input validation.
 - All responses must follow consistent format.
 
-## Middleware Ordering
+## Middleware Ordering & Runtime Pitfalls
 
-Observability middleware MUST precede path guards, CORS, security headers, and rate limiting. This ensures traceId is captured on every request — including 414 (URI Too Long) responses where the path-length guard rejects before other middleware runs.
-
-Reference: `apps/worker/src/app.ts:23-33`
+- **Observability first:** Observability middleware MUST precede path guards, CORS, security headers, and rate limiting (`apps/worker/src/app.ts:23-33`), ensuring `traceId` is emitted even on 414 responses.
+- **Static routes before parameterized routes:** Register static Hono paths (e.g. `/read-all`) before `/:id/read`, because Hono matches first-match.
+- **Pages `EventContext` vs Worker `ExecutionContext`:** Adapt `waitUntil` and `passThroughOnException` explicitly; `context.ctx` is not a Pages API.
+- **Strict TS `Response.json()`:** Returns `Promise<unknown>` in TS strict mode; centralize parsing in typed helpers rather than scattering casts.
+- **Zod v4 in Workers:** Use `jitless: true` (`packages/schema/src/zod-config.ts`) to stay CSP/Workers-compatible without `new Function()`.
+- **API contract snapshot:** After changing Zod schemas on Worker routes, run `API_CONTRACT_REGENERATE=1 pnpm --filter @do-epub-studio/worker exec vitest run src/contract/api-contract.generate.runner.test.ts`.
 
 ## Examples
 

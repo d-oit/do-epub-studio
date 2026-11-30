@@ -2,8 +2,7 @@
 version: '2.1.0'
 name: reader-ui-ux
 description: >
-  Build localized, accessible, premium reader/admin UI with 2026 design standards.
-  Features OKLCH colors, View Transitions, scroll-aware components, and mutual exclusivity panels.
+  Build localized (13 locales), accessible reader/admin UI with OKLCH tokens, View Transitions, and mutual-exclusivity panels. Not for WCAG audits (use accessibility-auditor).
 category: workflow
 allowed-tools: Read Write Edit Grep Glob
 license: MIT
@@ -35,9 +34,11 @@ Purpose: Deliver premium, intentional, localized, accessible reader/admin UX for
 | Design Tokens         | `plans/archive/008-design-tokens-v2.md` |
 | Global Styles         | `apps/web/src/styles/globals.css`     |
 | UI Components         | `apps/web/src/components/ui/`         |
-| Animation Guide       | `references/animation-guide.md`       |
-| Design Tokens Detail  | `references/design-tokens.md`         |
-| Regression Prevention | `references/regression-prevention.md` |
+| Animation Guide         | `references/animation-guide.md`         |
+| Design Tokens Detail    | `references/design-tokens.md`           |
+| Layout & Token Patterns | `references/design-tokens-and-layout.md`|
+| Anti-AI-Slop Copy/UX    | `references/anti-ai-slop.md`            |
+| Regression Prevention   | `references/regression-prevention.md`   |
 
 ## Impeccable Commands (design vocabulary)
 
@@ -62,7 +63,7 @@ CI: `npx impeccable detect --json .` runs in quality gate. See `DESIGN.md` for a
 2. **Tokenize** – use semantic tokens (OKLCH) from design system
 3. **Shape** – `/impeccable shape` to plan UX/UI
 4. **Animate** – purposeful micro-interactions with CSS keyframes + View Transitions
-5. **Localize** – add strings to `en/de/fr` catalogs
+5. **Localize** – add every new UI string to `apps/web/src/i18n/en.ts` **and** all 12 non-English locale files together (typed `Record<TranslationKeys, ...>` with `{count}` parity tests)
 6. **Accessibility** – keyboard, ARIA, reduced motion
 7. **State** – Zustand selectors, handle mutual exclusivity
 8. **Audit** – `/impeccable audit` before merge
@@ -72,7 +73,7 @@ CI: `npx impeccable detect --json .` runs in quality gate. See `DESIGN.md` for a
 ## Checklist
 
 - [ ] Layout responsive (mobile/tablet/desktop) with fluid spacing
-- [ ] Strings localized (en/de/fr) and correctly typed
+- [ ] Strings localized across all 13 locales (`en.ts` + 12 non-English files) with passing parity tests
 - [ ] View Transitions enabled for navigation (with `prevent-flicker` on nav containers)
 - [ ] Panels are mutually exclusive
 - [ ] Scroll-aware behaviors implemented
@@ -104,6 +105,6 @@ CI: `npx impeccable detect --json .` runs in quality gate. See `DESIGN.md` for a
 - [ ] Hardcoded hex/rgb colors, or `dark:` Tailwind prefixes, in a touched component.
 - [ ] Navigation change without `viewTransition: true`, or nav containers missing `prevent-flicker`.
 - [ ] Two side panels or overlays mountable at the same time.
-- [ ] New user-facing string missing from the `en/de/fr` catalogs.
+- [ ] New user-facing string missing from any of the 13 locale files under `apps/web/src/i18n/`.
 - [ ] Interactive control under 44px on mobile, or missing `aria-label`/focus trap.
 - [ ] A list rendering 50+ items without `VirtualList`, or EPUB spine parsing with no timeout budget.

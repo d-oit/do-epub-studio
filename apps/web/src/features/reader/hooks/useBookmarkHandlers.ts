@@ -1,7 +1,9 @@
 import { useCallback } from 'react';
+import { createTraceId } from '@do-epub-studio/shared';
 import { useReaderStore, useAuthStore } from '../../../stores';
 import type { Bookmark } from '../../../stores';
 import { apiRequest } from '../../../lib/api';
+import { logClientEvent } from '../../../lib/client-logger';
 import { saveAnnotation, queueSync, generateMutationId, getDB } from '../../../lib/offline';
 import { useOptimisticAnnotationStore } from './useOptimisticAnnotations';
 
@@ -141,12 +143,26 @@ export function useBookmarkHandlers(): UseBookmarkHandlersReturn {
           method: 'DELETE',
           token: sessionToken,
         }).catch((err) => {
-          console.error('Failed to delete bookmark on server', err);
+          const errorObj = err instanceof Error ? err : new Error(String(err));
+          logClientEvent({
+            level: 'error',
+            traceId: createTraceId(),
+            event: 'bookmark.delete_server_failed',
+            metadata: { bookId, bookmarkId },
+            error: { name: errorObj.name, message: errorObj.message, stack: errorObj.stack },
+          });
         });
       }
 
       void deleteLocalBookmark(bookmarkId).catch((err) => {
-        console.error('Failed to delete bookmark locally', err);
+        const errorObj = err instanceof Error ? err : new Error(String(err));
+        logClientEvent({
+          level: 'error',
+          traceId: createTraceId(),
+          event: 'bookmark.delete_local_failed',
+          metadata: { bookmarkId },
+          error: { name: errorObj.name, message: errorObj.message, stack: errorObj.stack },
+        });
       });
     },
     [removeBookmark, removeOptimistic, sessionToken, bookId],

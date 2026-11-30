@@ -27,7 +27,29 @@ if [ -n "$USER_BASE" ]; then
   export PATH="$USER_BASE/bin:$PATH"
 fi
 
-# Install actionlint if not present
+readonly ACTIONLINT_VERSION="1.6.26"
+readonly ZIZMOR_VERSION="1.26.1"
+
+verify_sha256() {
+  local file="$1"
+  local expected="$2"
+  local actual=""
+  if command -v sha256sum &> /dev/null; then
+    actual=$(sha256sum "$file" | awk '{print $1}')
+  elif command -v shasum &> /dev/null; then
+    actual=$(shasum -a 256 "$file" | awk '{print $1}')
+  else
+    printf '%s✗ Neither sha256sum nor shasum found — refusing unverified download%s\n' "${RED}" "${NC}" >&2
+    return 1
+  fi
+  if [ "$actual" != "$expected" ]; then
+    printf '%s✗ Checksum mismatch for %s (expected %s, got %s)%s\n' "${RED}" "$file" "$expected" "$actual" "${NC}" >&2
+    return 1
+  fi
+  return 0
+}
+
+# Install actionlint if not present (pinned version + SHA-256 verified)
 if ! command -v actionlint &> /dev/null; then
   OS=$(uname -s | tr '[:upper:]' '[:lower:]')
   ARCH=$(uname -m)
@@ -36,30 +58,42 @@ if ! command -v actionlint &> /dev/null; then
     aarch64|arm64) ARCH="arm64" ;;
   esac
 
-  if [[ "$OS" == "linux" || "$OS" == "darwin" ]]; then
-    printf '%sInstalling actionlint...%s\n' "${BLUE}" "${NC}"
-    URL="https://github.com/rhysd/actionlint/releases/download/v1.6.26/actionlint_1.6.26_${OS}_${ARCH}.tar.gz"
-    # Retry transient release-download failures (issue #1003): a single
-    # curl|tar that silently swallowed errors left CI hard-failing on
-    # "actionlint is required but not available" when the download blipped.
+  EXPECTED_SHA256=""
+  case "${OS}_${ARCH}" in
+    linux_amd64) EXPECTED_SHA256="f0294c342af98fad4ff917bc32032f28e1b55f76aedf291886ec10bbed7c12e1" ;;
+    linux_arm64) EXPECTED_SHA256="a1056d85d614af4f6e5517ed2911dab2621b8e97c368c8b265328f9c22801648" ;;
+    darwin_amd64) EXPECTED_SHA256="bfa890e77a8508603c785af09a30bbab3a3255d291d8d27efc3f20ac8e303a8e" ;;
+    darwin_arm64) EXPECTED_SHA256="5e131ab7de7ad051e1923b80d167aaa414734e97c720698c48778250e1dd2590" ;;
+  esac
+
+  if [ -n "$EXPECTED_SHA256" ]; then
+    printf '%sInstalling actionlint v%s (SHA-256 verified)...%s\n' "${BLUE}" "$ACTIONLINT_VERSION" "${NC}"
+    URL="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_${OS}_${ARCH}.tar.gz"
+    TMP_ARCHIVE=$(mktemp "${TMPDIR:-/tmp}/actionlint.XXXXXX.tar.gz")
+    # Retry transient release-download failures (issue #1003), verifying
+    # SHA-256 before extraction (issue #1538).
     for _ in 1 2 3; do
-      if curl -fsSL --retry 3 --retry-delay 2 --retry-all-errors "$URL" | tar xz -C "$HOME/.local/bin" actionlint 2>/dev/null; then
+      if curl -fsSL --retry 3 --retry-delay 2 --retry-all-errors -o "$TMP_ARCHIVE" "$URL" \
+        && verify_sha256 "$TMP_ARCHIVE" "$EXPECTED_SHA256" \
+        && tar xzf "$TMP_ARCHIVE" -C "$HOME/.local/bin" actionlint 2>/dev/null; then
         break
       fi
       sleep 2
     done
+    rm -f "$TMP_ARCHIVE"
   fi
 fi
 
-# Install zizmor if not present
+# Install pinned zizmor if not present (matches ci.yml)
 if ! command -v zizmor &> /dev/null; then
-  printf '%sInstalling zizmor...%s\n' "${BLUE}" "${NC}"
-  python3 -m pip install --user --quiet zizmor 2>/dev/null || \
-  python3 -m pip install --user --quiet --break-system-packages zizmor 2>/dev/null || \
-  python3 -m pip install --quiet zizmor 2>/dev/null || \
-  python3 -m pip install --quiet --break-system-packages zizmor 2>/dev/null || \
-  pip install --user --quiet zizmor 2>/dev/null || \
-  pip install --quiet --break-system-packages zizmor 2>/dev/null || true
+  ZIZMOR_SPEC="zizmor==${ZIZMOR_VERSION}"
+  printf '%sInstalling %s...%s\n' "${BLUE}" "$ZIZMOR_SPEC" "${NC}"
+  python3 -m pip install --user --quiet "$ZIZMOR_SPEC" 2>/dev/null || \
+  python3 -m pip install --user --quiet --break-system-packages "$ZIZMOR_SPEC" 2>/dev/null || \
+  python3 -m pip install --quiet "$ZIZMOR_SPEC" 2>/dev/null || \
+  python3 -m pip install --quiet --break-system-packages "$ZIZMOR_SPEC" 2>/dev/null || \
+  pip install --user --quiet "$ZIZMOR_SPEC" 2>/dev/null || \
+  pip install --quiet --break-system-packages "$ZIZMOR_SPEC" 2>/dev/null || true
 fi
 
 # Verify required tools are available after installation attempts

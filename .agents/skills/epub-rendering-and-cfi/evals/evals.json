@@ -1,0 +1,27 @@
+{
+  "skill_name": "epub-rendering-and-cfi",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Improve annotation re-anchoring when an EPUB revision shifts DOM node offsets inside a chapter.",
+      "expected_output": "Implements multi-signal locators (CFI + text quote + chapter fallback per ADR-006), preserves iframe sandbox without allow-scripts, and verifies with reader-core unit tests.",
+      "files": [],
+      "assertions": [
+        "Uses multi-signal CFI + text + chapter locators per ADR-006",
+        "Never adds allow-scripts to reader iframe sandbox",
+        "Verifies with reader-core unit tests"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Fix a TOC navigation mismatch where fragment links fail to scroll to the target section.",
+      "expected_output": "Resolves href fragments cleanly against spine items without direct DOM mutation outside React, updates rendition locator state, and adds a regression test.",
+      "files": [],
+      "assertions": [
+        "Resolves TOC href fragments against spine items",
+        "Preserves scriptless sandbox and DOMPurify allowlist",
+        "Adds unit test coverage"
+      ]
+    }
+  ]
+}

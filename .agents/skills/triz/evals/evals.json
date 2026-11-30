@@ -1,0 +1,27 @@
+{
+  "skill_name": "triz",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Resolve the contradiction between full offline EPUB availability and immediate access revocation when a grant expires.",
+      "expected_output": "Runs Phase 1 (IFR, resources, physical contradiction: cached locally yet unreadable post-revocation) before Phase 2 (Separation in Time: encrypt at download, destroy wrapping key on auth loss) and documents an ADR in plans/.",
+      "files": [],
+      "assertions": [
+        "Completes Phase 1 contradiction and IFR before proposing design",
+        "Applies TRIZ separation principle without weakening security",
+        "Captures decision in ADR format"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Resolve the trade-off between rich EPUB styling fidelity and zero XSS risk in the browser reader.",
+      "expected_output": "Formulates the technical contradiction, applies Separation in Space (scriptless sandboxed iframe + DOMPurify ALLOWED_TAGS allowlist + parent React UI), and rejects allow-scripts.",
+      "files": [],
+      "assertions": [
+        "States improving vs worsening parameters and IFR",
+        "Applies Separation in Space without allow-scripts",
+        "Preserves DOMPurify ALLOWED_TAGS allowlist"
+      ]
+    }
+  ]
+}

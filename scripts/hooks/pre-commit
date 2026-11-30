@@ -81,8 +81,15 @@ else
   echo -e "${YELLOW}  Install for local parity: pip install pre-commit && pre-commit install${NC}"
 fi
 
-# Run the full quality gate (always runs tests, no escape hatches)
-if ! "$REPO_ROOT/scripts/quality_gate.sh"; then
+# Run the full quality gate (always runs tests, no escape hatches).
+# When invoked by scripts/atomic-commit/run.sh right after validate.sh passed
+# quality_gate.sh, skip the duplicate run ONLY if the staged index tree hash
+# still matches the exact tree that was validated (i.e. framework hooks above
+# did not rewrite and re-stage any file).
+CURRENT_TREE="$(git write-tree 2>/dev/null || true)"
+if [[ -n "${ATOMIC_COMMIT_VALIDATED_TREE:-}" && -n "$CURRENT_TREE" && "$ATOMIC_COMMIT_VALIDATED_TREE" == "$CURRENT_TREE" ]]; then
+    echo -e "${GREEN}✓ Quality gate already passed for staged tree ${CURRENT_TREE:0:8} (atomic-commit)${NC}"
+elif ! "$REPO_ROOT/scripts/quality_gate.sh"; then
     echo ""
     echo -e "${RED}✗ Pre-commit checks FAILED${NC}"
     echo "Fix the errors above before committing."

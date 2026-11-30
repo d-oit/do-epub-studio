@@ -2,9 +2,7 @@
 version: "1.0.0"
 name: goap-agent
 description: >
-  Invoke for complex multi-step tasks requiring intelligent planning and multi-agent
-  coordination. Use when tasks need decomposition, dependency mapping, parallel/sequential/swarm
-  execution strategies, or coordination of multiple specialized agents with quality gates.
+  Plan, decompose, and coordinate complex multi-step tasks and parallel/swarm phases in plans/. Not for architectural contradictions (use triz).
 category: coordination
 allowed-tools: Read Write Edit Glob Grep
 license: MIT
@@ -50,7 +48,7 @@ Context: Use Explore agent, check past patterns, identify available agents/skill
 
 ## Phase 2: Task Decomposition
 
-Use **task-decomposition** skill to break down:
+Follow `references/decomposition-patterns.md` to break down work into atomic, testable items:
 
 1. [Component 1] - Priority: P0, Deps: none
 2. [Component 2] - Priority: P1, Deps: Component 1
@@ -188,15 +186,14 @@ Are tasks independent?
 
 ## Integration
 
-- **task-decomposition**: Phase 2 - task breakdown
-- **triz-analysis**: Use before planning for architectural tasks
-- **triz-solver**: Use when stuck on contradictions
+- **triz**: Two-phase contradiction analysis & inventive resolution before planning architectural tasks
+- **vitest-react-testing** / **playwright-e2e**: Execution guardrails during verification phases
 
-## Reference Files
+## References
 
+- `references/decomposition-patterns.md` - Atomic task breakdown and dependency mapping patterns
 - `references/execution-strategies.md` - Detailed execution patterns
 - `references/agent-assignments.md` - Agent capability mapping
-- `plans/` - Store all planning documents here
 
 ## Rationalizations
 

@@ -7,6 +7,12 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
 # This guard inspects the PR's commit list via pulls.listCommits, which is
 # base-relative. GitHub emits no pull_request event when a PR's base branch
 # changes, so retargeting a PR leaves the previous result until the next

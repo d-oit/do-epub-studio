@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import fc from 'fast-check';
+import { TimeoutError } from '@do-epub-studio/shared';
 import {
   normalizeRootfilePath,
   parseContainerXml,
@@ -173,5 +175,46 @@ describe('resolveRenditions', () => {
     const renditions = await resolveRenditions(containerXml, mockArchive);
     expect(renditions).toHaveLength(1);
     expect(renditions[0]?.fullPath).toBe('OEBPS/content.opf');
+  });
+});
+
+describe('ADR-034 container bounded regex, deadline, and ReDoS resilience', () => {
+  it('rejects oversized rootfile paths', () => {
+    expect(() => normalizeRootfilePath('a'.repeat(2049))).toThrow(ContainerParsingError);
+  });
+
+  it('enforces parser deadline in parseContainerXml', () => {
+    const xml =
+      '<container><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>';
+    expect(() => parseContainerXml(xml, { timeoutMs: -1 })).toThrow(TimeoutError);
+  });
+
+  it('handles headless fallback on adversarial container.xml within budget', () => {
+    const origDomParser = globalThis.DOMParser;
+    vi.stubGlobal('DOMParser', undefined);
+    try {
+      const xml = `<container><rootfiles>${'<rootfile full-path="bad" '.repeat(500)}<rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`;
+      const start = performance.now();
+      const entries = parseContainerXml(xml);
+      expect(performance.now() - start).toBeLessThan(50);
+      expect(entries.some((e) => e.fullPath === 'OEBPS/content.opf')).toBe(true);
+    } finally {
+      vi.stubGlobal('DOMParser', origDomParser);
+    }
+  });
+
+  it('completes normalizeRootfilePath within 25ms on arbitrary strings', () => {
+    fc.assert(
+      fc.property(fc.string({ maxLength: 512 }), (input) => {
+        const start = performance.now();
+        try {
+          normalizeRootfilePath(input);
+        } catch {
+          // invalid path expected
+        }
+        expect(performance.now() - start).toBeLessThan(25);
+      }),
+      { numRuns: 100 },
+    );
   });
 });

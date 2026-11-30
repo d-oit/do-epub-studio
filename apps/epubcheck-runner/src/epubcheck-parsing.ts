@@ -1,8 +1,36 @@
 import { unzipSync, strFromU8 } from 'fflate';
-import { matchAllBounded } from '@do-epub-studio/shared';
+import {
+  checkDeadline,
+  createDeadline,
+  matchAllBounded,
+  matchBounded,
+  testBounded,
+} from '@do-epub-studio/shared';
 
 const MAX_CONTAINER_BYTES = 64 * 1024;
 const MAX_OPF_BYTES = 2 * 1024 * 1024;
+const MAX_LINE_LENGTH = 4096;
+const MAX_TARGET_LENGTH = 1024;
+const MAX_PATH_LENGTH = 2048;
+const MAX_ATTRS_LENGTH = 4096;
+const DEFAULT_PARSE_TIMEOUT_MS = 5_000;
+
+const SEVERITY_PREFIX_RE = /^(?:ERROR|WARNING|INFO|FATAL|USAGE)/i;
+const FINDING_LINE_RE =
+  /^(?:ERROR|WARNING|INFO|FATAL|USAGE)(?:\(([^)]{1,80})\))?:[ \t]{0,16}(.+)$/i;
+const FINDING_LOC_RE = /\((\d{1,10})(?:,(\d{1,10}))?\)$/;
+const DRIVE_PREFIX_RE = /^[a-zA-Z]:/;
+const ROOTFILE_TAG_RE = /<rootfile\b([^<>]{0,4096})\/?>/gi;
+const FULL_PATH_ATTR_RE = /\bfull-path[ \t]{0,8}=[ \t]{0,8}["']([^"']{1,2048})["']/i;
+const MEDIA_TYPE_ATTR_RE = /\bmedia-type[ \t]{0,8}=[ \t]{0,8}["']([^"']{1,256})["']/i;
+const PACKAGE_TAG_RE = /<package\b([^>]{0,4096})>/i;
+const VERSION_ATTR_RE = /\bversion[ \t]{0,8}=[ \t]{0,8}["']([^"']{1,32})["']/i;
+
+function stripLeadingSlashes(value: string): string {
+  let start = 0;
+  while (start < value.length && value.charCodeAt(start) === 47) start++;
+  return start === 0 ? value : value.slice(start);
+}
 
 export class EpubExtractionError extends Error {
   constructor(
@@ -42,7 +70,7 @@ export function normalizeFindingPath(rawPath: string | null | undefined): string
     const epubIdx = clean.toLowerCase().indexOf('.epub/');
     if (epubIdx >= 0) clean = clean.slice(epubIdx + 6);
   }
-  clean = clean.replace(/^\/+/, '');
+  clean = stripLeadingSlashes(clean);
   if (!clean || clean.toLowerCase().endsWith('.epub')) return null;
   return clean.slice(0, 300);
 }
@@ -76,11 +104,13 @@ function makeFinding(
 
 export function parseFindings(output: string): Finding[] {
   const findings: Finding[] = [];
-  const lineRegex = /^(?:ERROR|WARNING|INFO|FATAL|USAGE)(?:\(([^)]+)\))?:\s*(.+)$/i;
-  for (const rawLine of output.split('\n').slice(0, 1000)) {
-    const line = rawLine.trim();
-    if (!/^(?:ERROR|WARNING|INFO|FATAL|USAGE)/i.test(line)) continue;
-    const match = line.match(lineRegex);
+  const deadline = createDeadline(DEFAULT_PARSE_TIMEOUT_MS);
+  const lines = output.split('\n').slice(0, 1000);
+  for (let i = 0; i < lines.length; i++) {
+    if ((i & 63) === 0) checkDeadline(deadline, 'epubcheck-findings', DEFAULT_PARSE_TIMEOUT_MS);
+    const line = (lines[i] ?? '').trim().slice(0, MAX_LINE_LENGTH);
+    if (!testBounded(SEVERITY_PREFIX_RE, line, MAX_LINE_LENGTH)) continue;
+    const match = matchBounded(FINDING_LINE_RE, line, MAX_LINE_LENGTH);
     const rest = match?.[2]?.trim() ?? line.slice(line.indexOf(':') + 1).trim();
     let rawPath: string | null = null,
       lineNum = -1,
@@ -90,7 +120,7 @@ export function parseFindings(output: string): Finding[] {
     if (colonIdx > 0) {
       const target = rest.slice(0, colonIdx).trim();
       msg = rest.slice(colonIdx + 2).trim();
-      const locMatch = target.match(/\((\d+)(?:,(\d+))?\)$/);
+      const locMatch = matchBounded(FINDING_LOC_RE, target, MAX_TARGET_LENGTH);
       if (locMatch) {
         lineNum = Number(locMatch[1]);
         colNum = locMatch[2] ? Number(locMatch[2]) : -1;
@@ -116,7 +146,7 @@ export function parseJsonReport(reportText: string): Finding[] {
     }>;
   };
   try {
-    p = JSON.parse(reportText);
+    p = JSON.parse(reportText) as typeof p;
   } catch {
     return [];
   }
@@ -160,15 +190,22 @@ const TARGET_PROPERTIES_SET = new Set([
   'a11y:certifierReport',
 ]);
 
-const META_TAG_REGEX = /<meta\b([^>]*?)(?:>([^<]*)<\/meta>|\/?>)/gi;
-const DC_LANG_REGEX = /<dc:language\b[^>]*>([^<]*)<\/dc:language>/gi;
-const LEGACY_ELEM_REGEX = /<(schema:[a-zA-Z]+)\b[^>]*>([^<]*)<\/\1>/gi;
-const PROP_REGEX = /\b(?:property|name)\s*=\s*["']([^"']+)["']/i;
-const CONTENT_REGEX = /\bcontent\s*=\s*["']([^"']*)["']/i;
+const META_TAG_REGEX = /<meta\b([^>]{0,4096})(?:>([^<]{0,2048})<\/meta>|\/?>)/gi;
+const DC_LANG_REGEX = /<dc:language\b[^>]{0,512}>([^<]{0,128})<\/dc:language>/gi;
+const LEGACY_ELEM_REGEX = /<(schema:[a-zA-Z]{1,64})\b[^>]{0,512}>([^<]{0,2048})<\/\1>/gi;
+const PROP_REGEX = /\b(?:property|name)[ \t]{0,8}=[ \t]{0,8}["']([^"']{1,128})["']/i;
+const CONTENT_REGEX = /\bcontent[ \t]{0,8}=[ \t]{0,8}["']([^"']{0,2048})["']/i;
 
 export function validateRootfilePath(rawPath: string): string {
   const p = rawPath.trim();
-  if (!p || p.startsWith('/') || p.startsWith('\\') || /^[a-zA-Z]:/.test(p) || p.includes('\\')) {
+  if (
+    !p ||
+    p.length > MAX_PATH_LENGTH ||
+    p.startsWith('/') ||
+    p.startsWith('\\') ||
+    testBounded(DRIVE_PREFIX_RE, p, MAX_PATH_LENGTH) ||
+    p.includes('\\')
+  ) {
     throw new EpubExtractionError('INVALID_PACKAGE_PATH', 'Invalid rootfile path');
   }
   const segments = p.split('/');
@@ -179,13 +216,14 @@ export function validateRootfilePath(rawPath: string): string {
 }
 
 export function extractRootfilePath(containerXml: string): string | null {
-  const matches = containerXml.matchAll(/<rootfile\b([^>]*)\/?>/gi);
+  if (!containerXml || containerXml.length > MAX_CONTAINER_BYTES) return null;
+  const matches = matchAllBounded(ROOTFILE_TAG_RE, containerXml, MAX_CONTAINER_BYTES);
   let fallback: string | null = null;
   for (const match of matches) {
     const attrs = match[1] ?? '';
-    const fullPath = attrs.match(/\bfull-path\s*=\s*["']([^"']+)["']/i)?.[1];
+    const fullPath = matchBounded(FULL_PATH_ATTR_RE, attrs, MAX_ATTRS_LENGTH)?.[1];
     const isOpf =
-      attrs.match(/\bmedia-type\s*=\s*["']([^"']+)["']/i)?.[1]?.toLowerCase() ===
+      matchBounded(MEDIA_TYPE_ATTR_RE, attrs, MAX_ATTRS_LENGTH)?.[1]?.toLowerCase() ===
       'application/oebps-package+xml';
     if (fullPath) {
       if (isOpf) return fullPath;
@@ -244,12 +282,12 @@ export interface EpubContainerContext {
   spinePaths: string[];
 }
 
-const MANIFEST_ITEM_REGEX = /<item\b([^>]*)>/gi;
-const SPINE_ITEMREF_REGEX = /<itemref\b([^>]*)>/gi;
-const HREF_REGEX = /\bhref\s*=\s*["']([^"']+)["']/i;
-const ID_REGEX = /\bid\s*=\s*["']([^"']+)["']/i;
-const IDREF_REGEX = /\bidref\s*=\s*["']([^"']+)["']/i;
-const PROPERTIES_REGEX = /\bproperties\s*=\s*["']([^"']+)["']/i;
+const MANIFEST_ITEM_REGEX = /<item\b([^>]{0,4096})>/gi;
+const SPINE_ITEMREF_REGEX = /<itemref\b([^>]{0,4096})>/gi;
+const HREF_REGEX = /\bhref[ \t]{0,8}=[ \t]{0,8}["']([^"']{1,2048})["']/i;
+const ID_REGEX = /\bid[ \t]{0,8}=[ \t]{0,8}["']([^"']{1,256})["']/i;
+const IDREF_REGEX = /\bidref[ \t]{0,8}=[ \t]{0,8}["']([^"']{1,256})["']/i;
+const PROPERTIES_REGEX = /\bproperties[ \t]{0,8}=[ \t]{0,8}["']([^"']{1,512})["']/i;
 
 function resolveToContainer(opfPath: string, href: string): string {
   const opfDir = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/') + 1) : '';
@@ -259,7 +297,7 @@ function resolveToContainer(opfPath: string, href: string): string {
   } catch {
     // keep raw href when percent-decoding fails
   }
-  const normalized = decoded.split('#')[0]?.replace(/^\/+/, '') ?? '';
+  const normalized = stripLeadingSlashes(decoded.split('#')[0] ?? '');
   if (!normalized) return '';
   const segments = (opfDir + normalized).split('/');
   const out: string[] = [];
@@ -283,16 +321,20 @@ export function extractEpubContainerContext(
     return { navXml: null, navPath: null, resources: [], spinePaths: [] };
   }
 
+  const deadline = createDeadline(DEFAULT_PARSE_TIMEOUT_MS);
   const items = new Map<string, { href: string; properties: string }>();
   const resources: string[] = [];
+  let count = 0;
   for (const m of matchAllBounded(MANIFEST_ITEM_REGEX, opf, MAX_OPF_BYTES)) {
+    if ((count++ & 63) === 0) checkDeadline(deadline, 'opf-manifest', DEFAULT_PARSE_TIMEOUT_MS);
     const attrs = m[1] ?? '';
-    const id = attrs.match(ID_REGEX)?.[1];
-    const href = attrs.match(HREF_REGEX)?.[1];
+    const id = matchBounded(ID_REGEX, attrs, MAX_ATTRS_LENGTH)?.[1];
+    const href = matchBounded(HREF_REGEX, attrs, MAX_ATTRS_LENGTH)?.[1];
     if (!id || !href) continue;
     const resolved = resolveToContainer(opfPath, href);
     if (!resolved) continue;
-    items.set(id, { href: resolved, properties: attrs.match(PROPERTIES_REGEX)?.[1] ?? '' });
+    const properties = matchBounded(PROPERTIES_REGEX, attrs, MAX_ATTRS_LENGTH)?.[1] ?? '';
+    items.set(id, { href: resolved, properties });
     resources.push(resolved);
   }
 
@@ -305,8 +347,10 @@ export function extractEpubContainerContext(
   }
 
   const spinePaths: string[] = [];
+  let spineCount = 0;
   for (const m of matchAllBounded(SPINE_ITEMREF_REGEX, opf, MAX_OPF_BYTES)) {
-    const idref = (m[1] ?? '').match(IDREF_REGEX)?.[1];
+    if ((spineCount++ & 63) === 0) checkDeadline(deadline, 'opf-spine', DEFAULT_PARSE_TIMEOUT_MS);
+    const idref = matchBounded(IDREF_REGEX, m[1] ?? '', MAX_ATTRS_LENGTH)?.[1];
     if (idref) {
       const item = items.get(idref);
       if (item) spinePaths.push(item.href);
@@ -338,8 +382,10 @@ export function extractEpubContainerContext(
 }
 
 export function extractEpubVersion(opf: string): string | null {
-  const packageMatch = opf.match(/<package\b([^>]*)>/i);
-  const versionMatch = packageMatch?.[1]?.match(/\bversion\s*=\s*["']([^"']+)["']/i);
+  if (!opf || opf.length > MAX_OPF_BYTES) return null;
+  const packageAttrs = matchBounded(PACKAGE_TAG_RE, opf, MAX_OPF_BYTES)?.[1];
+  if (!packageAttrs) return null;
+  const versionMatch = matchBounded(VERSION_ATTR_RE, packageAttrs, MAX_ATTRS_LENGTH);
   return versionMatch?.[1]?.trim().slice(0, 10) ?? null;
 }
 
@@ -347,6 +393,7 @@ export function metadataFromOpf(
   opf: string,
 ): Array<{ key: string; value: string; provenance: 'opf' }> {
   if (!opf || opf.length > MAX_OPF_BYTES) return [];
+  const deadline = createDeadline(DEFAULT_PARSE_TIMEOUT_MS);
   const metadata: Array<{ key: string; value: string; provenance: 'opf' }> = [];
   const seen = new Set<string>();
   function add(key: string, rawVal: string) {
@@ -356,14 +403,23 @@ export function metadataFromOpf(
     seen.add(`${key}:::${value}`);
     metadata.push({ key, value, provenance: 'opf' });
   }
-  for (const m of opf.matchAll(DC_LANG_REGEX)) if (m[1]) add('dc:language', m[1]);
-  for (const m of opf.matchAll(LEGACY_ELEM_REGEX))
+  for (const m of matchAllBounded(DC_LANG_REGEX, opf, MAX_OPF_BYTES)) {
+    if (m[1]) add('dc:language', m[1]);
+  }
+  checkDeadline(deadline, 'opf-metadata', DEFAULT_PARSE_TIMEOUT_MS);
+  for (const m of matchAllBounded(LEGACY_ELEM_REGEX, opf, MAX_OPF_BYTES)) {
     if (m[1] && m[2] && TARGET_PROPERTIES_SET.has(m[1])) add(m[1], m[2]);
-  for (const m of opf.matchAll(META_TAG_REGEX)) {
-    const propMatch = m[1]?.match(PROP_REGEX);
-    if (propMatch && TARGET_PROPERTIES_SET.has(propMatch[1])) {
-      const val = m[2]?.trim() || m[1]?.match(CONTENT_REGEX)?.[1]?.trim();
-      if (val) add(propMatch[1], val);
+  }
+  checkDeadline(deadline, 'opf-metadata', DEFAULT_PARSE_TIMEOUT_MS);
+  let metaIter = 0;
+  for (const m of matchAllBounded(META_TAG_REGEX, opf, MAX_OPF_BYTES)) {
+    if ((metaIter++ & 63) === 0) checkDeadline(deadline, 'opf-metadata', DEFAULT_PARSE_TIMEOUT_MS);
+    const attrs = m[1] ?? '';
+    const propMatch = matchBounded(PROP_REGEX, attrs, MAX_ATTRS_LENGTH);
+    const propName = propMatch?.[1];
+    if (propName && TARGET_PROPERTIES_SET.has(propName)) {
+      const val = m[2]?.trim() || matchBounded(CONTENT_REGEX, attrs, MAX_ATTRS_LENGTH)?.[1]?.trim();
+      if (val) add(propName, val);
     }
   }
   return metadata;

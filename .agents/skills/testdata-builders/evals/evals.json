@@ -1,0 +1,27 @@
+{
+  "skill_name": "testdata-builders",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Add a new required field to BookSchema and update test fixtures cleanly.",
+      "expected_output": "Updates the deterministic builder in packages/testkit with safe defaults (no personal PII or hardcoded dynamic dates), preserves backwards compatibility for existing tests, and runs pnpm test:unit.",
+      "files": [],
+      "assertions": [
+        "Updates deterministic testkit builder defaults",
+        "Avoids personal data and non-deterministic timestamps",
+        "Verifies workspace tests pass"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Create a synthetic EPUB fixture for an adversarial parser test without committing binary files.",
+      "expected_output": "Generates the ZIP/EPUB archive programmatically via fflate in test code or a generator script (respecting .gitignore and never committing tracked binary fixtures).",
+      "files": [],
+      "assertions": [
+        "Generates fixture deterministically via script/test helper",
+        "Does not commit untracked binary artifacts or edit .gitignore",
+        "Keeps test execution fast and repeatable"
+      ]
+    }
+  ]
+}

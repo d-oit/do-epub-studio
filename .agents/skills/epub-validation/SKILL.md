@@ -1,9 +1,7 @@
 ---
 name: epub-validation
 description: >
-  Use for EPUBCheck integration, finding normalization/source locations, severity,
-  revision-bound conformance evidence, and accessibility report generation. Not
-  for hostile-archive safety (see epub-security-ingest) or packaging (see epub-authoring-export).
+  Integrate EPUBCheck, normalize findings/source locations, and produce conformance reports. Not for hostile-archive safety (use epub-security-ingest).
 category: quality
 allowed-tools: Read Write Edit Glob Grep Bash
 version: "1.0.0"

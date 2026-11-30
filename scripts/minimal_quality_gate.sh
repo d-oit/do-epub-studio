@@ -22,8 +22,8 @@ elif command -v npm &> /dev/null; then
     PM="npm"
     RUN="npm run"
 else
-    printf '%s⚠ No package manager found (pnpm/npm)%s\n' "${YELLOW}" "${NC}"
-    exit 0
+    printf '%s✗ No package manager found (pnpm/npm) — failing closed (ADR-187)%s\n' "${RED}" "${NC}" >&2
+    exit 2
 fi
 
 printf '%sRunning minimal quality gate (lint + typecheck only)...%s\n' "${BLUE}" "${NC}"
@@ -35,8 +35,12 @@ if ! OUTPUT=$($RUN lint 2>&1); then
     printf '%s✗ %s lint failed%s\n' "${RED}" "$PM" "${NC}"
     echo "$OUTPUT" >&2
     FAILED=1
+elif echo "$OUTPUT" | grep -qE '^[[:space:]]+[0-9]+:[0-9]+[[:space:]]+warning[[:space:]]'; then
+    printf '%s✗ %s lint emitted warnings (zero-warning policy)%s\n' "${RED}" "$PM" "${NC}"
+    echo "$OUTPUT" | grep -E '^[[:space:]]+[0-9]+:[0-9]+[[:space:]]+warning[[:space:]]' | sort -u >&2
+    FAILED=1
 else
-    printf '%s✓ %s lint passed%s\n' "${GREEN}" "$PM" "${NC}"
+    printf '%s✓ %s lint passed (0 errors, 0 warnings)%s\n' "${GREEN}" "$PM" "${NC}"
 fi
 echo ""
 
@@ -60,20 +64,15 @@ echo ""
 # Shell script checks (fast)
 if command -v shellcheck &> /dev/null; then
     printf '%sRunning shellcheck...%s\n' "${BLUE}" "${NC}"
-    SHELL_SCRIPTS=$(find . -path "./.git" -prune -o -path "./node_modules" -prune -o -path "./target" -prune -o -name "*.sh" -print 2>/dev/null || true)
-    if [ -n "$SHELL_SCRIPTS" ]; then
-        sc_failed=0
-        while IFS= read -r script; do
-            [ -n "$script" ] || continue
-            if ! shellcheck --severity=error -f quiet "$script" 2>/dev/null; then
-                printf '%s✗ shellcheck failed: %s%s\n' "${RED}" "$script" "${NC}"
-                sc_failed=1
-            fi
-        done <<< "$SHELL_SCRIPTS"
-
-        if [ $sc_failed -eq 0 ]; then
-            printf '%s✓ shellcheck passed%s\n' "${GREEN}" "${NC}"
+    SHELL_SCRIPTS=()
+    while IFS= read -r -d '' script; do
+        SHELL_SCRIPTS+=("$script")
+    done < <(find . -path "./.git" -prune -o -path "./node_modules" -prune -o -path "./target" -prune -o -name "*.sh" -print0 2>/dev/null || true)
+    if [ "${#SHELL_SCRIPTS[@]}" -gt 0 ]; then
+        if printf '%s\0' "${SHELL_SCRIPTS[@]}" | xargs -0 shellcheck --severity=error 2>&1; then
+            printf '%s✓ shellcheck passed (%d files)%s\n' "${GREEN}" "${#SHELL_SCRIPTS[@]}" "${NC}"
         else
+            printf '%s✗ shellcheck failed%s\n' "${RED}" "${NC}"
             FAILED=1
         fi
     fi
