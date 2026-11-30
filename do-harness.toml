@@ -247,7 +247,7 @@ name = "bundle"
 argv = ["node", "scripts/check-bundle-budget.mjs", "--fail-on-violation"]
 when-changed = [
   "scripts/check-bundle-budget.mjs",
-  "scripts/bundle-baseline.json",
+  "bundle-baseline.json",
   "apps/web/src/**",
   "apps/web/vite.config.*",
 ]

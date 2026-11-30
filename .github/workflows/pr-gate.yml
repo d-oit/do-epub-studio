@@ -74,5 +74,11 @@ jobs:
             echo "markdownlint not installed; markdown validation runs via pre-commit"
           fi
 
-      - name: Lint, typecheck and shell lint
-        run: bash scripts/minimal_quality_gate.sh
+      - name: Validate shell scripts and .gitignore guard
+        # Full lint/typecheck runs in ci.yml (Fast Check + Full Quality Gate);
+        # keep PR Gate fast and path-independent while preserving ADR-286
+        # required-context coverage on docs/workflow/script PRs (#1537).
+        run: |
+          bash scripts/guard-gitignore.sh
+          find . -path ./.git -prune -o -path ./node_modules -prune -o -path ./target -prune -o \
+               -name '*.sh' -print0 | xargs -0 -r shellcheck --severity=error

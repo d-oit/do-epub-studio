@@ -1,12 +1,15 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "agentGuidance": false,
   "globalPassThroughEnv": ["TURBO_TOKEN", "TURBO_TEAM", "CI"],
   "globalDependencies": [
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml",
     "package.json",
     ".npmrc",
-    "tsconfig.base.json"
+    "tsconfig.base.json",
+    "coverage-thresholds.json",
+    "eslint.config.js"
   ],
   "tasks": {
     "build": {
@@ -67,6 +70,7 @@
     "lint": {
       "inputs": [
         "src/**",
+        "test/**",
         "eslint.config.js",
         "*.config.{js,ts,mjs,cjs}",
         "tsconfig.json",
@@ -76,12 +80,20 @@
       "outputs": []
     },
     "typecheck": {
-      "inputs": ["src/**", "tsconfig.json", "tsconfig*.json", "package.json", "src/**/*.d.ts"],
+      "inputs": [
+        "src/**",
+        "test/**",
+        "tsconfig.json",
+        "tsconfig*.json",
+        "package.json",
+        "src/**/*.d.ts"
+      ],
       "outputs": []
     },
     "test:unit": {
       "inputs": [
         "src/**",
+        "test/**",
         "__mocks__/**",
         "src/test-setup.ts",
         "vitest.setup.ts",
@@ -96,6 +108,10 @@
       "outputs": []
     },
     "@do-epub-studio/e2e#test:coverage": {
+      "outputs": []
+    },
+    "@do-epub-studio/epubcheck-runner#test:coverage": {
+      "inputs": ["src/**", "test/**", "tsconfig.json", "package.json"],
       "outputs": []
     },
     "test": {

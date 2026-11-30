@@ -63,7 +63,34 @@ export default tseslint.config(
         },
       ],
       '@typescript-eslint/no-explicit-any': 'error',
-      'no-console': ['warn', { allow: ['warn', 'error', 'log'] }],
+      'no-console': 'error',
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'bcrypt',
+              message: 'Use Argon2id for password hashing (AGENTS.md Tier 1).',
+            },
+            {
+              name: 'bcryptjs',
+              message: 'Use Argon2id for password hashing (AGENTS.md Tier 1).',
+            },
+            {
+              name: 'scrypt',
+              message: 'Use Argon2id for password hashing (AGENTS.md Tier 1).',
+            },
+            {
+              name: 'scrypt-js',
+              message: 'Use Argon2id for password hashing (AGENTS.md Tier 1).',
+            },
+            {
+              name: 'scrypt-async',
+              message: 'Use Argon2id for password hashing (AGENTS.md Tier 1).',
+            },
+          ],
+        },
+      ],
       'no-useless-assignment': 'error',
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
@@ -129,10 +156,13 @@ export default tseslint.config(
       '**/*.spec.{ts,tsx}',
       '**/tests/**',
       '**/__tests__/**',
+      '**/test/**',
+      'apps/web/src/test-utils/**',
       'scripts/**',
       '*.config.{js,ts,mjs}',
     ],
     rules: {
+      'no-console': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
@@ -141,6 +171,17 @@ export default tseslint.config(
       '@typescript-eslint/restrict-template-expressions': 'off',
       '@typescript-eslint/no-floating-promises': 'off',
       '@typescript-eslint/no-misused-promises': 'off',
+    },
+  },
+  {
+    // Dedicated structured logger sinks and standalone CLI server entrypoints.
+    files: [
+      'apps/web/src/lib/client-logger.ts',
+      'apps/worker/src/lib/observability.ts',
+      'apps/epubcheck-runner/src/server.ts',
+    ],
+    rules: {
+      'no-console': 'off',
     },
   },
   {

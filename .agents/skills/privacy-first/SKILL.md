@@ -2,9 +2,7 @@
 version: "1.0.0"
 name: privacy-first
 description: >
-  Prevent email addresses and personal data from entering the codebase. Activate when
-  user asks to "prevent emails", "remove personal data", "privacy check", "no email",
-  or when writing/editing any code, config, or documentation files.
+  Prevent personal emails and PII from entering code, fixtures, or docs. Not for general vulnerability audits (use security-code-auditor).
 category: quality
 allowed-tools: Read Write Edit Grep Glob
 license: MIT

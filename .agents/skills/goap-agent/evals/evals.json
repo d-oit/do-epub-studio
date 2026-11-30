@@ -1,0 +1,27 @@
+{
+  "skill_name": "goap-agent",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Plan a cross-package feature spanning schema migration, Worker API route, web UI, and E2E tests.",
+      "expected_output": "Creates a GOAP plan + ADR in plans/ using phased decomposition from references/decomposition-patterns.md, maps dependencies, chooses parallel/sequential strategy, and defines concrete quality gates.",
+      "files": [],
+      "assertions": [
+        "Writes plan to plans/ directory",
+        "Decomposes into atomic tasks with explicit dependencies",
+        "Defines runnable quality gates between phases"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Coordinate a multi-file audit across workflow, security, and skills domains.",
+      "expected_output": "Fans out independent read-only analyses in parallel in a single turn, validates every result, synthesizes non-overlapping waves, and tracks progress in plans/.",
+      "files": [],
+      "assertions": [
+        "Runs independent research tasks in parallel",
+        "Validates each deliverable before synthesis",
+        "Produces prioritized phased waves"
+      ]
+    }
+  ]
+}

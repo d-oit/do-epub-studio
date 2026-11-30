@@ -130,7 +130,13 @@ function handleUnauthorized(rejectedToken: string | null) {
   void import('../offline/auth-loss-cleanup')
     .then(({ clearEncryptedDataOnAuthLoss }) => clearEncryptedDataOnAuthLoss())
     .catch((err) => {
-      console.error('Device data teardown failed on auth loss', err);
+      const errorObj = err instanceof Error ? err : new Error(String(err));
+      logClientEvent({
+        level: 'error',
+        traceId: createTraceId(),
+        event: 'auth.teardown_failed',
+        error: { name: errorObj.name, message: errorObj.message, stack: errorObj.stack },
+      });
     });
   if (typeof window !== 'undefined' && 'caches' in window) {
     void window.caches.delete('book-content').catch(() => {});

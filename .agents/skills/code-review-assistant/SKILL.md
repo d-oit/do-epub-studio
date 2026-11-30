@@ -2,8 +2,7 @@
 version: "1.0.0"
 name: code-review-assistant
 description: >
-  Review pull requests holistically. Activate for PR analysis, risk assessment,
-  cross-file consistency, and change-impact review.
+  Perform holistic PR review for risk, cross-file consistency, and change impact. Not for automated lint/fix pipelines (use pr-review-fix).
 category: quality
 allowed-tools: Read Grep Glob
 license: MIT

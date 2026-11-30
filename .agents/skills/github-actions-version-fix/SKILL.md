@@ -1,7 +1,8 @@
 ---
 version: "1.0.0"
 name: github-actions-version-fix
-description: Fix GitHub Actions "Unable to resolve action" errors using gh CLI to find correct version tags or commit SHAs.
+description: >
+  Fix GitHub Actions unresolved action errors by finding exact version tags and 40-char SHAs via gh CLI. Not for full PR lifecycle (use github-pr-workflow).
 category: workflow
 allowed-tools: Read Write Edit Glob Grep Bash
 license: MIT

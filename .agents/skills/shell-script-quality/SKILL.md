@@ -2,8 +2,7 @@
 version: "1.0.0"
 name: shell-script-quality
 description: >
-  Write safe, portable shell scripts. Activate for bash/sh authoring,
-  ShellCheck fixes, BATS test writing, and shell security patterns.
+  Write safe, portable bash/sh scripts with ShellCheck fixes and BATS tests. Not for GitHub Actions YAML authoring (use cicd-pipeline).
 category: quality
 allowed-tools: Read Write Edit Grep Glob
 license: MIT

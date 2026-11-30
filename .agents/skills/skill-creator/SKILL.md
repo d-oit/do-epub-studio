@@ -2,8 +2,7 @@
 version: "1.0.0"
 name: skill-creator
 description: >
-  Create and edit skills. Activate for skill authoring, frontmatter optimization,
-  or restructuring existing skills per the agentskills.io spec.
+  Author, optimize, and restructure skills under .agents/skills/ per agentskills.io spec. Not for grading/benchmarking skill outputs (use skill-evaluator).
 category: coordination
 allowed-tools: Read Write Edit
 license: MIT

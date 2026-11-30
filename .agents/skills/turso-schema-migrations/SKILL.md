@@ -2,8 +2,7 @@
 version: "1.0.0"
 name: turso-schema-migrations
 description: >
-  Design Turso schema and write migrations. Activate for table design,
-  migration scripts, or SQLite-compatible schema changes.
+  Design D1/Turso SQLite schemas, idempotent migrations, and atomic challenge updates. Not for Worker HTTP route handlers (use cloudflare-worker-api).
 category: workflow
 allowed-tools: Read Write Edit Grep Glob
 license: MIT
@@ -48,11 +47,12 @@ CREATE TABLE IF NOT EXISTS books (
 CREATE INDEX IF NOT EXISTS idx_books_owner ON books(owner_id);
 ```
 
-## Naming Convention
+## Naming Convention & Atomic Patterns
 
-- Migration files: `YYYYMMDD_description.sql`
+- Migration files: `000N-description.sql` under `packages/schema/migrations/` (match neighbours so `wrangler d1 migrations apply` sorts deterministically)
 - Tables: snake_case, plural (e.g., `books`, `permissions`)
 - Columns: snake_case (e.g., `book_id`, `created_at`)
+- **Single-use challenges/tokens:** Consume atomically with `UPDATE ... WHERE id=? AND used_at IS NULL AND datetime(expires_at) > datetime('now')` and verify `meta.changes === 1` before running verification so replayed ceremonies can never succeed.
 
 ## Examples
 

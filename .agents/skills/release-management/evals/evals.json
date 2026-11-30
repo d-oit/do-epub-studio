@@ -1,0 +1,27 @@
+{
+  "skill_name": "release-management",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Cut the v0.3.0 release following repository release governance.",
+      "expected_output": "Uses the release scripts (never manual git tag or hand-editing CHANGELOG.md directly), aligns VERSION with tag, runs release gates, and pushes tags exclusively via scripts/release/create-release-tag.sh.",
+      "files": [],
+      "assertions": [
+        "Uses scripts/release/create-release-tag.sh (never manual git tag)",
+        "Never hand-edits CHANGELOG.md outside release flow",
+        "Verifies VERSION and release gates before tagging"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Resolve a mismatch where VERSION is 0.1.0 while the latest reachable git tag is v0.2.0.",
+      "expected_output": "Audits git tags vs VERSION and CHANGELOG.md, follows ADR-035 release governance, and aligns VERSION >= latest reachable tag via the sanctioned release workflow.",
+      "files": [],
+      "assertions": [
+        "Identifies VERSION vs reachable tag drift",
+        "References plans/archive/035-adr-release-governance.md",
+        "Enforces check-app-identity and release gates"
+      ]
+    }
+  ]
+}

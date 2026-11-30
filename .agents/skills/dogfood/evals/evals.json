@@ -1,0 +1,27 @@
+{
+  "skill_name": "dogfood",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Dogfood the reader and bookmark workflow on a running app URL and produce an evidence-backed QA report.",
+      "expected_output": "Explores the app as a user via agent-browser without reading source code, verifies repros, captures paced video + screenshots for interactive bugs and annotated screenshots for static bugs, and appends issues incrementally.",
+      "files": [],
+      "assertions": [
+        "Collects reproducible evidence matched to interactive vs static issue type",
+        "Appends findings incrementally to the report",
+        "Closes agent-browser session and updates severity totals"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Perform an exploratory check of mobile viewport responsiveness and console errors on the login flow.",
+      "expected_output": "Tests the login screen as a user via agent-browser, inspects console errors, documents reproducible defects with annotated screenshots, and wraps up cleanly.",
+      "files": [],
+      "assertions": [
+        "Checks console for JS or network errors",
+        "Documents only consistently reproducible issues",
+        "Follows dogfood report template"
+      ]
+    }
+  ]
+}

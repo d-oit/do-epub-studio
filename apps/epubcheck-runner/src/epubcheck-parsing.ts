@@ -146,7 +146,7 @@ export function parseJsonReport(reportText: string): Finding[] {
     }>;
   };
   try {
-    p = JSON.parse(reportText);
+    p = JSON.parse(reportText) as typeof p;
   } catch {
     return [];
   }
@@ -416,9 +416,10 @@ export function metadataFromOpf(
     if ((metaIter++ & 63) === 0) checkDeadline(deadline, 'opf-metadata', DEFAULT_PARSE_TIMEOUT_MS);
     const attrs = m[1] ?? '';
     const propMatch = matchBounded(PROP_REGEX, attrs, MAX_ATTRS_LENGTH);
-    if (propMatch?.[1] && TARGET_PROPERTIES_SET.has(propMatch[1])) {
+    const propName = propMatch?.[1];
+    if (propName && TARGET_PROPERTIES_SET.has(propName)) {
       const val = m[2]?.trim() || matchBounded(CONTENT_REGEX, attrs, MAX_ATTRS_LENGTH)?.[1]?.trim();
-      if (val) add(propMatch[1], val);
+      if (val) add(propName, val);
     }
   }
   return metadata;

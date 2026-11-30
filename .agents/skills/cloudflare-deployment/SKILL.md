@@ -2,8 +2,7 @@
 version: "1.0.0"
 name: cloudflare-deployment
 description: >
-  Manage and troubleshoot Cloudflare Pages and Worker deployments. Activate for deployment
-  failures, resource bindings (D1, R2, KV), fail-closed preflight validation, and Pages API log analysis.
+  Troubleshoot Cloudflare Pages/Worker deploys, D1/R2/KV bindings, error 10042, and preflight checks. Not for Worker route code (use cloudflare-worker-api).
 category: workflow
 allowed-tools: Read Write Edit Grep Glob
 license: MIT
@@ -61,6 +60,11 @@ pnpm exec wrangler r2 bucket create do-epub-studio-books-preview
 ```
 
 Run the preflight and redeploy after provisioning. Do not remove either binding: `apps/worker/src/routes/files.ts` reads EPUB bytes from `BOOKS_BUCKET`, and ADR-1014 requires isolated preview R2 so preview content cannot share production storage.
+
+## Platform Limits & Preview Isolation
+
+- **25 MiB per-file hard cap:** Cloudflare Pages rejects any single file in `apps/web/dist/` >25 MiB at upload time (`scripts/check-bundle-budget.mjs` enforces `.performance-budgets.json -> platformLimits`; see `vite-bundle-budgets`).
+- **Preview environment bindings (`apps/worker/wrangler.jsonc:env.preview`):** Declare isolated preview D1/R2/KV/DO bindings and scope KV cache keys by `ENVIRONMENT` so preview traffic never shares or invalidates production data.
 
 ## Rationalizations
 

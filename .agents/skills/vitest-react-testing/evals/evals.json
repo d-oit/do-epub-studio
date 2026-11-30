@@ -1,0 +1,27 @@
+{
+  "skill_name": "vitest-react-testing",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Write Vitest + React Testing Library tests for MfaSection.tsx without triggering React act() warnings or infinite effect loops.",
+      "expected_output": "Hoists a stable useTranslation t function (never inline per render), uses vi.hoisted() for mock factories, awaits async updates via findBy*/waitFor, avoids arr[0]! and unbound method assertions, and checks scoped coverage.",
+      "files": [],
+      "assertions": [
+        "Hoists stable useTranslation mock to prevent infinite useEffect",
+        "Uses vi.hoisted() and findBy*/waitFor for clean act() behavior",
+        "Avoids no-non-null-assertion and unbound-method lint errors"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Fix a Vitest run failing with phantom Worker exited unexpectedly across two workspace packages.",
+      "expected_output": "Identifies concurrent Vitest memory contention (AGENTS.md Tier 2 #13), serializes execution (--concurrency=1) with NODE_OPTIONS=--max-old-space-size=8192, and verifies tests pass cleanly.",
+      "files": [],
+      "assertions": [
+        "Serializes Vitest runs per Tier 2 #13",
+        "Applies 8 GB NODE_OPTIONS heap headroom where needed",
+        "Verifies coverage parity with coverage-thresholds.json"
+      ]
+    }
+  ]
+}

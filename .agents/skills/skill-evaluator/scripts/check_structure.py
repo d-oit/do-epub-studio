@@ -87,7 +87,9 @@ def main() -> int:
         return 1
 
     results = [
-        check_skill(path) for path in sorted(skills_dir.iterdir()) if path.is_dir()
+        check_skill(path)
+        for path in sorted(skills_dir.iterdir())
+        if path.is_dir() and not path.name.startswith((".", "_"))
     ]
 
     print(f"# Skill Structure Report\n")

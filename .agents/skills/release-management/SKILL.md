@@ -2,8 +2,7 @@
 version: "1.0.1"
 name: release-management
 description: >
-  Cut releases, bump versions, sync changelog, and publish GitHub Releases.
-  Activates on "cut a release", "bump version", "publish vX", "create release".
+  Cut releases, bump versions, sync changelog, and publish tags via release scripts. Not for routine feature PRs (use github-pr-workflow).
 category: workflow
 allowed-tools: Read Write Edit Bash
 license: MIT
@@ -178,7 +177,7 @@ git diff
 
 ## References
 
-- ADR-035: Release Governance & Vulnerability Disclosure Policy — `plans/035-adr-release-governance.md`
+- ADR-035: Release Governance & Vulnerability Disclosure Policy — `plans/archive/035-adr-release-governance.md`
 - Release-drafter config: `.github/release-drafter.yml` — config only; no drafter *workflow* exists, so it never produces a draft (GOAP-276)
 - Workflow definition: `.github/workflows/release.yml`
 - `CHANGELOG.md` at repo root

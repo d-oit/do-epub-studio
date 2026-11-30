@@ -1,0 +1,27 @@
+{
+  "skill_name": "pr-review-fix",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Review PR #1553, auto-fix must-fix findings, and prepare the PR for merge.",
+      "expected_output": "Fetches PR diff and inline review threads via gh api graphql, runs review/static/security/quality checks, fixes must-fix issues, stages explicit files (never git add -A), pushes, resolves threads, and verifies CLEAN state before manual squash merge.",
+      "files": [],
+      "assertions": [
+        "Inspects GraphQL reviewThreads for inline comments",
+        "Stages explicit paths only (never git add -A)",
+        "Never uses gh pr merge --auto or --admin"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Triage a Codacy or OwlWatch false positive on a docs-only PR.",
+      "expected_output": "Verifies the finding against live code vs plan markdown, explains why it is a false positive in a thread reply, resolves via GraphQL resolveReviewThread without weakening code security, and confirms CI is green.",
+      "files": [],
+      "assertions": [
+        "Distinguishes real issues from docs-only false positives",
+        "Replies with explanation before resolving thread",
+        "Verifies all required checks remain green"
+      ]
+    }
+  ]
+}

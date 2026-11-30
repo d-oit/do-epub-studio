@@ -63,7 +63,7 @@ readonly MAX_PR_TITLE_LENGTH=72
 3. **Use `./scripts/atomic-commit/run.sh --message "type(scope): description" --body "WHY"`.** It is safe to run with unrelated uncommitted changes in the working tree: the pre-push rebase uses `git rebase --autostash` (in-progress work is stashed and restored), and any rollback undoes only the just-made commit (`git reset --soft`) — never the working tree.
    - **CI failure loop:** when the VERIFY phase reports a failed check (`verify.sh` exit 1), follow the self-fix loop in `scripts/AGENTS.md` § "CI self-fix loop" — fix, verify locally, stage explicit paths only, re-run the same flow. `verify.sh` exit 2 is inconclusive, not a failure: stop and diagnose manually instead of retrying. Never `git add -A`; never stage unrelated user changes.
 4. **Coverage Thresholds:** Enforce minimum coverage via `test:coverage`. The single source of truth for per-package `lines`/`functions`/`branches`/`statements` floors is `coverage-thresholds.json`, imported by every `vitest.config.ts` and mirrored by `codecov.yml` (Codecov gates line coverage only — it has no functions metric, so Vitest is the sole enforcer of function floors; never present Codecov as enforcing them).
-   Never hand-type threshold numbers here or in `CONTRIBUTING.md`: `bash scripts/validate-coverage-parity.sh` (gate phase `coverage-parity`, declared in `gate-manifest.json` → `local.checks`) fails on any JSON ↔ vitest ↔ codecov ↔ docs drift. Policy: `plans/282-adr-coverage-thresholds-source-of-truth.md`.
+   Never hand-type threshold numbers here or in `CONTRIBUTING.md`: `bash scripts/validate-coverage-parity.sh` (gate phase `coverage-parity`, declared in `scripts/gate-manifest.json` → `local.checks`) fails on any JSON ↔ vitest ↔ codecov ↔ docs drift. Policy: `plans/282-adr-coverage-thresholds-source-of-truth.md`.
 5. **Validate commit message:** Run `./scripts/validate-commit-message.sh` or ensure format matches `type(scope): description` (max 72 chars).
 6. **NEVER ignore lint warnings, typecheck errors, or test failures.** Enforced, not aspirational: every package `lint` script runs `eslint … --max-warnings 0`, so a warning alone fails the command, and `scripts/quality_gate.sh` additionally scans lint **and** build output for diagnostics and fails on a zero exit code that still printed them — bundlers and compilers routinely do exactly that. The build pattern is anchored on tool markers (`(!)`, `[rolldown:`, `[plugin:`, `EMPTY_IMPORT_META`, `warning:`, `deprecated:`), never the bare word "warning", which also appears in benign output like `Built with 0 warnings`.
    - **`@typescript-eslint/require-await` fires only on a body with a statement and no `await`** (an empty `async () => {}` is exempt). The mechanical fix — adding `await Promise.resolve()` — can therefore silently change what a test measures; where a test exists to observe an empty async callback, use a scoped `eslint-disable` instead (see `apps/web/src/__tests__/scratch-act-probe.test.tsx`).
@@ -182,17 +182,4 @@ Never weaken a sensor to obtain a passing result; fix the underlying cause.
 
 CI enforces this contract (ADR-1008): the `Agent Completion Contract (do-harness)` job installs the pinned binary, runs the `verification` set strict and recorded, asserts the evidence (`git_sha`, `signal_set`) and uploads the artifact.
 
----
-
 _See `agents-docs/` for detailed documentation on workflow, hooks, context management, and troubleshooting. See `llms.txt` and `llms-full.txt` for structured LLM context._
-
-<!-- BEGIN:turborepo-agent-rules -->
-
-# This is NOT the Turborepo you know
-
-Turborepo configuration, task behavior, and CLI commands can vary between installed versions and may differ from your training data. Resolve the `turbo` package from this file's directory or relevant workspace; in monorepos, it may not be visible from the repository root. For example, run `node -p "require.resolve('turbo/package.json')"` from a workspace that depends on `turbo`.
-
-Read `docs/README.md` inside that installed package first, then read the relevant pages from its `docs/` directory before changing Turborepo configuration or commands. Heed deprecation notices. These bundled docs match the installed package version and are available without network access.
-
-This block is written and re-added by `turbo` before repository-scoped commands when an AI agent is detected. In the Turborepo source repository, its template is defined in `crates/turborepo-cli/src/cli/agent_guidance.rs`. Removing the managed block while updates are enabled means a later qualifying invocation will add it again. Set `"agentGuidance": false` in the root `turbo.json` or `turbo.jsonc` to opt out; this does not remove an existing block. Keep the block committed with your work to avoid an uncommitted change on the next agent invocation.
-<!-- END:turborepo-agent-rules -->

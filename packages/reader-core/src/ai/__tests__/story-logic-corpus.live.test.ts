@@ -53,6 +53,7 @@ const plugin = createStoryLogicEditorialPlugin({
   dtype,
   model,
   loadPipeline: loadRealPipeline,
+  onDebugLog: process.env.SL_DEBUG === '1' ? (msg, raw) => console.warn(msg, raw) : undefined,
 });
 
 const editorial = plugin.capabilities.editorial;

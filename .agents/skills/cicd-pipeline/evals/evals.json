@@ -1,0 +1,27 @@
+{
+  "skill_name": "cicd-pipeline",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Add a new GitHub Actions workflow job that validates build artifacts without breaking SHA pinning or zizmor rules.",
+      "expected_output": "Pins all third-party actions to 40-char SHAs with version comments, sets minimal permissions and concurrency, and validates with ./scripts/validate-workflows.sh.",
+      "files": [],
+      "assertions": [
+        "Pins all actions to 40-char commit SHAs",
+        "Sets explicit least-privilege permissions and concurrency",
+        "Runs ./scripts/validate-workflows.sh"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Diagnose a Cloudflare Pages deployment rejection caused by an emitted WASM asset exceeding 25 MiB.",
+      "expected_output": "Identifies the platform per-file upload cap distinct from gzip budgets and SW precache, checks scripts/check-bundle-budget.mjs, and verifies the build output stays <= 25 MiB per file.",
+      "files": [],
+      "assertions": [
+        "Distinguishes 25 MiB per-file cap from gzip budgets",
+        "Checks scripts/check-bundle-budget.mjs",
+        "Verifies dist/ contains no file > 25 MiB"
+      ]
+    }
+  ]
+}

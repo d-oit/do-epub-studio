@@ -1,0 +1,27 @@
+{
+  "skill_name": "agent-browser",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Open https://do-epub-studio.onrender.com/login in a real browser session, inspect interactive elements, and test the demo login button.",
+      "expected_output": "Probes /api/health first, runs agent-browser open and snapshot -i, clicks Try the demo, captures observed network/UI behavior, and closes the session.",
+      "files": [],
+      "assertions": [
+        "Uses agent-browser CLI with explicit --session",
+        "Uses snapshot -i to locate interactive elements",
+        "Closes the browser session cleanly afterward"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Take an annotated screenshot of the catalog page at mobile viewport and inspect console errors.",
+      "expected_output": "Opens the target URL in agent-browser, sets viewport, captures an annotated screenshot, checks console output, and closes the session.",
+      "files": [],
+      "assertions": [
+        "Captures screenshot with --annotate",
+        "Inspects browser console output",
+        "Closes session on completion"
+      ]
+    }
+  ]
+}
