@@ -41,7 +41,7 @@
         "apps/web/tailwind.config.*",
         "packages/ui/**",
         ".performance-budgets.json",
-        "scripts/bundle-baseline.json"
+        "bundle-baseline.json"
       ],
       "sensors": ["typecheck", "lint", "test-unit", "bundle", "web-ui-tests"],
       "gateChecks": ["typecheck", "lint", "test:coverage", "build", "design"],

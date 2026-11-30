@@ -5,12 +5,16 @@
   "type": "module",
   "scripts": {
     "start": "tsx src/server.ts",
+    "lint": "eslint src test --max-warnings 0",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "tsx --test test/*.test.ts",
+    "test:coverage": "node --import tsx --test --experimental-test-coverage --test-coverage-include=\"src/**/*.ts\" --test-coverage-lines=70 --test-coverage-branches=70 --test-coverage-functions=65 test/*.test.ts",
     "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
     "@do-epub-studio/reader-core": "workspace:*",
     "@do-epub-studio/shared": "workspace:*",
-    "fflate": "0.8.3",
+    "fflate": "^0.8.3",
     "tsx": "^4.20.6"
   }
 }

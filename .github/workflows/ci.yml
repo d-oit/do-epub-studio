@@ -422,27 +422,7 @@ jobs:
           submodules: recursive
           fetch-depth: 0
       - uses: ./.github/actions/setup-pnpm
-
-      - name: Install do-harness (pinned)
-
-        run: |
-          set -euo pipefail
-          DO_HARNESS_VERSION="$(cat .do-harness-version)"
-          if [[ ! "$DO_HARNESS_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::.do-harness-version must contain a v-prefixed stable version" >&2
-            exit 1
-          fi
-          target=x86_64-unknown-linux-musl
-          base="https://github.com/d-o-hub/do-harness/releases/download/${DO_HARNESS_VERSION}"
-          cd "$RUNNER_TEMP"
-          curl -fsSLO "${base}/checksums.txt"
-          curl -fsSLO "${base}/do-harness-${DO_HARNESS_VERSION}-${target}.tar.gz"
-          grep " do-harness-${DO_HARNESS_VERSION}-${target}.tar.gz\$" checksums.txt | sha256sum -c -
-          tar -xzf "do-harness-${DO_HARNESS_VERSION}-${target}.tar.gz"
-          echo "$RUNNER_TEMP/do-harness-${DO_HARNESS_VERSION}-${target}" >> "$GITHUB_PATH"
-
-      - name: Check agent-adapter sync
-        run: node scripts/check-agent-sync.mjs
+      - uses: ./.github/actions/setup-do-harness
 
       # The hardened gate fails closed when a required tool is missing
       # (GOAP-315): quality_gate_secondary.sh declares the shell's bats phase
@@ -458,13 +438,12 @@ jobs:
       - name: Install markdownlint (Markdown gate, pinned)
         run: npm install -g markdownlint-cli@0.50.1
 
-      - name: Validate gate parity manifest
-        run: bash scripts/validate-gate-parity.sh
-
       - name: Run full quality gate
         # QUALITY_GATE_NO_SMOKE=1: the gate's dev-server smoke cannot reach a
         # Cloudflare Worker backend in this job (documented #928/#944 env issue)
         # and CI covers smoke via e2e-smoke (main pushes) + e2e-full (scheduled).
+        # Note: quality_gate.sh itself runs check-agent-sync.mjs and
+        # validate-gate-parity.sh, so they are not duplicated as pre-steps.
         env:
           QUALITY_GATE_NO_SMOKE: '1'
         run: bash scripts/quality_gate.sh
@@ -488,24 +467,7 @@ jobs:
           persist-credentials: false
           submodules: recursive
       - uses: ./.github/actions/setup-pnpm
-
-      - name: Install do-harness (pinned)
-
-        run: |
-          set -euo pipefail
-          DO_HARNESS_VERSION="$(cat .do-harness-version)"
-          if [[ ! "$DO_HARNESS_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::.do-harness-version must contain a v-prefixed stable version" >&2
-            exit 1
-          fi
-          target=x86_64-unknown-linux-musl
-          base="https://github.com/d-o-hub/do-harness/releases/download/${DO_HARNESS_VERSION}"
-          cd "$RUNNER_TEMP"
-          curl -fsSLO "${base}/checksums.txt"
-          curl -fsSLO "${base}/do-harness-${DO_HARNESS_VERSION}-${target}.tar.gz"
-          grep " do-harness-${DO_HARNESS_VERSION}-${target}.tar.gz\$" checksums.txt | sha256sum -c -
-          tar -xzf "do-harness-${DO_HARNESS_VERSION}-${target}.tar.gz"
-          echo "$RUNNER_TEMP/do-harness-${DO_HARNESS_VERSION}-${target}" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/setup-do-harness
 
       - name: Verify pinned harness identity
         run: node scripts/check-harness-version.mjs
