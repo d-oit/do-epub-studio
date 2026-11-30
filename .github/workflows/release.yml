@@ -590,6 +590,5 @@ jobs:
           (cd "$verify_dir" && sha256sum --check --strict SHA256SUMS)
           echo 'Checksum manifest verified against published assets.'
           gh attestation verify "$verify_dir/do-epub-studio-web.zip" \
-            --repo "$GITHUB_REPOSITORY" \
-            --predicate-type https://slsa.dev/provenance/v1
+            --repo "$GITHUB_REPOSITORY"
           echo 'SLSA provenance attestation verified for the web artifact.'
