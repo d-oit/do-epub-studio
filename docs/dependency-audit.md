@@ -96,6 +96,15 @@
 | react      | ^19 (peer) |
 | react-dom  | ^19 (peer) |
 
+## PR Dependency Review gate (issue #1494)
+
+`.github/workflows/dependency-review.yml` runs the SHA-pinned
+`actions/dependency-review-action` (v5.0.1) on every `pull_request`. It diffs
+the dependency graph of the merge commit against the base branch and fails the
+check when a newly introduced dependency has a known vulnerability of severity
+`high` or above or carries a deny-listed license (GPL/AGPL-3.0). The workflow
+holds only `contents: read` and has no secret access.
+
 ## Notes
 
 - All target versions are already met across all packages
