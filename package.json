@@ -35,6 +35,8 @@
     "knip": "knip",
     "check:dead-code": "scripts/dead-code-check.sh",
     "preflight:cloudflare": "node scripts/preflight-cloudflare.mjs",
+    "preflight:worker": "node scripts/preflight-cloudflare.mjs --config apps/worker/wrangler.jsonc",
+    "smoke:worker": "node scripts/worker-deploy-smoke.mjs --config apps/worker/wrangler.jsonc",
     "check:epub-fixtures": "node scripts/check-epub-fixtures.mjs",
     "check:standards-status": "node scripts/check-standards-status.mjs"
   },

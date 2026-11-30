@@ -5,9 +5,13 @@ import {
   resolveCloudflareCredentials,
   runPreflight,
   verifyCloudflareResources,
+  verifyEnvironmentIsolation,
 } from '../preflight-cloudflare.mjs';
 
 const configPath = fileURLToPath(new URL('../../wrangler.toml', import.meta.url));
+const workerConfigPath = fileURLToPath(
+  new URL('../../apps/worker/wrangler.jsonc', import.meta.url),
+);
 const sampleConfig = {
   d1_databases: [{ binding: 'DB', database_name: 'prod-db', database_id: 'prod-db-id' }],
   kv_namespaces: [{ binding: 'CACHE_KV', id: 'prod-kv-id' }],
@@ -251,6 +255,72 @@ describe('preflight-cloudflare', () => {
         env: 'preview',
         code: 404,
       }),
+    ]);
+  });
+
+  it('extracts consumer dead_letter_queue names and enforces ADR-1014 isolation', () => {
+    const sharedConfig = {
+      d1_databases: [{ binding: 'DB', database_name: 'shared-db', database_id: 'same-id' }],
+      kv_namespaces: [{ binding: 'CACHE_KV', id: 'shared-kv' }],
+      r2_buckets: [{ binding: 'BOOKS_BUCKET', bucket_name: 'shared-bucket' }],
+      queues: {
+        producers: [{ binding: 'EPUB_VALIDATION_QUEUE', queue: 'shared-q' }],
+        consumers: [{ queue: 'shared-q', dead_letter_queue: 'shared-dlq' }],
+      },
+      env: {
+        preview: {
+          d1_databases: [{ binding: 'DB', database_name: 'shared-db', database_id: 'same-id' }],
+          kv_namespaces: [{ binding: 'CACHE_KV', id: 'shared-kv' }],
+          r2_buckets: [{ binding: 'BOOKS_BUCKET', bucket_name: 'shared-bucket' }],
+          queues: {
+            producers: [{ binding: 'EPUB_VALIDATION_QUEUE', queue: 'shared-q' }],
+            consumers: [{ queue: 'shared-q', dead_letter_queue: 'shared-dlq' }],
+          },
+        },
+      },
+    };
+
+    const bindings = extractResourceBindings(sharedConfig);
+    expect(bindings.production.queues.map((q) => q.queue)).toEqual(['shared-q', 'shared-dlq']);
+
+    const isolationIssues = verifyEnvironmentIsolation(bindings);
+    expect(isolationIssues.map((i) => i.type)).toEqual([
+      'D1_ISOLATION_VIOLATION',
+      'R2_ISOLATION_VIOLATION',
+      'QUEUE_ISOLATION_VIOLATION',
+      'QUEUE_ISOLATION_VIOLATION',
+    ]);
+  });
+
+  it('verifies apps/worker/wrangler.jsonc bindings, DLQs, and prod-vs-preview isolation', async () => {
+    const result = await runPreflight({
+      configPath: workerConfigPath,
+      env: { CLOUDFLARE_API_TOKEN: 'test-token', CLOUDFLARE_ACCOUNT_ID: 'test-account' },
+      log: { error: vi.fn(), log: vi.fn() },
+      fetchImpl: vi.fn(async (url) => {
+        if (new URL(url).pathname.includes('/queues')) {
+          return apiResponse(200, {
+            success: true,
+            result: [
+              { queue_name: 'do-epub-studio-epub-validation' },
+              { queue_name: 'do-epub-studio-epub-validation-dlq' },
+              { queue_name: 'do-epub-studio-epub-validation-preview' },
+              { queue_name: 'do-epub-studio-epub-validation-preview-dlq' },
+            ],
+            result_info: { total_pages: 1 },
+          });
+        }
+        return successfulApiResponse();
+      }),
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.issues).toHaveLength(0);
+    expect(result.verified.filter((v) => v.type === 'QUEUE').map((v) => v.name)).toEqual([
+      'do-epub-studio-epub-validation',
+      'do-epub-studio-epub-validation-dlq',
+      'do-epub-studio-epub-validation-preview',
+      'do-epub-studio-epub-validation-preview-dlq',
     ]);
   });
 });

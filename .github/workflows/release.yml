@@ -473,7 +473,7 @@ jobs:
 
       - name: Smoke preview before promotion
         env:
-          PREVIEW_URL: ${{ steps.preview-deploy.outputs.url }}
+          PREVIEW_URL: ${{ steps.preview-deploy.outputs.preview_url }}
         run: |
           if [[ -z "$PREVIEW_URL" ]]; then
             echo "::error::No preview URL produced by the Pages deployment."

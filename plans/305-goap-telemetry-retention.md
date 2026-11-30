@@ -1,6 +1,6 @@
 # GOAP-305: Telemetry retention that actually runs (A8)
 
-**Status:** DONE (implementation) — **deployment acceptance OPEN** (see below)
+**Status:** DONE (implementation + CI standalone deploy workflow wired via #1542; operator live activation pending)
 **Date:** 2026-10-03
 **Type:** Corrective implementation slice (authorized from the GOAP-298 audit,
 finding A8)
