@@ -23,8 +23,9 @@ const MAX_WINDOW_MS = 86_400_000; // 24h
 function parsePositiveInt(raw: string | null, fallback: number, max: number): number {
   if (raw === null || raw.trim() === '') return fallback;
   const parsed = Number(raw);
-  if (!Number.isFinite(parsed) || parsed <= 0) return fallback;
-  return Math.min(Math.floor(parsed), max);
+  const floored = Math.floor(parsed);
+  if (!Number.isFinite(parsed) || floored < 1) return fallback;
+  return Math.min(floored, max);
 }
 
 export class RateLimiterDO extends DurableObject {

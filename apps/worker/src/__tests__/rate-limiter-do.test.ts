@@ -206,7 +206,7 @@ describe('RateLimiterDO', () => {
       expect(resEmptyNs.status).toBe(400);
     });
 
-    it('falls back safely when maxRequests or windowMs are NaN, zero, or negative', async () => {
+    it('falls back safely when maxRequests or windowMs are NaN, fractional <1, zero, or negative', async () => {
       const req = new Request('http://localhost/check/ip/9.9.9.9?maxRequests=abc&windowMs=-500');
       const res = await doInstance.fetch(req);
       expect(res.status).toBe(200);
@@ -216,6 +216,14 @@ describe('RateLimiterDO', () => {
       expect(Number.isFinite(data.resetAt)).toBe(true);
       expect(data.resetAt).toBeGreaterThan(Date.now());
       expect(mockAlarm).toBe(data.resetAt);
+
+      const fracReq = new Request('http://localhost/check/ip/8.8.8.8?maxRequests=0.5&windowMs=0.5');
+      const fracRes = await doInstance.fetch(fracReq);
+      const fracData: { allowed: boolean; remaining: number; resetAt: number } =
+        await fracRes.json();
+      expect(fracData.allowed).toBe(true);
+      expect(fracData.remaining).toBe(99);
+      expect(fracData.resetAt).toBeGreaterThan(Date.now() + 1_000);
     });
   });
 
