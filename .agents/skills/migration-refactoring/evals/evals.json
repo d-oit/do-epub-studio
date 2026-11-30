@@ -1,0 +1,27 @@
+{
+  "skill_name": "migration-refactoring",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Upgrade a workspace dependency across multiple packages and resolve pnpm-lock.yaml merge conflicts.",
+      "expected_output": "Executes migration in dependency order (leaf to root), resolves lockfile cleanly with pnpm install --frozen-lockfile verification, stages explicit files (never git add -A), and runs full quality_gate.sh.",
+      "files": [],
+      "assertions": [
+        "Follows leaf-to-root migration order",
+        "Stages explicit files only (never git add -A)",
+        "Verifies lockfile and full quality gate"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Plan a zero-downtime refactor replacing jszip with fflate across web and reader-core.",
+      "expected_output": "Performs impact analysis across direct and indirect dependents, migrates package-by-package with unit tests at each step, and verifies bundle budgets.",
+      "files": [],
+      "assertions": [
+        "Maps direct and indirect dependents first",
+        "Tests incrementally with rollback strategy",
+        "Verifies typecheck, lint, tests, and bundle build"
+      ]
+    }
+  ]
+}

@@ -2,11 +2,7 @@
 version: "1.0.0"
 name: pr-review-fix
 description: >
-  Comprehensive GitHub PR review and automated fix pipeline. Takes a PR number
-  or auto-detects from current branch, runs code review, static analysis,
-  security audit, and quality checks, then produces a structured report and
-  auto-fixes must-fix issues. Activate for "review PR", "fix PR issues",
-  "PR quality check", "review and fix PR #123".
+  Run end-to-end PR review, static/security checks, and auto-fix must-fix findings on a PR. Not for routine branch/merge orchestration (use github-pr-workflow).
 category: workflow
 allowed-tools: Read Write Edit Bash Grep Glob
 license: MIT
@@ -133,72 +129,25 @@ Verify after each fix:
 ### Phase 9: Re-verify
 
 ```bash
-# Commit and push
-git add -A
+# Stage explicit fixed files only (never `git add -A`)
+git add <fixed-files...>
 ./scripts/atomic-commit/run.sh --message "fix(scope): address PR review findings" --body "Auto-fixed must-fix issues from PR review"
 git push
 
-# Monitor CI
-gh pr checks $PR --watch
+# Monitor CI (avoid hanging --watch on non-required checks)
+gh pr checks "$PR"
 ```
 
 If CI fails, investigate and fix. Never bypass with `--admin`.
 
 ### Phase 10: Merge Readiness (MANDATORY before merge)
 
-Run this checklist in order. A PR that skips any step will not merge.
+1. Confirm `mergeStateStatus` is `CLEAN` (rebase onto `origin/main` if `BEHIND`).
+2. Confirm zero unresolved review threads via GraphQL `reviewThreads` (fix real issues; resolve documented false positives with an explanatory reply).
+3. Check Chromatic visual baselines if UI/ARIA changed.
+4. Confirm all required checks pass (`gh pr checks "$PR"`), then run `gh pr merge "$PR" --squash` — **never `--auto` or `--admin`**.
 
-**Step 1 — Branch must be up to date with main:**
-```bash
-gh pr view $PR --json mergeStateStatus --jq '.mergeStateStatus'
-# Must be CLEAN or MERGEABLE. If BEHIND:
-git fetch origin main && git rebase origin/main
-git push --force origin <branch>
-```
-
-**Step 2 — All review threads must be resolved:**
-```bash
-gh api graphql -f query='{
-  repository(owner: "OWNER", name: "REPO") {
-    pullRequest(number: PR_NUMBER) {
-      reviewThreads(first: 20) {
-        nodes { id isResolved comments(first:1) { nodes { body } } }
-      }
-    }
-  }
-}' | python3 -c "
-import json,sys
-d=json.load(sys.stdin)
-threads=d['data']['repository']['pullRequest']['reviewThreads']['nodes']
-unresolved=[t for t in threads if not t['isResolved']]
-print(f'{len(unresolved)} unresolved thread(s)')
-for t in unresolved:
-    print(t['id'], t['comments']['nodes'][0]['body'][:80])
-"
-```
-
-For each unresolved thread:
-- **Real issue**: fix the code, push, then resolve the thread.
-- **False positive** (e.g. OwlWatch scanning `plans/`, `agents-docs/` markdown and flagging documented vulnerabilities as live code — always a false positive on docs-only PRs — or a stale finding for an issue already fixed elsewhere): resolve via GraphQL mutation with a comment explaining why, e.g. "False positive: this finding describes an issue documented in the plan that was already fixed in PR #NNN."
-
-```bash
-gh api graphql -f query='mutation {
-  resolveReviewThread(input: {threadId: "THREAD_ID"}) { thread { isResolved } }
-}'
-```
-
-**Step 3 — Chromatic visual regression:**
-If the PR changes CSS, component roles, or aria attributes, Chromatic will flag visual changes as pending baselines. These are expected and must be accepted at the Chromatic UI before the `UI Tests` check turns green. Navigate to the build URL shown in `gh pr checks $PR` and click "Accept all changes."
-
-**Step 4 — Final merge:**
-```bash
-gh pr checks $PR  # all non-skipping checks must pass
-
-gh pr merge $PR --squash
-```
-
-**Do NOT use `--auto`:** it fires asynchronously and silently fails when the
-branch is BEHIND or threads are unresolved.
+See `references/merge-readiness.md` for the exact GraphQL queries and rebase commands.
 
 ## Delegation Map
 
@@ -210,7 +159,7 @@ branch is BEHIND or threads are unresolved.
 | Quality | `code-quality` | Code smell detection |
 | Complex Fixes | `goap-agent` | Multi-step fix orchestration |
 | CI Fix | `github-actions-version-fix` | Broken action references |
-| CI Monitor | `github-workflow` | Actions status polling |
+| CI Monitor | `github-pr-workflow` | Branch/PR lifecycle & CI polling |
 
 ## Quality Checklist
 
@@ -238,10 +187,6 @@ branch is BEHIND or threads are unresolved.
 
 ## References
 
-- `references/orchestration-guide.md` — Detailed delegation patterns
-- `templates/report-template.md` — Report output format
-- `.agents/skills/code-review-assistant/SKILL.md` — Review patterns
-- `.agents/skills/codacy/SKILL.md` — Static analysis patterns
-- `.agents/skills/security-code-auditor/SKILL.md` — Security patterns
-- `.agents/skills/code-quality/SKILL.md` — Quality patterns
-- `.agents/skills/goap-agent/SKILL.md` — Complex fix orchestration
+- `references/orchestration-guide.md` - Detailed delegation patterns
+- `references/merge-readiness.md` - Rebase, GraphQL thread resolution, and merge checklist
+- `templates/report-template.md` - Report output format

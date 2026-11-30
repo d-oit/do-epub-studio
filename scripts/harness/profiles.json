@@ -47,8 +47,8 @@
       "gateChecks": ["typecheck", "lint", "test:coverage", "build", "design"],
       "skills": [
         { "id": "pwa-offline-sync", "why": "service worker / cache / offline behavior" },
-        { "id": "frontend-design", "why": "responsive layout / tokens / architecture" },
-        { "id": "anti-ai-slop", "why": "UI copy and UX polish" }
+        { "id": "reader-ui-ux", "why": "responsive layout, OKLCH tokens, i18n, and UX polish" },
+        { "id": "vite-bundle-budgets", "why": "Vite 8 chunks, route budgets, and 25 MiB Pages cap" }
       ]
     },
     {
@@ -133,6 +133,7 @@
       "sensors": ["typecheck", "test-unit"],
       "gateChecks": ["smoke"],
       "skills": [
+        { "id": "playwright-e2e", "why": "Playwright cross-browser, offline, and a11y specs" },
         { "id": "dogfood", "why": "end-to-end QA" },
         { "id": "testing-strategy", "why": "test pyramid / coverage planning" }
       ]

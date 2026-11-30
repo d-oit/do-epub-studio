@@ -1,7 +1,8 @@
 ---
 name: jules-delegator
 version: "0.2.10"
-description: Use this skill to delegate complex coding tasks by creating Jules sessions via the Jules CLI. Jules is an AI coding agent that can autonomously implement features, fix bugs, and make code changes across repositories.
+description: >
+  Delegate self-contained coding tasks to Jules sessions via the Jules CLI. Not for local multi-step orchestration (use goap-agent).
 category: coordination
 license: MIT
 allowed-tools: Bash(jules:*)
@@ -146,7 +147,7 @@ The rewriter:
 | "I can do this faster manually" | Delegation allows for parallel progress and autonomous implementation of complex features. |
 | "Setting up the CLI is too much work" | Authentication is one-time, and auto-detection simplifies session creation. |
 | "Jules already validated its work, I don't need to re-validate" | Jules has no knowledge of `commitlint.config.cjs` and will produce prose commits; without normalization the PR is blocked at CI. |
-| "I can just edit the PR title to make it pass" | The PR title is the squash-merge subject, but the **commits** in the PR are also linted (see `commitlint` job in `.github/workflows/commitlint.yml`). Title-only fixes leave the bot commits failing. |
+| "I can just edit the PR title to make it pass" | The PR title is the squash-merge subject, but the **commits** in the PR are also linted (see `commit-range` job in `.github/workflows/validate-commit-title.yml`). Title-only fixes leave the bot commits failing. |
 | "Force-pushing a Jules branch is unsafe" | Jules session branches are disposable by design; the merge base is the same. |
 
 ## Red Flags

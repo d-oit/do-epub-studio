@@ -26,8 +26,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 const DEFAULT_TARGETS = [
   '.agents/skills/pr-review-fix',
-  '.agents/skills/pr-roast-batch-close',
-  '.agents/skills/github-pr-autopilot',
+  '.agents/skills/github-pr-workflow',
   'scripts/smart-update-pr.sh',
   '.github/workflows/bot-repush-guard.yml',
   '.github/workflows/duplicate-pr-guard.yml',

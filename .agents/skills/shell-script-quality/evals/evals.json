@@ -1,0 +1,27 @@
+{
+  "skill_name": "shell-script-quality",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Write a new bash validation script under scripts/ with ShellCheck compliance and BATS tests.",
+      "expected_output": "Uses set -euo pipefail, quotes all variable expansions, avoids unverified curl|sh downloads (verifies SHA-256), passes shellcheck -x --severity=warning, and adds scripts/tests/<name>.bats.",
+      "files": [],
+      "assertions": [
+        "Uses set -euo pipefail and properly quoted variables",
+        "Verifies checksums on any remote download",
+        "Passes shellcheck and includes BATS tests"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Optimize a shell loop running a linter once per file across 700 files.",
+      "expected_output": "Replaces per-file invocation with null-delimited find -print0 | xargs -0 batching while preserving exact exit-code failure handling and ShellCheck cleanliness.",
+      "files": [],
+      "assertions": [
+        "Batches invocations safely with null-delimited xargs -0",
+        "Preserves fail-closed exit status on errors",
+        "Passes shellcheck --severity=warning"
+      ]
+    }
+  ]
+}

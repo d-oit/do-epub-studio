@@ -1,0 +1,27 @@
+{
+  "skill_name": "jules-delegator",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Delegate an isolated bugfix for a single package to a Jules session and review the resulting PR.",
+      "expected_output": "Creates a clear scoped Jules prompt referencing AGENTS.md conventions, verifies every commit in the resulting PR passes validate-commit-title.yml (not just the PR title), and reviews changes before merge.",
+      "files": [],
+      "assertions": [
+        "Scopes task clearly with repo constraints",
+        "Checks commit-range lint in validate-commit-title.yml",
+        "Validates PR locally or via CI before merge"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Handle a Jules PR where bot commits failed conventional-commit checks after a human push.",
+      "expected_output": "Rewrites/squashes non-compliant commits, checks bot-repush-guard.yml for bot overwrites over human commits, and re-verifies all CI checks.",
+      "files": [],
+      "assertions": [
+        "Checks bot-repush-guard for reverted human fixes",
+        "Fixes commit subjects rather than PR title alone",
+        "Verifies CI checks pass"
+      ]
+    }
+  ]
+}

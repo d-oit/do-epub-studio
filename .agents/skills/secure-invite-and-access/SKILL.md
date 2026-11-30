@@ -2,8 +2,7 @@
 version: "1.0.0"
 name: secure-invite-and-access
 description: >
-  Implement grants, Argon2id passwords, sessions, and signed URLs per ADR-004.
-  Activate for auth changes, access endpoints, or permission revocation.
+  Implement grants, Argon2id hashing, session revocation, and signed R2 URLs per ADR-004. Not for general Worker routing (use cloudflare-worker-api).
 category: workflow
 allowed-tools: Read Write Edit Grep Glob
 license: MIT
@@ -21,7 +20,7 @@ Purpose: enforce access-control rules (grants, passwords, sessions, signed URLs,
 
 ## Inputs
 
-- `plans/004-adr-auth-and-access.md`
+- `plans/archive/004-adr-auth-and-access.md`
 - `packages/shared/src/schemas.ts`
 - Worker auth modules (`apps/worker/src/auth/*`)
 

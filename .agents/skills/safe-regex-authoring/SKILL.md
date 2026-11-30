@@ -2,9 +2,7 @@
 version: "1.0.0"
 name: safe-regex-authoring
 description: >
-  Prevent ReDoS vulnerabilities in TypeScript/JavaScript regex authoring.
-  Activates on any task touching RegExp, .test(), .match(), .exec(), .replace(), .split()
-  with a regex literal. Enforces length guards and unambiguous patterns.
+  Prevent ReDoS in TS/JS regexes using matchBounded/testBounded (ADR-034) and bounded quantifiers. Not for full security audits (use security-code-auditor).
 category: quality
 allowed-tools: Read Write Edit Grep
 license: MIT
@@ -104,7 +102,7 @@ Every CodeQL ReDoS alert MUST be fixed at the source — never dismissed:
 
 ## References
 
-- ADR-034: ReDoS Hardening Policy — `plans/034-adr-security-redos-hardening.md`
+- ADR-034: ReDoS Hardening Policy — `plans/archive/034-adr-security-redos-hardening.md`
 - `docs/security.md` § ReDoS Hardening
 - `packages/shared/src/safe-regex.ts` — `matchBounded` / `testBounded` implementation
 - AGENTS.md Tier 1: "MUST guard every regex against untrusted input using matchBounded/testBounded from @do-epub-studio/shared per ADR-034"

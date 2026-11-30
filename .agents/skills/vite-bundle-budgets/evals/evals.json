@@ -1,0 +1,27 @@
+{
+  "skill_name": "vite-bundle-budgets",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Investigate why apps/web/dist fails Cloudflare Pages upload even though gzip budgets are green.",
+      "expected_output": "Runs node scripts/check-bundle-budget.mjs, inspects walkAllFiles() for any single uncompressed file >25 MiB (e.g., ORT WASM), ensures generateBundle drops oversize emitted assets rather than relying on SW globIgnores.",
+      "files": [],
+      "assertions": [
+        "Checks uncompressed per-file 25 MiB platform limit",
+        "Explains SW globIgnores does not exclude dist/ upload",
+        "Keeps heavy WASM/ONNX assets off Cloudflare Pages"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Add a new editorial feature without regressing the reader initial route budget.",
+      "expected_output": "Places heavy feature modules behind dynamic import() boundaries, verifies node scripts/check-bundle-budget.mjs stays under .performance-budgets.json limits without raising thresholds.",
+      "files": [],
+      "assertions": [
+        "Uses dynamic import() lazy chunks",
+        "Verifies check-bundle-budget.mjs passes",
+        "Does not weaken .performance-budgets.json ceilings"
+      ]
+    }
+  ]
+}

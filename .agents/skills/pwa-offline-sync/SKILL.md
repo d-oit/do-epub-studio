@@ -2,8 +2,7 @@
 version: "1.0.0"
 name: pwa-offline-sync
 description: >
-  Design Cache Storage + IndexedDB strategy and sync queue per ADR-005.
-  Activate for service worker, cache, or offline bug investigation.
+  Design service-worker caching, Cache Storage, and offline sync queues per ADR-005. Not for IndexedDB schema migrations (use offline-data-integrity).
 category: workflow
 allowed-tools: Read Write Edit Grep Glob
 license: MIT
@@ -21,8 +20,8 @@ Purpose: design, implement, and validate offline/PWA behavior (service worker, c
 
 ## Inputs
 
-- `plans/005-adr-offline-sync.md`
-- `plans/007-implementation-phases.md` (Phase 3)
+- `plans/archive/005-adr-offline-sync.md`
+- `plans/archive/007-implementation-phases.md` (Phase 3)
 - `docs/offline.md` (when available)
 
 ## Workflow

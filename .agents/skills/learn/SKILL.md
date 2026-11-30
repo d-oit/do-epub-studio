@@ -2,9 +2,7 @@
 version: "1.0.0"
 name: learn
 description: >
-  Extract non-obvious session learnings into scoped files. MANDATORY after
-  every non-trivial change (AGENTS.md Tier 2 #12): capture fragile config,
-  quirks, or breakthroughs in the same PR that produced them.
+  Extract non-obvious session learnings into AGENTS.md/LEARNINGS.md in the same PR (Tier 2 #12). Not for retrieving past notes (use memory-context).
 category: knowledge-management
 allowed-tools: Read Write Edit Grep Glob
 license: MIT

@@ -19,7 +19,7 @@
     "epub-validation": {
       "source": ".agents/skills/epub-validation",
       "sourceType": "local",
-      "computedHash": "195c79dff1ecad8757cf41d3b1d0d4ced3b9719fc9b116d72490f550083647d1"
+      "computedHash": "6b57c531bceb9aa985b6e58441ff9b1f4ad8fa937557e94baadff15a2b9a4943"
     },
     "epub-security-ingest": {
       "source": ".agents/skills/epub-security-ingest",

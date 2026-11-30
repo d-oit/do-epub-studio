@@ -1,0 +1,27 @@
+{
+  "skill_name": "safe-regex-authoring",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Harden an EPUB OPF/SMIL XML parser regex that uses unbounded .* on untrusted archive input.",
+      "expected_output": "Replaces unbounded quantifiers with bounded character classes (e.g., [^<>]{0,4096}), wraps execution with matchBounded/testBounded/matchAllBounded from @do-epub-studio/shared per ADR-034, adds a parser deadline, and adds adversarial/property tests.",
+      "files": [],
+      "assertions": [
+        "Uses matchBounded/testBounded/matchAllBounded per ADR-034",
+        "Bounds quantifiers and avoids nested ambiguity",
+        "Adds adversarial input and deadline tests"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Review a new URL-slug regex in packages/schema for catastrophic backtracking.",
+      "expected_output": "Verifies input length cap, unambiguous linear-time character classes, and bounded execution with unit tests on long adversarial inputs.",
+      "files": [],
+      "assertions": [
+        "Enforces explicit input length guard",
+        "Eliminates overlapping/nested quantifiers",
+        "Adds fast adversarial regression test"
+      ]
+    }
+  ]
+}

@@ -2,8 +2,7 @@
 version: "1.0.0"
 name: skill-evaluator
 description: >
-  Evaluate skill output quality with grading, benchmarking, and human review.
-  Activate for benchmarking skills, comparing versions, or validating evals.
+  Grade, benchmark, and validate skill evals/evals.json quality. Not for authoring or restructuring SKILL.md files (use skill-creator).
 category: quality
 allowed-tools: Read Write Edit Grep Glob
 license: MIT
