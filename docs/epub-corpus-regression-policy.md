@@ -9,7 +9,11 @@ the durable corpus (extending #1434). The corpus lives in
 - `known-diffs.ts` — triaged EPUBCheck disagreements (never silent failures);
 - Layer 1: `packages/reader-core/src/__tests__/epub-corpus.test.ts` (Vitest);
 - Layer 2: `apps/tests/epub-corpus.spec.ts` (Playwright, shared manifest);
-- Differential: `scripts/diff-corpus-epubcheck.mts` (optional job).
+- Differential: `packages/testkit/src/epub-corpus/differential.epubcheck.test.ts`
+  (env-gated Vitest suite; CI job `corpus-differential` in
+  `.github/workflows/ci.yml` provisions pinned EPUBCheck 5.4.0 and runs it,
+  publishing per-fixture verdicts and per-feature coverage as the
+  `corpus-diff-report` artifact).
 
 ## Rules
 

@@ -204,6 +204,50 @@ jobs:
           name: epubcheck-report
           path: epubcheck-report.json
           retention-days: 7
+
+  corpus-differential:
+    name: EPUB Corpus Differential (issue #1483)
+    needs: setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: ./.github/actions/setup-pnpm
+
+      # Provisions the pinned EPUBCheck 5.4.0 jar (checksum-verified download)
+      # and re-validates the capability corpus, so the differential runs fully
+      # offline against the same validator version.
+      - name: Provision pinned EPUBCheck
+        run: pnpm check:epub-fixtures
+
+      # Issue #1483: differential comparison of the durable corpus manifest
+      # against EPUBCheck. Fails on untriaged error-level disagreements; the
+      # report artifact records per-fixture verdicts and feature coverage.
+      - name: Run EPUB corpus differential
+        env:
+          # The command runs inside packages/testkit, so both paths must be
+          # absolute — a repo-relative one resolves against that package.
+          EPUBCHECK_JAR: ${{ github.workspace }}/.cache/epubcheck/epubcheck-5.4.0/epubcheck.jar
+          CORPUS_DIFF_REPORT: ${{ github.workspace }}/corpus-diff-report.json
+        run: |
+          pnpm --filter @do-epub-studio/testkit exec vitest run \
+            src/epub-corpus/differential.epubcheck.test.ts
+
+      - name: Upload corpus differential report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: corpus-diff-report
+          path: corpus-diff-report.json
+          retention-days: 7
+
   dep-scan:
     name: Dependency Vulnerability Scan
     needs: setup
