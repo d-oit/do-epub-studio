@@ -2,8 +2,7 @@
 version: "1.0.0"
 name: agents-md
 description: >
-  Create AGENTS.md files with production-ready best practices. Activate when
-  creating new AGENTS.md or implementing quality gates.
+  Create and maintain AGENTS.md rules and thin model adapters under the 200-LOC cap. Not for authoring individual skills (use skill-creator).
 category: quality
 allowed-tools: Read Write Edit Glob
 license: MIT

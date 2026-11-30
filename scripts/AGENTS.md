@@ -134,3 +134,8 @@ pipe` after `grep` exits on the first match. Use `find -print -quit`.
 
 - Never trust `# sha:` comments in `.pre-commit-config.yaml` when converting mutable tags to SHAs — `gitleaks@v8.18.4` and `yamllint@v1.35.1` carried wrong commented SHAs. Resolve directly with `git ls-remote --tags <repo> <tag> "<tag>^{}"` and pin the dereferenced `^{}` commit object when present (annotated tags). On hosts with npm 12+ (`npm` removed `--ignore-prepublish`), `pre-commit`'s `language: node` `markdownlint` hook fails fresh env init; use `SKIP=markdownlint` locally (`quality_gate.sh` still runs system `markdownlint` over all markdown files).
 - `scripts/validate-workflows.sh` verifies `actionlint` tarballs against pinned SHA-256 digests before extraction and pins `zizmor==1.26.1`; bump both together with `.github/workflows/ci.yml` and `scripts/tests/supply-chain-hygiene.bats`.
+
+### Skill catalog & lockfile sync (`#1539`)
+
+- `scripts/generate-available-skills.py` and `.agents/skills/skill-evaluator/scripts/check_structure.py` skip `_*` directories (matching `validate-skills.sh` and `validate-skill-format.sh`) so `_archived/` skills never pollute `AVAILABLE_SKILLS.md` or fail structure checks.
+- Always run Prettier on `.agents/skills/` **before** recomputing SHA-256 hashes in `skills-lock.json` (`sourceType: "local"`), because `check-agent-sync.mjs` hashes the final formatted `SKILL.md` bytes.

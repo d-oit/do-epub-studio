@@ -1,0 +1,27 @@
+{
+  "skill_name": "secure-invite-and-access",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Add an admin endpoint that revokes a user's book grant and invalidates active sessions immediately.",
+      "expected_output": "Uses Argon2id-only password policy (never bcrypt/scrypt), revokes all affected sessions atomically in the same transaction/flow per ADR-004, emits traceId, and adds full Worker unit tests.",
+      "files": [],
+      "assertions": [
+        "Revokes active sessions immediately on grant change",
+        "Uses Argon2id only (never bcrypt/scrypt)",
+        "Adds tests covering revocation and 401 enforcement"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Implement a signed EPUB download endpoint without exposing raw R2 URLs to clients.",
+      "expected_output": "Validates grant and session server-side, issues time-limited signed Worker URLs per ADR-004, enforces CSP without allow-scripts, and tests unauthorized/expired URL rejection.",
+      "files": [],
+      "assertions": [
+        "Never exposes direct R2 bucket URLs",
+        "Verifies short-lived signature and grant ownership",
+        "Tests expired and forged signature rejection"
+      ]
+    }
+  ]
+}

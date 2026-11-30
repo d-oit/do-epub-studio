@@ -1,0 +1,27 @@
+{
+  "skill_name": "pwa-offline-sync",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Fix a bug where cached book assets remain readable after a 401 session expiry.",
+      "expected_output": "Clears Cache Storage book-content cache and triggers encrypted IndexedDB teardown on auth loss per ADR-005, ensuring no stale session data persists offline.",
+      "files": [],
+      "assertions": [
+        "Deletes book-content Cache Storage on auth loss",
+        "Triggers encrypted IndexedDB cleanup",
+        "Adds offline/auth teardown test coverage"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Design an idempotent offline bookmark sync queue that survives flaky reconnects.",
+      "expected_output": "Assigns deterministic mutationIds per ADR-005, replays queued mutations without duplicating server records, and handles 409 conflict resolution cleanly.",
+      "files": [],
+      "assertions": [
+        "Uses deterministic mutationId for idempotency",
+        "Handles offline queueing and reconnect replay",
+        "References plans/archive/005-adr-offline-sync.md"
+      ]
+    }
+  ]
+}

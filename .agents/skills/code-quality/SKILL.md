@@ -2,8 +2,7 @@
 version: "1.0.0"
 name: code-quality
 description: >
-  Review and improve inline code quality. Activate for code smells,
-  refactoring, DRY violations, and best-practice fixes in active files.
+  Review and refactor inline code smells, DRY violations, and complexity in active files. Not for PR-wide merge review (use pr-review-fix).
 category: quality
 allowed-tools: Read Grep Glob
 license: MIT

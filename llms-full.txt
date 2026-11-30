@@ -85,14 +85,14 @@ that delivers signed R2 URLs).
 
 | Category | Skills |
 |----------|--------|
-| Coordination | goap-agent, triz-analysis, triz-solver, task-decomposition, agent-coordination, learn, do-web-doc-resolver |
+| Coordination | goap-agent, triz, learn, do-web-doc-resolver |
 | Backend | cloudflare-worker-api, secure-invite-and-access, turso-schema-migrations, pwa-offline-sync, cicd-pipeline |
-| Reader/UI | epub-rendering-and-cfi, reader-ui-ux, accessibility-auditor |
-| Testing | testing-strategy, testdata-builders, test-runner, dogfood |
-| DevOps | github-workflow, cicd-pipeline, migration-refactoring |
-| Workflow | github-actions-version-fix, github-pr-autopilot, release-management |
+| Reader/UI | epub-rendering-and-cfi, reader-ui-ux, accessibility-auditor, vite-bundle-budgets |
+| Testing | testing-strategy, vitest-react-testing, playwright-e2e, testdata-builders, dogfood, local-llm-inference |
+| DevOps | github-pr-workflow, cicd-pipeline, migration-refactoring |
+| Workflow | github-actions-version-fix, github-pr-workflow, pr-review-fix, release-management |
 | Security | security-code-auditor, privacy-first |
-| Quality | code-quality, code-review-assistant, shell-script-quality, anti-ai-slop, impeccable, agents-md |
+| Quality | code-quality, code-review-assistant, shell-script-quality, impeccable, agents-md |
 
 ## 5. ADRs (Architecture Decision Records)
 
@@ -163,7 +163,7 @@ pnpm --filter @do-epub-studio/reader-core test:unit
 ## 10. Common Tasks
 
 - Add a new skill: run the `skill-creator` skill
-- Open a PR: use the `github-pr-autopilot` skill
+- Open a PR: use the `github-pr-workflow` skill
 - Close an issue: link it in a PR body and merge
 - Diagnose a CI failure: read the run, find the failing step, fix root cause
 - Add a design token: update `packages/ui` and reference it in `globals.css`

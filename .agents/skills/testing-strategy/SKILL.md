@@ -2,8 +2,7 @@
 version: "1.0.0"
 name: testing-strategy
 description: >
-  Plan test coverage for features. Activate for test pyramid design,
-  Vitest/Playwright strategy, and coverage goal setting.
+  Plan test pyramids, coverage goals, and Vitest/Playwright strategy across features. Not for React act()/mock debugging (use vitest-react-testing).
 category: quality
 allowed-tools: Read Grep Glob
 license: MIT
@@ -104,7 +103,9 @@ test('user can read a book', async ({ page }) => {
 
 ## Related Skills
 
-- **testdata-builders** — For deterministic test data builders.
+- **vitest-react-testing** — Vitest + React 19 `act()` guard, mock hoisting, fork memory limits.
+- **playwright-e2e** — Playwright cross-browser, PWA offline, axe WCAG, and Ladybird smoke specs.
+- **testdata-builders** — Deterministic test data builders.
 
 ## Rationalizations
 

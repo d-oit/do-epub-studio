@@ -1,7 +1,8 @@
 ---
 name: codacy
 version: 1.1.0
-description: Orchestrate static analysis using Codacy. Required PR check on this repo. Use for querying PR analysis, triaging issues, fixing (not suppressing) findings, and local analysis. See SKILL.md for fix patterns and the required-check policy.
+description: >
+  Query, triage, and fix required Codacy PR analysis findings and local scans. Not for holistic manual PR review (use code-review-assistant).
 category: quality
 allowed-tools: Bash Read
 license: MIT

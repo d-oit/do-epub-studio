@@ -2,8 +2,7 @@
 version: "1.0.0"
 name: epub-rendering-and-cfi
 description: >
-  Implement resilient EPUB rendering and annotation anchoring per ADR-006.
-  Activate for reader-core, TOC, locator, or highlight anchoring changes.
+  Implement resilient EPUB rendering, TOC, and multi-signal CFI/text/chapter anchoring (ADR-006). Not for hostile uploads (use epub-security-ingest).
 category: workflow
 allowed-tools: Read Write Edit Grep Glob
 license: MIT
@@ -21,7 +20,7 @@ Purpose: implement resilient EPUB rendering, locator extraction, and annotation 
 
 ## Inputs
 
-- `plans/006-adr-annotation-model.md`
+- `plans/archive/006-adr-annotation-model.md`
 - `packages/reader-core/*`
 - EPUB sample assets (if needed)
 

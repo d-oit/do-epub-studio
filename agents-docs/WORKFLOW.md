@@ -82,15 +82,15 @@ When quality gate fails:
 
 Match the issue type to the correct skill:
 
-| Issue                   | Skill                           | Action                 |
-| ----------------------- | ------------------------------- | ---------------------- |
-| Lint/style errors       | Manual fix                      | Direct code edit       |
-| Code smells             | `code-quality`                  | Refactor at file level |
-| Cross-file issues       | `code-review-assistant`         | PR-level analysis      |
-| Shell errors            | `shell-script-quality`          | ShellCheck + BATS      |
-| Security flaws          | `security-code-auditor`         | Read-only audit        |
-| Architecture trade-offs | `triz-analysis` → `triz-solver` | Design resolution      |
-| Generic UI text         | `anti-ai-slop`                  | Humanize copy          |
+| Issue                   | Skill                         | Action                              |
+| ----------------------- | ----------------------------- | ----------------------------------- |
+| Lint/style errors       | Manual fix                    | Direct code edit                    |
+| Code smells             | `code-quality`                | Refactor at file level              |
+| Cross-file issues       | `code-review-assistant`       | PR-level analysis                   |
+| Shell errors            | `shell-script-quality`        | ShellCheck + BATS                   |
+| Security flaws          | `security-code-auditor`       | Read-only audit                     |
+| Architecture trade-offs | `triz`                        | Contradiction analysis & resolution |
+| Generic UI text         | `reader-ui-ux` / `impeccable` | Humanize copy & UX polish           |
 
 ### 5. Document Unfixable Issues
 

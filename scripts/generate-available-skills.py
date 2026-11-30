@@ -157,7 +157,7 @@ def get_all_skills() -> list[tuple[str, str, str]]:
         sys.exit(1)
 
     for item in sorted(SKILLS_DIR.iterdir()):
-        if item.is_dir() and not item.name.startswith("."):
+        if item.is_dir() and not item.name.startswith((".", "_")):
             description = get_skill_description(item) or "No description"
             category = get_skill_category(item)
             skills.append((item.name, description, category))

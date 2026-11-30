@@ -1,0 +1,27 @@
+{
+  "skill_name": "agents-md",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Add a new repo-wide security rule to AGENTS.md and keep thin model adapters synchronized.",
+      "expected_output": "Updates canonical AGENTS.md while staying under the 200-LOC cap, keeps CLAUDE.md/GEMINI.md/.agents/AGENTS.md thin under 80 LOC, and runs node scripts/check-agent-sync.mjs.",
+      "files": [],
+      "assertions": [
+        "Keeps AGENTS.md <= 200 LOC",
+        "Does not duplicate canonical sections into thin adapters",
+        "Runs check-agent-sync.mjs to verify zero drift"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Review .agents/AGENTS.md because check-agent-sync.mjs flagged line-count drift.",
+      "expected_output": "Identifies duplicated content, moves canonical detail back to AGENTS.md or referenced docs, keeps adapter <= 80 LOC, and verifies check-agent-sync.mjs passes.",
+      "files": [],
+      "assertions": [
+        "Trims adapter below 80 LOC",
+        "Preserves explicit pointer to AGENTS.md",
+        "Verifies check-agent-sync.mjs exits 0"
+      ]
+    }
+  ]
+}

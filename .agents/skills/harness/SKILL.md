@@ -1,11 +1,8 @@
 ---
+version: "1.0.0"
 name: harness
 description: >
-  Map the harness-engineering feedforward guides and feedback sensors, and run
-  the self-correction protocol when a computational sensor fires. Use when a
-  sensor fails (typecheck, lint, unit test, build, or release gate), before
-  making code changes, or when setting up agent context for a new task.
-  Triggers: "harness", "sensor fire", "CI failure", "self-correction", "swarm".
+  Map do-harness feedforward guides, feedback sensors, and self-correction when a sensor fires. Not for general CI authoring (use cicd-pipeline).
 category: workflow
 allowed-tools: Read Write Edit Glob Grep Bash
 license: MIT

@@ -2,7 +2,8 @@
 name: dogfood
 version: "1.0.0"
 category: quality
-description: Systematically explore and test a web application to find bugs, UX issues, and other problems. Use when asked to "dogfood", "QA", "exploratory test", "find issues", "bug hunt", "test this app/site/platform", or review the quality of a web application. Produces a structured report with full reproduction evidence.
+description: >
+  Run exploratory QA on a live web app to find UX/functional bugs with video/screenshot repros. Not for deterministic CI specs (use playwright-e2e).
 allowed-tools: Bash(agent-browser:*), Bash(npx agent-browser:*)
 ---
 
@@ -113,66 +114,13 @@ Use your judgment on how deep to go. Spend more time on core features and less o
 
 ### 5. Document Issues (Repro-First)
 
-Steps 4 and 5 happen together -- explore and document in a single pass. When you find an issue, stop exploring and document it immediately before moving on. Do not explore the whole app first and document later.
+Steps 4 and 5 happen together -- explore and document in a single pass. When you find an issue, stop exploring and document it immediately before moving on. Every issue must be reproducible with evidence:
 
-Every issue must be reproducible. When you find something wrong, do not just note it -- prove it with evidence. The goal is that someone reading the report can see exactly what happened and replay it.
+- **Interactive / behavioral issues:** Record a paced repro video (`record start` / `record stop`), capture step-by-step screenshots plus a final `--annotate` screenshot, and write numbered repro steps referencing each image.
+- **Static / visible-on-load issues:** Take a single `--annotate` screenshot and set **Repro Video** to `N/A`.
+- **Append to the report immediately** (never batch at the end) and increment `ISSUE-001`, `ISSUE-002`, etc.
 
-**Choose the right level of evidence for the issue:**
-
-#### Interactive / behavioral issues (functional, ux, console errors on action)
-
-These require user interaction to reproduce -- use full repro with video and step-by-step screenshots:
-
-1. **Start a repro video** _before_ reproducing:
-
-```bash
-agent-browser --session {SESSION} record start {OUTPUT_DIR}/videos/issue-{NNN}-repro.webm
-```
-
-1. **Walk through the steps at human pace.** Pause 1-2 seconds between actions so the video is watchable. Take a screenshot at each step:
-
-```bash
-agent-browser --session {SESSION} screenshot {OUTPUT_DIR}/screenshots/issue-{NNN}-step-1.png
-sleep 1
-# Perform action (click, fill, etc.)
-sleep 1
-agent-browser --session {SESSION} screenshot {OUTPUT_DIR}/screenshots/issue-{NNN}-step-2.png
-sleep 1
-# ...continue until the issue manifests
-```
-
-1. **Capture the broken state.** Pause so the viewer can see it, then take an annotated screenshot:
-
-```bash
-sleep 2
-agent-browser --session {SESSION} screenshot --annotate {OUTPUT_DIR}/screenshots/issue-{NNN}-result.png
-```
-
-1. **Stop the video:**
-
-```bash
-agent-browser --session {SESSION} record stop
-```
-
-1. Write numbered repro steps in the report, each referencing its screenshot.
-
-#### Static / visible-on-load issues (typos, placeholder text, clipped text, misalignment, console errors on load)
-
-These are visible without interaction -- a single annotated screenshot is sufficient. No video, no multi-step repro:
-
-```bash
-agent-browser --session {SESSION} screenshot --annotate {OUTPUT_DIR}/screenshots/issue-{NNN}.png
-```
-
-Write a brief description and reference the screenshot in the report. Set **Repro Video** to `N/A`.
-
----
-
-**For all issues:**
-
-1. **Append to the report immediately.** Do not batch issues for later. Write each one as you find it so nothing is lost if the session is interrupted.
-
-2. **Increment the issue counter** (ISSUE-001, ISSUE-002, ...).
+See [references/evidence-capture.md](references/evidence-capture.md) for the exact `agent-browser` recording and screenshot command sequence.
 
 ### 6. Wrap Up
 
@@ -214,6 +162,7 @@ agent-browser --session {SESSION} close
 | Reference | When to Read |
 |-----------|--------------|
 | [references/issue-taxonomy.md](references/issue-taxonomy.md) | Start of session -- calibrate what to look for, severity levels, exploration checklist |
+| [references/evidence-capture.md](references/evidence-capture.md) | Documenting issues -- exact `agent-browser` recording and screenshot commands |
 
 ## Templates
 

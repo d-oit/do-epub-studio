@@ -2,8 +2,7 @@
 version: "1.1.0"
 name: security-code-auditor
 description: >
-  Audit d.o.EPUB Studio code for vulnerabilities. Activate for auth, EPUB parsing,
-  signed URL, or offline sync security reviews. Read-only analysis.
+  Perform read-only security audits of auth, EPUB parsing, signed URLs, and offline sync. Not for implementing auth features (use secure-invite-and-access).
 category: quality
 allowed-tools: Read Grep Glob
 license: MIT

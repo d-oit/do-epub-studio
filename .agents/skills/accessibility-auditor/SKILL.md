@@ -2,9 +2,7 @@
 version: "1.0.0"
 name: accessibility-auditor
 description: >
-  Audit web applications for WCAG 2.2 compliance, screen reader compatibility,
-  keyboard navigation, and color contrast. Activate for "accessibility audit",
-  "a11y check", "WCAG compliance", "screen reader test", or "keyboard navigation".
+  Audit web UI for WCAG 2.2 AA compliance, screen readers, keyboard navigation, and contrast. Not for EPUB 3 package a11y metadata (use epub-accessibility).
 category: quality
 allowed-tools: Read Write Edit Glob Grep Bash
 license: MIT

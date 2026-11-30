@@ -1,0 +1,27 @@
+{
+  "skill_name": "privacy-first",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Check a PR diff and test fixtures to ensure no real personal email addresses or PII are committed.",
+      "expected_output": "Scans code, configs, fixtures, and docs for personal emails/PII, replaces any test emails with RFC 2606 reserved domains (example.com/example.test), and ensures logs pass through scrubLogEntry.",
+      "files": [],
+      "assertions": [
+        "Uses RFC 2606 placeholder domains in tests/fixtures",
+        "Removes personal emails or PII from code and docs",
+        "Preserves log redaction via scrubLogEntry"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Configure git author and test builder fixtures so no personal data leaks into the public repo.",
+      "expected_output": "Uses anonymized/noreply author identities and deterministic synthetic testkit data without real names, emails, or tokens.",
+      "files": [],
+      "assertions": [
+        "Prevents personal email leakage",
+        "Uses synthetic deterministic test data",
+        "Checks staged diff before commit"
+      ]
+    }
+  ]
+}
