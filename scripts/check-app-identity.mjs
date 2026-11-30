@@ -25,6 +25,7 @@
 // reach the filesystem APIs. Object-injection (lines[i]) is on a
 // string array literal that we just split; no user data flows in.
 
+import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, relative, join, extname } from 'node:path';
@@ -219,7 +220,7 @@ function assertNoForbiddenSpellings(files) {
   }
 }
 
-function parseVersion(raw) {
+export function parseVersion(raw) {
   const m = raw.trim().match(/^(\d+)\.(\d+)\.(\d+)/);
   if (!m) return null;
   return {
@@ -230,10 +231,32 @@ function parseVersion(raw) {
   };
 }
 
-function cmpSemver(a, b) {
+export function cmpSemver(a, b) {
   if (a.major !== b.major) return a.major - b.major;
   if (a.minor !== b.minor) return a.minor - b.minor;
   return a.patch - b.patch;
+}
+
+export function getHighestReachableTagVersion(repoRoot = REPO_ROOT) {
+  try {
+    const out = execFileSync(
+      'git',
+      ['-C', repoRoot, 'tag', '--merged', 'HEAD', '--list', 'v[0-9]*.[0-9]*.[0-9]*'],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+    let highest = null;
+    for (const line of out.split('\n')) {
+      const trimmed = line.trim();
+      if (!/^v\d+\.\d+\.\d+$/.test(trimmed)) continue;
+      const parsed = parseVersion(trimmed.slice(1));
+      if (parsed && (!highest || cmpSemver(parsed, highest) > 0)) {
+        highest = parsed;
+      }
+    }
+    return highest;
+  } catch {
+    return null;
+  }
 }
 
 function getHighestReleasedVersion(changelogText) {
@@ -290,29 +313,46 @@ function assertVersionAtLeastReleased(version) {
   }
 }
 
-const identity = getCanonicalIdentity();
-assertCanonicalIdentity(identity);
-
-const files = walk(REPO_ROOT);
-assertNoForbiddenSpellings(files);
-
-const versionRaw = requireFile(VERSION_PATH, 'VERSION');
-const version = parseVersion(versionRaw);
-if (!version) {
-  err('VERSION', `not a valid semver string: "${versionRaw}"`);
-} else {
-  assertVersionParity(version);
-  assertPerPackageVersions(version);
-  assertVersionAtLeastReleased(version);
+function assertVersionAtLeastReachableTag(version) {
+  const highestTag = getHighestReachableTagVersion(REPO_ROOT);
+  if (highestTag && cmpSemver(version, highestTag) < 0) {
+    err(
+      'VERSION',
+      `VERSION "${version.raw}" is less than latest reachable git tag "v${highestTag.raw}" (ADR-1024)`,
+    );
+  }
 }
 
-if (failed > 0) {
-  console.error('✗ App identity / version drift detected (ADR-104):');
-  for (const line of errors) console.error(`  ${line}`);
-  process.exit(1);
+function main() {
+  const identity = getCanonicalIdentity();
+  assertCanonicalIdentity(identity);
+
+  const files = walk(REPO_ROOT);
+  assertNoForbiddenSpellings(files);
+
+  const versionRaw = requireFile(VERSION_PATH, 'VERSION');
+  const version = parseVersion(versionRaw);
+  if (!version) {
+    err('VERSION', `not a valid semver string: "${versionRaw}"`);
+  } else {
+    assertVersionParity(version);
+    assertPerPackageVersions(version);
+    assertVersionAtLeastReleased(version);
+    assertVersionAtLeastReachableTag(version);
+  }
+
+  if (failed > 0) {
+    console.error('✗ App identity / version drift detected (ADR-104 / ADR-1024):');
+    for (const line of errors) console.error(`  ${line}`);
+    process.exit(1);
+  }
+
+  console.log(`✓ App identity and version governance clean (ADR-104 / ADR-1024).`);
+  console.log(`  Canonical name:   ${identity.name} (${identity.shortName})`);
+  console.log(`  VERSION:          ${version?.raw ?? '(invalid)'}`);
+  console.log(`  Files scanned:    ${files.length}`);
 }
 
-console.log(`✓ App identity and version governance clean (ADR-104).`);
-console.log(`  Canonical name:   ${identity.name} (${identity.shortName})`);
-console.log(`  VERSION:          ${version?.raw ?? '(invalid)'}`);
-console.log(`  Files scanned:    ${files.length}`);
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}
