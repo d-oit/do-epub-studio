@@ -154,6 +154,16 @@ ALLOWED_SHAS=(
     "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880"
     "ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5"
     "chromaui/action@9cb4d65a86fe1c4c67a76a8d90f35a51a118e55f"
+# Appended 2026-11-30 by scripts/allowlist-dependabot-shas.sh — verified against upstream annotated tags (ADR-247)
+    "slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa"
+    "github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934"
+    "github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934"
+    "github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934"
+    "github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934"
+    "github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934"
+    "sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab"
+    "github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934"
+    "chromaui/action@0a7067e5ffc663a631b14db505d8a94b26e1bf2f"
 )
 
 # Function to check if an action@sha is allowed
