@@ -5,6 +5,7 @@
  */
 
 import { createTraceId } from '@do-epub-studio/shared';
+import { logClientEvent } from './client-logger';
 
 interface SpineItem {
   href: string;
@@ -171,16 +172,12 @@ export class PrefetchManager {
       // Notify callback
       this.onPrefetch?.(prefetchUrl);
 
-      if (process.env.NODE_ENV !== 'production') {
-        console.log(
-          JSON.stringify({
-            level: 'info',
-            traceId: createTraceId(),
-            event: 'prefetch.chapter',
-            metadata: { url: prefetchUrl, index: this.currentIndex + 1 },
-          }),
-        );
-      }
+      logClientEvent({
+        level: 'info',
+        traceId: createTraceId(),
+        event: 'prefetch.chapter',
+        metadata: { url: prefetchUrl, index: this.currentIndex + 1 },
+      });
     } finally {
       this.prefetchInFlight = false;
     }

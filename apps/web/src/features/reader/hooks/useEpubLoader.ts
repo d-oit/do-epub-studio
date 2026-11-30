@@ -65,7 +65,7 @@ export function useEpubLoader({ epubUrl, bookId, t }: EpubLoaderOptions) {
       };
 
     createPerformanceMark('reader:load-start');
-    const loader = createEpubLoader();
+    const loader = createEpubLoader({ onLog: (entry) => logClientEvent(entry) });
     loaderRef.current = loader;
 
     const load = async (): Promise<void> => {

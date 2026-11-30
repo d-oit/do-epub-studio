@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
+import { createTraceId } from '@do-epub-studio/shared';
 import { useReducedMotion } from '../../../../hooks/useReducedMotion';
 import { formatDate } from '../../../../lib/i18n-format';
 import { apiRequest } from '../../../../lib/api';
+import { logClientEvent } from '../../../../lib/client-logger';
 import { useAuthStore } from '../../../../stores/auth';
 
 interface NotificationRecord {
@@ -83,7 +85,13 @@ export function NotificationPanel({
           setTotal(parsed.total);
         }
       } catch (err) {
-        console.error('Failed to load notifications', err);
+        const errorObj = err instanceof Error ? err : new Error(String(err));
+        logClientEvent({
+          level: 'error',
+          traceId: createTraceId(),
+          event: 'notifications.load_failed',
+          error: { name: errorObj.name, message: errorObj.message, stack: errorObj.stack },
+        });
       } finally {
         if (mounted) {
           setLoading(false);
@@ -112,7 +120,14 @@ export function NotificationPanel({
           window.dispatchEvent(new CustomEvent('do-epub-notification-change'));
         }
       } catch (err) {
-        console.error('Failed to mark notification as read', err);
+        const errorObj = err instanceof Error ? err : new Error(String(err));
+        logClientEvent({
+          level: 'error',
+          traceId: createTraceId(),
+          event: 'notifications.mark_read_failed',
+          metadata: { notificationId: id },
+          error: { name: errorObj.name, message: errorObj.message, stack: errorObj.stack },
+        });
       }
     },
     [sessionToken],
@@ -132,7 +147,13 @@ export function NotificationPanel({
         window.dispatchEvent(new CustomEvent('do-epub-notification-change'));
       }
     } catch (err) {
-      console.error('Failed to mark all notifications as read', err);
+      const errorObj = err instanceof Error ? err : new Error(String(err));
+      logClientEvent({
+        level: 'error',
+        traceId: createTraceId(),
+        event: 'notifications.mark_all_read_failed',
+        error: { name: errorObj.name, message: errorObj.message, stack: errorObj.stack },
+      });
     }
   }, [sessionToken]);
 
