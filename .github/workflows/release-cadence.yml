@@ -1,0 +1,67 @@
+name: Release Cadence Nudge
+
+on:
+  schedule:
+    # Weekly on Monday at 09:00 UTC (ADR-1024 / #1540)
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+concurrency:
+  group: release-cadence-nudge
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  cadence-check:
+    name: Check Unreleased Commit & Age Cadence
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Evaluate release cadence thresholds
+        env:
+          MAX_COMMITS: '100'
+          MAX_AGE_DAYS: '30'
+        run: |
+          LATEST_TAG=$(git tag --merged HEAD --list 'v[0-9]*.[0-9]*.[0-9]*' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+            | sort -V \
+            | tail -n 1 || true)
+
+          if [[ -z "$LATEST_TAG" ]]; then
+            echo "::warning::No reachable vX.Y.Z release tag found on main."
+            exit 0
+          fi
+
+          COMMIT_COUNT=$(git rev-list --count "${LATEST_TAG}..HEAD")
+          TAG_EPOCH=$(git log -1 --format=%ct "$LATEST_TAG")
+          NOW_EPOCH=$(date +%s)
+          AGE_DAYS=$(( (NOW_EPOCH - TAG_EPOCH) / 86400 ))
+
+          {
+            echo "## Release Cadence Report"
+            echo ""
+            echo "| Metric | Value | Threshold |"
+            echo "| --- | ---: | ---: |"
+            echo "| Latest reachable tag | \`${LATEST_TAG}\` | — |"
+            echo "| Commits since tag | ${COMMIT_COUNT} | <= ${MAX_COMMITS} |"
+            echo "| Days since tag | ${AGE_DAYS} | <= ${MAX_AGE_DAYS} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if (( COMMIT_COUNT > MAX_COMMITS || AGE_DAYS > MAX_AGE_DAYS )); then
+            printf '::warning::Release cadence nudge: %s commit(s) and %s day(s) since %s (thresholds: %s commits / %s days).\n' \
+              "$COMMIT_COUNT" "$AGE_DAYS" "$LATEST_TAG" "$MAX_COMMITS" "$MAX_AGE_DAYS"
+          else
+            echo "Release cadence healthy: ${COMMIT_COUNT} commit(s), ${AGE_DAYS} day(s) since ${LATEST_TAG}."
+          fi

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { listWorkspaceManifestPaths } from '../lib/workspace-manifests.mjs';
+import { cmpSemver, getHighestReachableTagVersion, parseVersion } from '../check-app-identity.mjs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
@@ -57,5 +58,24 @@ describe('guard exclusions (ADR-104)', () => {
       'utf8',
     );
     expect(appIdentity).toContain('d.o.EPUB Studio');
+  });
+});
+
+describe('version monotonicity against reachable git tags (ADR-1024)', () => {
+  const repoRoot = resolve(__dirname, '../..');
+
+  it('compares semver tuples accurately', () => {
+    expect(cmpSemver(parseVersion('0.1.0'), parseVersion('0.2.0'))).toBeLessThan(0);
+    expect(cmpSemver(parseVersion('0.3.0'), parseVersion('0.2.0'))).toBeGreaterThan(0);
+    expect(cmpSemver(parseVersion('0.3.0'), parseVersion('0.3.0'))).toBe(0);
+  });
+
+  it('resolves the highest reachable vX.Y.Z tag on HEAD', () => {
+    const highest = getHighestReachableTagVersion(repoRoot);
+    // Shallow CI clones may omit tags; when tags are present, VERSION must be >= highest tag.
+    if (highest) {
+      const versionFile = parseVersion(readFileSync(resolve(repoRoot, 'VERSION'), 'utf8'));
+      expect(cmpSemver(versionFile, highest)).toBeGreaterThanOrEqual(0);
+    }
   });
 });

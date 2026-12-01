@@ -17,6 +17,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$REPO_ROOT"
 
+# shellcheck source=scripts/lib/colors.sh
 source "$REPO_ROOT/scripts/lib/colors.sh"
 
 VERSION="${1:-$(tr -d '[:space:]' < VERSION)}"
@@ -59,6 +60,13 @@ FILE_VERSION=$(tr -d '[:space:]' < VERSION)
 if [[ "$FILE_VERSION" != "$VERSION" ]]; then
     echo -e "${RED}✗ VERSION file contains '$FILE_VERSION' but you requested '$VERSION'${NC}" >&2
     echo "Update the VERSION file and all package.json files first." >&2
+    exit 1
+fi
+
+# 4b. Verify strict version monotonicity against reachable v* tags (ADR-1024)
+echo "Checking version monotonicity against reachable tags..."
+if ! "$REPO_ROOT/scripts/release/check-version-monotonicity.sh" "$VERSION" --repo "$REPO_ROOT"; then
+    echo -e "${RED}✗ Target version '$VERSION' failed tag monotonicity check (ADR-1024)${NC}" >&2
     exit 1
 fi
 
