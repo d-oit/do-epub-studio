@@ -206,7 +206,7 @@ jobs:
           retention-days: 7
 
   corpus-differential:
-    name: EPUB Corpus Differential (issue #1483)
+    name: 'EPUB Corpus Differential (issue #1483)'
     needs: setup
     runs-on: ubuntu-latest
     timeout-minutes: 15

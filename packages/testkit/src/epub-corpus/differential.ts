@@ -62,7 +62,7 @@ export interface FeatureCoverage {
 }
 
 interface EpubcheckReport {
-  messages?: Array<{ id?: string; severity?: string; message?: string }>;
+  messages?: Array<{ ID?: string; severity?: string; message?: string }>;
 }
 
 /**
@@ -199,7 +199,7 @@ export function makeJarRunner(jar: string): DifferentialRunner {
       const report = JSON.parse(raw) as EpubcheckReport;
       const findings: RunnerFinding[] = (report.messages ?? []).map((m) => ({
         severity: (m.severity ?? '').toUpperCase(),
-        code: m.id ?? 'EPUBCHECK',
+        code: m.ID ?? 'EPUBCHECK',
         message: m.message ?? '',
       }));
       return { safetyStatus: 'accepted', conformanceStatus: 'completed', findings };
