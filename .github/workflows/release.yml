@@ -572,7 +572,7 @@ jobs:
           PAGES_URL="${PAGES_URL:-https://do-epub-studio.pages.dev}"
           node scripts/deploy-smoke.mjs --base-url "$PAGES_URL" --retries 12 --expect-origin "$PAGES_URL"
 
-      - name: Post-publish artifact verification (do-harness parity, issue #1525)
+      - name: 'Post-publish artifact verification (do-harness parity, issue #1525)'
         # Integrity ≠ provenance: SHA256SUMS detects corruption; the attestation
         # check proves the artifact was built by this repository at this tag.
         # Fail closed on either. Re-runnable: downloads into a clean temp dir
