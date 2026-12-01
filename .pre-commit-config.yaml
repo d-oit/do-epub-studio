@@ -63,6 +63,7 @@ repos:
         name: Validate GitHub Workflows
         entry: scripts/validate-workflows.sh
         language: script
+        require_serial: true
         files: ^\.github/workflows/.*\.yml$
 
   # Secret scanning (Pinned SHA for supply-chain security, see issue #447)

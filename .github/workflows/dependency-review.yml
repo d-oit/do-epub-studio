@@ -1,0 +1,44 @@
+name: Dependency Review
+run-name: Dependency Review
+
+# Issue #1494: PR-scoped supply-chain gate. The dependency review action
+# compares the dependency graph of the PR merge commit against the base and
+# fails on newly introduced known vulnerabilities. It never runs on push or
+# schedule: it only has a diff to review on pull_request events.
+on:
+  pull_request:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    name: Dependency Review (PR dependency graph diff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+
+    steps:
+      - name: 'Checkout code'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 'Dependency Review'
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          vulnerability-check: true
+          license-check: true
+          # Block list (GitHub Docs recommendation): deny known-incompatible
+          # licenses on newly introduced dependencies instead of maintaining a
+          # fragile allow list. This repository is MIT.
+          deny-licenses: GPL-3.0-only, GPL-3.0-or-later, AGPL-3.0-only, AGPL-3.0-or-later

@@ -164,6 +164,8 @@ ALLOWED_SHAS=(
     "sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab"
     "github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934"
     "chromaui/action@0a7067e5ffc663a631b14db505d8a94b26e1bf2f"
+# Appended 2026-11-28 — actions/dependency-review-action v5.0.1, SHA verified against the upstream v5.0.1 tag via the GitHub API (ADR-247)
+    "actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec"
 )
 
 # Function to check if an action@sha is allowed
