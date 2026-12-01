@@ -1,7 +1,7 @@
 # ADR-1020: Structured EPUB Authoring Workspace and Deterministic EPUB 3 Packaging Pipeline
 
 **Date:** 2026-11-05
-**Status:** Accepted for implementation under GOAP-1020
+**Status:** Accepted (implemented under GOAP-1020; execution plan archived in `plans/archive/1020-goap-epub-authoring-workspace-and-packager.md`)
 **Deciders:** Project maintainer
 **Issues:** #1431
 **Related:** ADR-006, ADR-083, ADR-1014, ADR-1017, GOAP-1020

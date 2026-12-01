@@ -253,7 +253,15 @@ for (const section of sections) {
 let rootRecords = [];
 try {
   rootRecords = readdirSync(join(scanRoot, 'plans'), { withFileTypes: true })
-    .filter((entry) => entry.isFile() && /^\d+[a-z]?-(?:adr|goap)-.+\.md$/.test(entry.name))
+    .filter(
+      (entry) =>
+        entry.isFile() &&
+        (/^\d+[a-z]?-(?:adr|goap)-.+\.md$/.test(entry.name) ||
+          // Legacy convention kept in place: `ADR-<n>-<slug>.md` root files
+          // (e.g. `plans/ADR-201-webkit-smoke-ci.md`) are records too and
+          // must be reachable from the index like any other (ADR-083 §2).
+          /^ADR-\d+-.+\.md$/.test(entry.name)),
+    )
     .map((entry) => `plans/${entry.name}`);
 } catch {
   // Fixture trees need not ship a plans/ directory.
@@ -274,6 +282,20 @@ for (const [base, entries] of numbers) {
       errors.push(`Exact duplicate: ADR ${e.num}`);
     }
     seen.add(e.num);
+  }
+  // ADR-083 §5: a collision (two ADRs sharing one base number) is resolved by
+  // a letter suffix (`250a`/`250b`) plus a `(canonical)`/`(collision)` marker
+  // in the index — not by renumbering. A collision group whose rows carry
+  // neither the suffix nor an explicit ADR-083 tag is unresolved drift, which
+  // misleads an audit exactly like a missing row does. Warning, not error:
+  // correcting the label is the author's call, matching the status-drift rule.
+  if (entries.length >= 2) {
+    const untagged = entries.filter((e) => !/[a-z]$/.test(e.num) && !e.row.includes('ADR-083'));
+    if (untagged.length > 0) {
+      warnings.push(
+        `Collision on ADR number ${base} without ADR-083 labeling (letter suffix + canonical/collision marker): ${untagged.map((e) => e.num).join(', ')}`,
+      );
+    }
   }
 }
 
