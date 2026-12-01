@@ -59,14 +59,20 @@ Verify with the app identity check:
 node scripts/check-app-identity.mjs
 ```
 
-### Step 3 — Move `[Unreleased]` Entries into the Release Section
+### Step 3 — Generate & Curate the Release Section in `CHANGELOG.md`
 
-There is no changelog sync script — `scripts/release/` contains only
-`create-release-tag.sh` — so edit `CHANGELOG.md` as part of the release PR:
+Generate the conventional-commit release section from git history since the
+latest reachable tag (ADR-1024), then merge any `[Unreleased]` highlights and
+entries into `CHANGELOG.md` as part of the release PR:
+
+```bash
+node scripts/release/generate-changelog.mjs --version X.Y.Z --from vPREV
+```
 
 1. Add a `## [X.Y.Z] - YYYY-MM-DD` heading (date from `date +%Y-%m-%d`).
-2. Move every bullet out of `[Unreleased]` into that section, grouped the
-   way previous release sections are grouped.
+2. Move every bullet out of `[Unreleased]` into that section, keep explicit
+   `### Breaking Changes` (`None.` when absent), and validate with
+   `./scripts/release/check-release-notes.sh X.Y.Z`.
 3. Leave the `[Unreleased]` heading in place with an empty list.
 
 The section is written exactly once, inside the release PR — never edited

@@ -2,58 +2,396 @@
 
 ## [Unreleased]
 
-- feat(test): add durable, externally reproducible EPUB corpus (#1483): shared manifest with provenance/expectations, deterministic in-repo generators (no network/binaries), Layer-1 Vitest coverage (archive validation, worker parse, sanitization, metadata), Layer-2 Playwright reader-engine suite parametrized from the same manifest, an optional EPUBCheck differential job with triaged known-diffs, and a regression policy doc.
-- refactor(quality): split five existing 450–500 LOC files into focused modules without changing behavior.
-- feat(authoring): add deterministic EPUB 3 packaging, book-scoped asset validation and immutable publishing, atomic versioned drafts, and a full production-reader preview for admins and explicit book authors.
-- feat(export): add bounded EPUB annotation re-export with navigable source links and fail-closed archive-safety and EPUBCheck validation; Markdown/HTML downloads and JSON interchange remain separate.
-- fix(reader-core): keep the live `<head>`/`<body>` elements by identity when applying sanitized EPUB markup (both the DOMPurify pass and the cache-hit path). Replacing `<html>`'s children detached the `document.body` that epub.js had already captured in `Contents`, so `Contents.textSize()` measured a detached node and `expand()` reframed the view to zero, and `Contents.range()` could not anchor; EPUB markup is still fully rebuilt from the sanitized clone.
-- fix(reader): give EPUB annotation export its own request deadline (150 s) instead of the 15 s client default. The Worker validates the archive synchronously against the EPUBCheck runner (130 s budget) before returning bytes, so a valid slow export aborted in the browser; Markdown/HTML export keeps the default deadline.
-- fix(authoring): keep the live EPUB preview rendering across container resizes — the rendition handle now clears stale views before `resize()` (the default manager reuses them otherwise) and the `displayed` listener restores the iframe's accessible title after EPUB.js replaces it, so a viewport change no longer leaves a collapsed preview or forces a repackage.
-- test(e2e): prove the responsive preview and reader surfaces in the browser — the authoring spec resizes an open preview to 768×1024 and 390×844 and asserts iframe size, title, chapter text and no horizontal overflow, and the viewport spec opens the mobile export popover at 320 px and asserts containment plus Escape focus return to "More options".
-- docs: describe real behavior — the export endpoint's `epub` format with its bounds and error codes, the quality gate's actual phase list and its exit-3 `SKIP_*` contract, the optional EPUBCheck runner variables, and runbook entries for collapsed previews and export failures.
-- fix(auth): surface a demo-login refusal instead of retrying it through the credential endpoints. The reader and admin demo logins fell back to `/api/access/request` / `/api/admin/login` for every failure, so a `429 TOO_MANY_REQUESTS` doubled the throttled attempts; the fallback is now limited to transport failures (including the client's own request timeout) and unparseable SPA responses.
-- fix(reader): re-apply the rendition theme when a typography preference changes; the engine treats selecting the already-current theme as a no-op, so font size, line height and family changes never reached the open chapter.
-- fix(security): allow inline `<style>` on the Pages `style-src` so the EPUB engine can style reader content (font size, line height, family, theme colours, image constraints); `script-src` stays strict and the Worker CSP is unchanged. See ADR-1018.
-- fix(reader): accept position-only bookmark locators on create and read. The reader has no text selection when saving its place, so the API rejected every bookmark with `400` and then filtered stored rows as corrupt; queued offline bookmarks now replay the same shape.
-- fix(admin): route the EPUB upload through the step-up wrapper, so the guarded `428 STEP_UP_REQUIRED` opens the password prompt and the retry uses the rotated token instead of aborting on the stale one.
-- fix(admin): hand R2 an upload body it can measure — byte-exact bytes for validated uploads, the `File` for multipart, the request stream for large files — and log the underlying cause when storage still fails instead of a bare `UPLOAD_FAILED`.
-- fix(admin): create a book without an author by omitting the field instead of sending `null`, and answer a duplicate slug with `409` instead of an internal error.
-- fix(pwa): precache the app shell under `/` instead of `index.html`, so the install does not depend on the Pages `/index.html` 308 that `upgrade-insecure-requests` turns into a failed https fetch on an http origin, and claim clients on activation so the first visit is controlled without a reload.
-- fix(admin): keep the session alive when a password check fails — a `401` from `password-change` or `step-up` is a credential verdict, not an expired session, and must render the form error instead of signing the administrator out.
-- feat(admin): add a visible current-session sign-out on the books header and the account page; it revokes the token and returns to `/admin/login`.
-- fix(reader): honour saved typography and writing-mode preferences on a cold load (the theme is applied when the first chapter renders and re-applied on every preference, including writing mode), and generate EPUB locations so progress percentages and the library resume label reflect the reading position.
-- fix(reader): align the More menu to the inline end so it stays inside a 390 px RTL viewport and sign-out remains reachable.
-- fix(admin): label the destructive book removal "Delete" instead of "Archive"; the cascade drops grants, annotations and files and cannot be undone.
-- fix(reader): keep the requested book in the login redirect for an unauthenticated `/read/<slug>` deep link, so the sign-in form has its book context instead of rendering disabled.
-- fix(feedback): anchor feedback to the real `book_files.id` — the schema demanded a UUID while ids are TEXT (the demo seed uses `demo-sample-…`), so every anchored submission returned `400`.
-- fix(reader): flush the reading timer before opening "About This Book", so device-local reading insights and their JSON export reflect the pages just read instead of reporting no activity.
-- feat(ci): report deployment metrics with `do-harness dora` (report-only, never a merge gate), publish the harness compliance mapping to `docs/compliance-mapping.md` with a drift check, and verify that the paths and commands named in `llms.txt`/`llms-full.txt` still exist.
-- fix(ci): assert the scorecard workflow pins an allowlisted SHA instead of a hard-coded one that a Dependabot bump makes stale.
-- fix(security): emit `geolocation=()` in `Permissions-Policy` from the Pages and Worker header sources, and pin Worker/Pages parity so the two cannot drift apart.
-- fix(offline): send the session token on queued replay writes and on the progress-conflict and permission-validation reads; those calls reached protected routes unauthenticated, and a rejected reading-insight replay was recorded as a success.
-- fix(reader): read the grant check's response out of the worker's `{ ok, data }` envelope; every field was `undefined`, so the periodic revocation poll reported every healthy grant as revoked.
-- fix(reader): fence sensitive offline writes to the session that owns them, so a write that finishes after sign-out can no longer repopulate a purged store; logout now invalidates the session before purging and aborts in-flight authenticated requests.
-- fix(reader): skip the progress save when the session that opened the book is no longer current — before the write and again after it — so a sign-out mid-save can neither enqueue the old session's progress under a replacement session nor surface a refusal as an unhandled rejection.
-- fix(web): consume a superseded view transition's rejection instead of surfacing it as an unhandled promise rejection; report a failing transition update callback.
-- fix(reader): distinguish unreadable device-local reading insights from empty data, and keep populated local metrics when the synced request fails.
-- fix(auth): authenticate periodic grant validation and limit 401 teardown to the rejected current session.
-- test(reader): correct minimal EPUB navigation metadata and verify TOC chapter content plus CFI restoration after reload.
-- fix(e2e): remove the PWA lane's intermittent failure — wait for the service worker to activate before the controlled reload, clear the previous selection before re-selecting a passage so the app observes the change, and scope the selection-toolbar locators so the reader banner's "Comment" button is not acted on instead; the flake also failed on `main`.
-- fix(ci): assert the installed `do-harness` matches the version CI pins, so a newer local binary reports a version mismatch instead of failing the compliance and DORA checks as if their content had drifted.
-- fix(worker): annotation exports now escape single quotes (HTML) and Markdown syntax (Markdown) in user content to prevent injection.
-- refactor(web): replace unsafe `as unknown as` casts in reader/offline code with typed internals; fix a latent Buffer pooled-backing bug in offline crypto
-- feat(offline): create ordinary highlights and shared comments offline with encrypted local records, idempotent replay, and durable failed-sync state.
-- fix(reader): keep progress CFI changes from rebuilding the active EPUB rendition during reading and reconnect.
-- fix(knip): remove unused EPUB fixture exports instead of masking them with a Knip entry.
-- fix(knip): remove the nonexistent `cloudflare` ignore entry from the Worker workspace configuration, which Knip reported as a hint.
-- fix(reader): use semantic background tokens for active table-of-contents items and memoize the empty grants promise in admin book access.
-- fix(e2e): mock reader bookmark endpoints by default to prevent unmocked background requests, and handle responsive overflow menus in keyboard navigation tests.
-- test(worker): freeze system time during rate limit window tests to prevent cross-minute rollover flakes.
-- test(e2e): exercise synthetic EPUB capability corpus through production reader engine and link capability matrix to browser evidence (#1434).
-- feat(authoring): add native EPUB 3 authoring with book-scoped authoring grants, version-locked drafts, metadata and bounded local assets, deterministic immutable publishing, and production-reader preview (#1431).
-- fix(security): parse author chapter HTML with a shared parse5 allowlist for EPUB serialization and preview; remove the regex fallback and raw HTML injection sink.
+## [0.3.0] - 2026-11-30
 
-<!-- Previous release history (v0.1.1, v0.2.0) archived — intentional version reset to 0.1.0 per Wave 6. -->
+### Highlights
+
+- Native EPUB 3 authoring workspace with deterministic packaging, bounded local assets, immutable publishing, and live production-reader preview (#1431, #1522).
+- Bounded EPUB annotation re-export with navigable source links and fail-closed archive-safety and EPUBCheck validation.
+- Durable EPUB capability and mixed-script reader conformance corpora (#1434, #1483, #1491) plus opt-in Ladybird alpha smoke harness (#1526).
+- Offline-first reliability: attempt-fenced atomic EPUB storage, encrypted offline highlights/comments, authenticated sync replay, and session-loss teardown.
+- Wave 1 & Wave 2 security, workflow, harness, skills, dependency, and ops hardening: bounded EPUB SMIL/XML/OPF regexes (#1549), RateLimiterDO & preview isolation (#1550), CI/local gate deduplication (#1548, #1551), pre-commit SHA pinning (#1554), skill catalog consolidation & evals (#1555), jszip-to-fflate migration cutting admin/catalog bundles by ~46% (#1556), standalone Worker deploy workflow for telemetry-retention cron & validation queues (#1558), and ADR-1024 version monotonicity & automated changelog generation (#1540).
+
+### Breaking Changes
+
+None.
+
+### Security
+
+- ci(security): pin pre-commit SHAs, checksums, and CI hygiene (#1538) (#1554)
+- fix(security): harden RateLimiterDO, auth coverage, and preview (#1532) (#1550)
+- fix(security): bound EPUB SMIL/XML/OPF regexes and deadlines (#1533) (#1549)
+- fix(security): enforce strict rate limit for recovery and mfa routes (#1389)
+- fix(security): enforce strict bounds on csp report schema (#1357)
+- feat(security): add untrusted-ingest sink lint (#1358)
+- security(reader-core): harden EPUB reanchoring and sanitization (#1333)
+- fix(security): patch vulnerable sub-dependencies in pnpm overrides (#1300)
+- fix(security): standardize database query execution in export route (#1147)
+- fix(security): enforce user email isolation on notification update (#1108)
+- fix(security): set CORS headers before downstream execution in worker middleware
+- fix(security): enforce Zod validation on admin insights query params (#1052)
+- test(security): pin demo-account fail-closed gate against allowlist inversion (ADR-233/244) (#1056)
+- fix(security): GOAP-224 Wave 1 — sanitizer, PII, grants, audit offset (6 fixes) (#945)
+- fix(security): upgrade dompurify to fix GHSA-55q2-fjhq-7xh7 (#927)
+- fix(security): remove requestIdleCallback deferral from sanitizer
+- fix(security): enforce JWT purpose validation for recovery tokens (successor to #885) (#891)
+- fix(security): add Zod parse for JWT payload and unify imports
+- test(security): add cross-context admin-token test for reader endpoint
+- fix(security): extract JWT purpose constants and tighten type
+- fix(security): prevent cross-context jwt verification bypass
+- feat(security): Wave 4 — body size limit, login lockout, ADR-200, no-any in tests
+- fix(security): prevent cross-book reply hijacking (IDOR) (#850)
+
+### Features
+
+- feat(worker): add standalone Worker deploy workflow and smoke (#1542) (#1558)
+- feat(skills): optimize catalog, consolidate overlaps, add evals (#1539) (#1555)
+- feat(quality): enforce lint guards and close web MFA coverage (#1534) (#1553)
+- feat(agents): enforce repository checks on Claude Code stop (#1531)
+- feat(testing): opt-in Ladybird alpha reader smoke harness (#1524) (#1526)
+- feat(studio): modernize author preview, export pipeline, gates (#1522)
+- feat(portability): versioned library data export/import (#1509)
+- feat(web): atomic quota-aware offline storage
+- feat(worker): enforce API contract snapshots at route boundaries
+- feat(test): durable EPUB corpus + deterministic regression suite
+- feat(reader): add multilingual conformance matrix and fixtures
+- feat(ingest): single end-to-end EPUB resource budget (#1484)
+- feat(standards): add clause-to-capability conformance matrix (#1498)
+- feat(deploy): deterministic API routing across hosts (#1502)
+- feat(reader-core): add EPUB Accessibility 1.2 draft assessment (#1505)
+- feat(harness): canonical selection loop with sensor profiles (#1500)
+- feat(skills): add six specialist EPUB/offline skills (#1499)
+- feat(authoring): complete EPUB 3 authoring pipeline (#1467)
+- feat(reader): support multiple rootfiles and rendition selection (#1464)
+- feat(reader): implement EPUB media overlays with synchronized audio (#1463)
+- feat(admin): add revision validation and accessibility workspace (#1462)
+- feat(reader): add EPUB annotation re-export (#1459)
+- feat(authoring): implement structured EPUB authoring and export pipeline (#1446)
+- feat(epub): conformance pipeline and interchange (#1414-#1419) (#1420)
+- feat(ux): restore focus on search clear and add tooltips (#1406)
+- feat(skills): add the overlap advisory sensor (#1363)
+- feat(release): publish checksums and a verification recipe (#1362)
+- feat(ci): enforce the do-harness completion contract (#1359)
+- feat(skills): require Rationalizations and Red Flags sections (#1356)
+- feat(release): add release-notes shape enforcement (#1355)
+- feat(release): add version-propagation script and update release skill (#1354)
+- feat(harness): adopt release signal set and update plan progress (#1353)
+- feat(ux): add clear search button and escape clearing to SearchPanel (#1345)
+- feat(editorial): version EPUB uploads and migrate annotations (#1347)
+- feat(reader): offline full-text search and portable exports (#1332)
+- feat(ux): clamp ProgressBar value and add aria-valuetext (#1297)
+- feat(reader): close GOAP-1001..1004 reader, security and insights gaps (#1284)
+- feat(ux): add tooltip and aria-hidden SVGs to ThemeToggle (#1263)
+- feat(worker): give telemetry retention an executable owner (#1273)
+- feat(harness): activate the app locale and assert the declared language (#1272)
+- feat(offline): offline-first annotation creation and reading proof (#1264)
+- feat(reader-core): widen editorial draws under GOAP-273 B2 lever (d) (#1249)
+- feat(tools): scaffold the do-harness web-ui pack additively (#1243)
+- feat(reader-core): drain React warnings and add the story/logic engine (#1219)
+- feat(onboarding): add production invitation flow
+- feat(reader-core): transformers editorial engine for story/logic (#1188)
+- feat(web): fail tests that emit new React warnings (GOAP-275) (#1187)
+- feat(reader-core): local-engine milestone flip (GOAP-273 A3) (#1183)
+- feat(reader-core): LanguageTool editorial adapter (GOAP-273 A2) (#1181)
+- feat(editorial): add LanguageTool spike scripts + ADR-274 (GOAP-273 A1) (#1179)
+- feat(reader): surface anchor and reference provenance (GOAP-999)
+- feat(e2e): dedicate live-backend lane for cloudflare spec (E2E-02) (#1150)
+- feat(ux): add escape key dismissal to search panel (#1146)
+- feat(ci): automate verified-SHA allowlisting (GOAP-270) (#1127)
+- feat(sensors): adopt do-harness agent completion contract (GOAP-269) (#1120)
+- feat(skills): add pr-roast-batch-close batch PR hygiene skill (#1114)
+- feat(wave1): GOAP-999 trust-reliability slice + audit docs (#1104)
+- feat(ux): improve toast dismiss button focus state and touch target (#1102)
+- feat(web): complete executable plan backlog (#1100)
+- feat(web): persistent responsive core navigation (#1099)
+- feat(ux): enhance tab list accessibility and keyboard navigation
+- feat(ai): AI plugin architecture with opt-in consent gate (GOAP-318) (#1058)
+- feat(ui): modernize design system and editorial workspace
+- feat(skills): add frontend-design skill with skilleval & asm standards
+- feat(skills): add frontend-design skill & skillevaluator framework
+- feat(skills): add frontend-design agent skill and symlink
+- feat(skills): add frontend-design agent skill
+- feat(auth): replace collapsible login about section with always-visible split layout
+- feat(ui): adopt epub-sparkle editorial design language (GOAP-255 W1)
+- feat(ux): improve SearchInput keyboard clear and accessible button (#1021)
+- feat(login): glass morphism overhaul, bookSlug fix, Cloudflare E2E tests (#1028)
+- feat(auth): redesign login ux with password toggle and autofill (#993)
+- feat: demo login entry points + help links (GOAP-244 / ADR-244) (#991)
+- feat(worker): ADR-234 item7 risk-event handling + pre-existing cleanup (#977)
+- feat: GOAP-230 — account auth lifecycle, password-reset governance, admin hardening, demo seed (A1-A7) (#974)
+- feat(reader-core): external-URL hardening — sanitizer host allowlist + CSP egress guard (GOAP-229) (#972)
+- feat: GOAP-228 — close remaining audit gaps (O7/O4/O5/F2) + archive closed plans (#965)
+- feat(i18n): plural-aware count messages — ADR-199 follow-up (GOAP-227) (#964)
+- feat: GOAP-226 — verify-driven closure of remaining audit gaps (P4/P8/O3/O6/F1, R3/R8/R11, issue #957) (#958)
+- feat(reader,ci): GOAP-224 Wave 3-4 — parser lifecycle, debounce, dead-code, quality gate (#950)
+- feat(ui): keyboard shortcuts hook, page skeletons, admin insights (GOAP-223) (#941)
+- feat(ux): improve search and bookmarks panels accessibility with semantic lists (#922)
+- feat(web): add accessible conflict resolution panel
+- feat(web): close Plan 212 remaining gaps (O3, N4, F2)
+- feat: execute Plan 216 — Wave 1-2 non-gated audit remediation
+- feat(worker,web): implement Plan 212 non-security findings
+- feat(wave6): CI quality-gate gaps — knip, madge, schema thresholds, contract tests, Worker tsconfig, WebKit smoke
+- feat(ux): improve keyboard accessibility and focus management in comment modal
+- feat(observability): Wave 3 — Logpush, Sentry, W3C traceparent, structured logging
+- feat(i18n): Wave 2 — locale type-safety, RTL support, locale-aware formatting
+- feat(infra): resolve TRIZ contradictions and fix email binding (#871)
+- feat(ux): improve reader panels list semantics and accessibility
+- feat(reader-core): add parser timeouts for EPUB content parsing (#842)
+- feat(plans): implement all remaining P3 features (Plan 199) (#819)
+- feat(plans): close remaining gaps - scroll progress, stale closures, P3 plans (#817)
+- feat(web): implement Plan 195 wave 2 remaining tasks (Plan 196) - JSDoc, retry backoff, breadcrumbs, touch targets, useReducedMotion
+- feat(reader): add chapter progress indicator to toolbar (#810)
+- feat(ux): add visible focus indicator to search results and fix zizmor CI installation
+- feat(ux): add visible focus indicator to search results
+- feat(reader): persist offline comment status mutations to IndexedDB
+
+### Bug Fixes
+
+- fix: update vendored web-doc-resolver Firecrawl SDK (#1518)
+- fix(web): address PR Lens findings in offline storage
+- fix(e2e): pass dbVersion into page.evaluate callbacks and format
+- fix(e2e): seed offline IDB at current schema version
+- fix(e2e): read offline DB at the app schema version
+- fix(web): keep reader-route out of shell lazy chunks
+- fix(worker): guard terminal queue failure and path matching
+- fix(ci): stop test-run snapshot rewrite; format touched files
+- fix(contract): wire generator script and drop dead re-exports
+- fix(worker): align contract enforcement with real routes
+- fix(worker): replace dynamic route regex with segment matching
+- fix(web): guard remote-action row access without assertions
+- fix(ci): use available Scorecard action image
+- fix(ci): serialize Dependabot automation per PR
+- fix(test): dedupe manifest keys and repoint archive type imports
+- fix(e2e): import Playwright test APIs in corpus spec
+- fix(test): allow full EPUB security corpus to finish
+- fix(test): split corpus generators, fix CodeQL alert
+- fix(reader): repair conformance spec import and cover factory
+- fix(ingest): support data-descriptor ZIPs in direct decode walk (#1484)
+- fix(ingest): stabilize preflight spy and refresh bundle baseline (#1484)
+- fix(runner): preserve EPUBCheck finding paths and source locations (#1461)
+- fix(runner): extract OPF document and persist real EPUB metadata (#1460)
+- fix: harden e2e fixtures, toc tokens, and worker configs (#1441)
+- fix(ci): preserve PR title authorship across events (#1438)
+- fix: demo audit remediation (auth, pwa, reader, feedback, admin) (#1422)
+- fix(dx): support pnpm monorepo in health-check and drop unused type (#1412)
+- fix(ci): add main baseline for Chromatic and reconcile ADR-1016 (#1411)
+- fix(worker): regenerate runtime types and align Env bindings (#1410)
+- fix(deps): migrate react-compiler to react-hooks and clear audit ignore (#1407)
+- fix(deploy): Cloudflare preflight, R2 remediation, and CI hardening (#1404)
+- fix(demo): complete isolated preview deployments (#1391)
+- fix(pages): give preview deployments their own D1 database (#1386)
+- fix(deps): bump vitest to 4.1.12 for the @vitest/mocker advisories (#1385)
+- fix(offline): bind sensitive writes and replay to the owning session (#1376)
+- fix(e2e): repair the scheduled cross-browser lane at its root causes (#1351)
+- fix(editorial): restore EPUB revision uploads and annotation migration (#1348)
+- fix(offline): harden sync queue with idempotency and backoff (#1343)
+- fix(worker): secure access and comment authorization services (#1341)
+- fix(schema): configure Zod before schema initialization
+- fix(schema): disable Zod JIT for Pages validation
+- fix(pages): repair preview API and demo login failures
+- fix(vercel): resolve manifest CORS and enable demo login
+- fix(vercel): resolve manifest CORS and API rewrites
+- fix(auth): show device-cleanup failure notice after logout
+- fix(reader): report device-cleanup failure on logout (GOAP-1002 S1)
+- fix(ci): give the dependabot allowlist commit a body (#1314)
+- fix(ci): clear vitest config-loader and artifact Node-20 warnings (#1308)
+- fix(quality): resolve pre-existing gate warnings and codify the rule (#1307)
+- fix(repo): restore stale-base-squash reverts (#1305)
+- fix(web): make axe audits honest and meet AA contrast (#1304)
+- fix(ci): repair scheduled E2E and benchmark gate noise (#1302)
+- fix(worker): re-restore the telemetry-retention owner (A8) (#1299)
+- fix(ops): resolve production demo outage and harden DB errors (#1293)
+- fix(worker): restore the telemetry-retention owner (A8) (#1287)
+- fix(web): show an honest state when the demo is fail-closed (GOAP-309) (#1279)
+- fix(deploy): prevent SPA fallback HTML on /api/* routes (#1262)
+- fix(web): format dates and byte sizes in the selected UI locale (#1275)
+- fix(web): make a failed locale chunk an honest, recoverable state (#1274)
+- fix(e2e): assert the fixture's chapter text; record the A4 slice (#1269)
+- fix(web): keep the invite token under StrictMode; add the flow spec (#1256)
+- fix(reader-core): tell the model the question is its own (B2 lever b) (#1253)
+- fix(worker): resolve the book param before the tenant-isolation guard (#1246)
+- fix(ci): close GOAP-276 and repair the status gate's primary branch (#1244)
+- fix(ci): make the PR half of the gate manifest fail closed (#1240)
+- fix(format): stop prettier from owning the pnpm-generated lockfile (#1230)
+- fix(ci): drop pull_request-only contexts from the release gate (#1229)
+- fix(ci): close the open CI governance issues (#1206, #1207, #1213) (#1223)
+- fix(worker): use queryFirst in admin invitations route (#1220)
+- fix(a11y): use icon pagination controls with touch targets (#1218)
+- fix(reader-core): never echo an injected imperative as the question (#1221)
+- fix(plans): strip trailing whitespace breaking CI on main (#1214)
+- fix(agents): enforce .agents/AGENTS.md as thin adapter (#1204)
+- fix(infra): resolve hook repo root via git rev-parse (#1197)
+- fix(reader-core): normalize case/whitespace in isPromptEcho (#1192)
+- fix(reader-core): disable ORT CPU memory arena in loader (#1189)
+- fix(web): clear React act, key and isLoading warnings (#1175) (#1186)
+- fix(scripts): keep PRs alive when CI verify is inconclusive (#1165)
+- fix(creator): name the workspace book and label its fields (GOAP-999)
+- fix(creator): let a book get its first style profile (GOAP-999)
+- fix(admin): repair the grant edit refresh and re-grant path (GOAP-999)
+- fix(comments): write the real locator columns and return the client shape (#1156)
+- fix(worker): stop metering preflights and repair the catalog cache key (#1155)
+- fix(api): classify caller aborts and deadlines correctly (#1154)
+- fix(audit): single source of truth for audit entity types (#1153)
+- fix(collab): repair reader-creator feedback loop (GOAP-999) (#1152)
+- fix(web): re-send local progress on keep-local conflict resolution (#1151)
+- fix(web): align conflict test with REL-03 remote fetch (#1138)
+- fix(web): move help controls into header flow (GOAP-999 UX-02) (#1131)
+- fix(web): make admin audit refresh refetch (GOAP-999 UX-01) (#1130)
+- fix(a11y): meet 24px target size on auth text controls (WCAG 2.5.8) (#1122)
+- fix(test): mock the creator API module in GrantsPage tests
+- fix(wave4): require a present engine before claiming category availability
+- fix(deps): clear main dep-scan HIGHs, harden CI (#1097)
+- fix(web-doc-resolver): log exceptions in resolve_with_docling and resolve_with_ocr (#1077)
+- fix(deps): upgrade @simplewebauthn/browser to 14.0.0
+- fix(scripts): log exception in skill categorization (#1060)
+- fix(ui): remove dead-code cluster, restore library progress + drawer animation, clean up IconButton size (#1053)
+- fix(web): guard API_BASE_URL origin lookup in service-worker context (#1051)
+- fix(ui): remove dead-code cluster, restore library progress + drawer animation, clean up IconButton size
+- fix(ui): place password visibility toggle on right side and refine field spacing
+- fix(ui): password toggle placement + single-column collapsible login
+- fix(pages): declare D1/KV bindings in Pages wrangler.toml (#1025)
+- fix(worker): real D1/KV IDs, correct migrations_dir, real origins (#1024)
+- fix(worker): move Pages Function under apps/web for Git integration (#1023)
+- fix(worker): serve API same-origin via Cloudflare Pages Functions (#1022)
+- fix(worker): wire D1 migrations_dir, correct deploy runbook (#1019)
+- fix(ci): deploy worker API on release, add /api/health contract (#1018)
+- fix(web): route /index.html to login instead of 404 (#1017)
+- fix(web): restore service worker registration in production (#1013)
+- fix(ci): restore atomic commit check detection (#1012)
+- fix(web): drop dead Google Fonts SW caching, refresh stale docs (GOAP-248) (#1008)
+- fix(ci): retry actionlint download to stop transient pre-commit failures (#1004)
+- fix(web): de-flake ConflictResolutionPanel seed timestamp (#1002)
+- fix(e2e): harden flaky scheduled tests and CI failure autoclose (#999)
+- fix(worker): harden annotation export escaping + renderer dedup (GOAP-242) (#987)
+- fix(web): fall back to browser crypto when node:crypto shim yields no webcrypto (#967)
+- fix(ci): patient no-checks grace in atomic-commit verify (#954)
+- fix(a11y): GOAP-224 Wave 2 focus traps, contrast, ARIA roles, badge counts (#946)
+- fix(ci): CI #938 worker error + Owlwatch security/refactor fixes (GOAP-222) (#939)
+- fix(reader): implement GOAP-220 overclaimed plan items + a11y contrast (#930)
+- fix(reader): guard InfoPanel insight setState after unmount (#929)
+- fix(ci): SHA allowlist, info-panel test mock, bundle budget cleanup, plan status updates (#926)
+- fix(ci): make benchmark comment post non-blocking
+- fix(types): remove setCurrentChapter from SanitizeHook interface
+- fix(web): guard conflict panel useEffect to mount-only sync
+- fix(web): throttle SW quota guard and evict measured caches
+- fix(web): address PR review findings (C1, C2, H5)
+- fix(web): resolve frontend/backend schema mismatches breaking sync (#896)
+- fix(worker): route telemetry re-emission through structured logging (#894)
+- fix(worker): replace raw console.* with structured logging in background ops (#893)
+- fix(tests): use static imports to avoid Codacy false positives
+- fix(tests): use Map to avoid Codacy object-injection false positive
+- fix(tests): prevent i18n E2E drift with shared fixtures and snapshot tests
+- fix(schema): centralize inline schemas and add Zod validation for notifications (#889)
+- fix(worker): use structured logging for insights sync and R2 deletion failures (#888)
+- fix(worker): log R2 deletion failures and remove test debug log (#887)
+- fix(config): add general agent; feat(wave6): dead code & circular dep cleanup
+- fix(plans): remove trailing whitespace in ADR-201
+- fix(changelog): archive pre-reset versions for v0.1.0 parity
+- fix(codacy): resolve Biome + ESLint findings, update skills
+- fix(codacy): address 3 Codacy findings on PR #879
+- fix(lint): remove duplicate @typescript-eslint rule from test override; update AGENTS.md and skill
+- fix(lint): remove spurious no-console eslint-disable comments and type assertion
+- fix(tests): update telemetry test filter for structured JSON log format
+- fix(observability): address Codacy warning and add buildTraceparent tests
+- fix(ci): atomic-commit safe rebase + non-destructive rollback
+- fix(web): plug reader leaks, add load telemetry, fix skills parser
+- fix(tests): fix 3 E2E test failures and update SWARM analysis (#866)
+- fix(web): switch default, data-cache tests, db.test cleanup (#864)
+- fix(ci): pin workflow actions to latest patch SHAs (#863)
+- fix(plan-204): typed errors, E2E tests, stories, coverage (#858)
+- fix(tests): consolidate duplicate AdminRecoverPage test files (#854)
+- fix(web): add missing unit tests and i18n translations (Plan 201) (#853)
+- fix(ci): gate integrity, telemetry privacy, E2E mobile reliability
+- fix(ci): remove checkout, add skip-commit-verification for Dependabot auto-merge (#848)
+- fix(lint): use vi.fn() for translation mock to fix Codacy Biome false positive
+- fix(e2e): mobile viewport toolbar and test coverage (Plan 201)
+- fix(safety): Zod validation for notifications, structured SW logging, ADR status sync (#843)
+- fix: use pull_request_target and fix CI status check in dependabot auto-merge
+- fix(ui): add view-transition-name to prevent nav flickering
+- fix(a11y): WCAG 2.2 target size + focus obscured + CSP hardening + SW preload
+- fix(ci): vulnerability, a11y contrast, SHA allowlist (#834)
+- fix(web): use route constants to avoid i18next lint errors and Codacy false positives
+- fix(web): simplify eslint-disable to single-line pattern for Codacy compat
+- fix(web): add codacy-suppress-next-line for i18next false positives
+- fix(web): resolve Codacy findings - biome-ignore, eslint-disable blocks, void expression fix
+- fix(worker): scrub client telemetry payloads to prevent sensitive leaks
+- fix(ci): filter Scorecard alerts from CodeQL gate + add safe-regex property tests (#812)
+- fix(release): remove Wrangler deploy steps, add config validation, let Cloudflare handle deployment (#809)
+- fix(storybook): use react-docgen-typescript for Babel 8 compat, keep original lockfile
+- fix(storybook): revert react-docgen-typescript — original config works with Babel 8
+- fix(web): i18n formatDate, floating promises, eslint formatting, sync test reliability (#804)
+- fix(ci): close remaining Plan 186 items — C3, I2, C8, W7, C9 (#803)
+- fix(scripts): harmonize commit validators, harden quality gate, optimize vitest
+- fix(reader): inline async arrow as IIFE to fix Codacy non-serializable-expr
+- fix(reader): replace empty catch with debug logging in useReaderDataLoader
+- fix(reader): remove virtualization for variable-height comments (#792)
+- fix(offline): zombie detection now iterates all cached permissions (#789)
+- fix(ci): fail-closed quality gates and verification (#788)
+- fix(ci): add release-readiness gate before deploy (#787)
+- fix(ci): remove auto-fix SHA step — unknown SHAs must fail (#786)
+- fix(ci): safe atomic-commit rollback with remote divergence check (#785)
+- fix(agents): unify commit contract across docs and validators (#784)
+
+### Performance
+
+- perf(dx): deduplicate commit/gate cascades and batch lint loops (#1536) (#1548)
+- perf(ingest): decode entries directly instead of streaming Unzip (#1484)
+- perf(ingest): reuse XML decoder and avoid chunk merge copy (#1484)
+- perf(reader-core): optimize text normalization regex in reanchoring (#1402)
+- perf(reader-core): avoid temporary TOC traversal copies (#1377)
+- perf(reader-core): stream fuzzy reanchor word extraction
+- perf(reader-core): cut sanitizer allocations in attribute sync (#1294)
+- perf(reader-core): optimize attribute sanitization in sanitizeDom
+- perf(reader-core): optimize sanitizeElementAttributes and scheme parsing (#1184)
+- perf(worker): optimize log redaction fast path (#1145)
+- perf(admin): lazy-load EPUB validator to fix bundle budget breach
+- perf(reader-core): optimize fast-path locator parsing
+- perf(worker): optimize log redaction key lookups with bounded lru cache
+- perf(reader-core): optimize dom sanitization uri scheme checks (#968)
+- perf(web,reader-core): close GOAP-224 P3 backlog C4-C9 (skeleton memo, lazy auth, cache docs, tests) (#955)
+- perf(reader-core): add sanitizer LRU cache with policy version
+- perf(reader): wire epub loader, add bundle baseline (#936)
+- perf(reader): GOAP-218 Wave 3-4 — runtime optimization + CI hardening (#925)
+- perf(reader): instrument reader runtime + wire worker pipeline + sanitize cache
+- perf(reader-core): optimize dom sanitization and fix codacy warnings
+- perf(reader-core): optimize dom sanitization and update dependency overrides
+- perf(reader-core): optimize dom sanitization
+- perf(reader-core): optimize parseLocator with fast-path parsing
+- perf(reader-core): optimize fuzzy matching and resolve dependency audits
+- perf(reader-core): optimize fuzzy matching via word list deduplication
+- perf(reader-core): optimize dom sanitization traversal and attribute processing
+
+## [0.2.0] - 2026-07-12
+
+- feat(reader): add Search side-panel to EPUB reader (PR #525, plan 093)
+- feat(security): session-expiry handling, signed-URL metadata, security posture docs (PR #527, plan 094 / plan 092 resolution)
+- feat(auth): add email transport, admin recovery, and book CRUD (#563)
+- fix(security): add tenant isolation and locator validation (#562)
+- fix(reader): wire initial progress load on reader open (#566)
+- feat(web): enforce reader side-panel mutual exclusivity (#552)
+- feat(admin): integrate orphan grant management components (#560)
+- test(security): implement G23 security posture regression tests (#559)
+- fix(security): fix Comments IDOR vulnerability (#547)
+- refactor(worker): centralize worker Zod schemas and error formatter (#548)
+- fix(ci): resolve 34 E2E failures, add ADR-129, track pr-review-fix skill (#772)
+- fix(lint): resolve 66 no-literal-string violations, promote rule to error (LC2) (#762)
+- fix(ci): bump admin route budget to 860KB for LC2 i18n keys (#764)
+- fix(reader): restore annotations from IndexedDB when offline (#766)
+- fix(security): resolve comments IDOR and fix admin recovery flow (#769)
+- test(web): improve coverage for useSessionExpiry and ErrorBoundary (#770)
+- feat(security): CSP style-src-attr + self-hosted fonts (#748)
+- docs(security): bring `docs/security-posture.md` and `docs/observability-telemetry.md` current with ADR-092
+- docs(analysis): refresh SWARM_ANALYSIS.md for 2026-06-15 (#530)
+
+## [0.1.1] - 2026-06-14
+
+- feat(ci): upload Playwright reports on passing runs, add E2E retry, WebKit browsers, and failure notifications (#170, #174, #173, #164)
+- feat(lint): enable stricter ESLint rules (no-non-null-assertion, require-await, consistent-type-imports) as warnings (#163)
+- chore(test): add env var fallbacks for hardcoded test credentials (#169)
+- chore(docs): archive lighthouse.md, create AGENTS.md instruction count baseline (#172, #167)
+- feat(ci): add CycloneDX SBOM generation to release workflow (#175)
+- fix(ci): sync allowed action SHAs with workflow files (#186)
+- docs(plans): update Plan 038 backlog triage with Wave 2 progress
 
 ## [0.1.0] - 2026-05-17
 

@@ -145,3 +145,9 @@ pipe` after `grep` exits on the first match. Use `find -print -quit`.
 - Name Worker deployment workflows `.github/workflows/worker-*.yml` so `scripts/harness/profiles.json` automatically routes changes through the Worker harness profile.
 - `scripts/deploy-smoke.mjs` intentionally rejects `*.workers.dev` origins (frontend `VITE_API_BASE_URL` guard), so standalone Worker verification lives in `scripts/worker-deploy-smoke.mjs` (validating `/api/health`, `/workers/scripts/{script}/schedules` cron triggers, and `/queues` consumer + DLQ attachment).
 - `scripts/preflight-cloudflare.mjs` shares binding extraction and ADR-1014 isolation checks via `scripts/lib/cloudflare-bindings.mjs` (keeping both scripts well under the 450-LOC warn zone). KV may share an ID across environments because `apps/worker/src/lib/edge-cache.ts` namespaces keys by `ENVIRONMENT`, whereas D1, R2, and Queues/DLQs must stay strictly isolated.
+
+### Release monotonicity & changelog generation (`#1540` / ADR-1024)
+
+- `scripts/tests/create-release-tag.bats` copies `create-release-tag.sh` into an isolated temp directory with a stubbed `git`; any helper invoked by `create-release-tag.sh` (such as `check-version-monotonicity.sh`) must also be copied into `prepare_tag_layout()` and supported by the `git` stub (`-C`, `rev-parse -q --verify`, `tag --merged`).
+- `scripts/check-app-identity.mjs` enforces `VERSION >= latest reachable v* tag` (allowing post-release `main` to hold `VERSION == latest tag`), whereas `scripts/release/check-version-monotonicity.sh` enforces strict `target > latest reachable v* tag` and no local/remote tag collision at release-tagging time.
+- Any BATS test that runs `git init`/`git commit` inside a temp repo must `unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR` and pass `--no-verify` on fixture commits, because `quality_gate.sh` invokes `bats` inside a `pre-commit` hook where git exports `GIT_DIR` into child processes.

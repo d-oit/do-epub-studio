@@ -2,12 +2,12 @@
 
 ## Supported Versions
 
-Only the latest release in the 0.1.x series is actively supported.
+Only the latest release in the 0.3.x series is actively supported.
 
 | Version | Supported |
 | ------- | --------- |
-| 0.1.x   | ✅        |
-| < 0.1   | ❌        |
+| 0.3.x   | ✅        |
+| < 0.3   | ❌        |
 
 ## Reporting a Vulnerability
 

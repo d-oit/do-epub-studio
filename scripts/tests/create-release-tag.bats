@@ -1,11 +1,12 @@
 #!/usr/bin/env bats
 # BATS tests for scripts/release/create-release-tag.sh
 # Proves release identity/version verification gates cannot be skipped:
-# a failed harness identity check, release signal, or workspace version drift
-# must abort before any git tag/push occurs.
+# a failed harness identity check, release signal, monotonicity violation, or
+# workspace version drift must abort before any git tag/push occurs.
 
 setup() {
     SCRIPT="$BATS_TEST_DIRNAME/../release/create-release-tag.sh"
+    MONO_SCRIPT="$BATS_TEST_DIRNAME/../release/check-version-monotonicity.sh"
     TEST_TMP="${BATS_TEST_TMPDIR:-${TMPDIR:-/tmp}}/release-tag-test-$$"
     mkdir -p "$TEST_TMP"
     GIT_STUB_LOG="$TEST_TMP/git-stub.log"
@@ -21,7 +22,8 @@ prepare_tag_layout() {
     cp "$BATS_TEST_DIRNAME/../lib/colors.sh" "$TEST_TMP/scripts/lib/"
     cp "$BATS_TEST_DIRNAME/../lib/workspace-manifests.mjs" "$TEST_TMP/scripts/lib/"
     cp "$SCRIPT" "$TEST_TMP/scripts/release/create-release-tag.sh"
-    chmod +x "$TEST_TMP/scripts/release/create-release-tag.sh"
+    cp "$MONO_SCRIPT" "$TEST_TMP/scripts/release/check-version-monotonicity.sh"
+    chmod +x "$TEST_TMP/scripts/release/create-release-tag.sh" "$TEST_TMP/scripts/release/check-version-monotonicity.sh"
     printf '0.1.0\n' > "$TEST_TMP/VERSION"
     cat > "$TEST_TMP/package.json" <<'JSON'
 {"name":"root","version":"0.1.0"}
@@ -61,8 +63,25 @@ SH
     cat > "$TEST_TMP/bin/git" <<'SH'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "${GIT_STUB_LOG:-/dev/null}"
+if [[ "${1:-}" == "-C" ]]; then
+  shift 2
+fi
 case "${1:-}" in
-  rev-parse) echo main ;;
+  rev-parse)
+    if [[ "${2:-}" == "-q" && "${3:-}" == "--verify" ]]; then
+      exit 1
+    fi
+    echo main
+    ;;
+  remote)
+    exit 1
+    ;;
+  tag)
+    if [[ "${2:-}" == "--merged" ]]; then
+      [[ -n "${STUB_REACHABLE_TAGS:-}" ]] && printf '%s\n' "$STUB_REACHABLE_TAGS"
+      exit 0
+    fi
+    ;;
   diff|pull) exit 0 ;;
 esac
 exit 0
@@ -81,7 +100,7 @@ NODE
     cd "$TEST_TMP"
     run ./scripts/release/create-release-tag.sh
     [ "$status" -eq 1 ]
-    if grep -qE "^(tag|push)" "$GIT_STUB_LOG"; then
+    if grep -qE "^(tag -a|push)" "$GIT_STUB_LOG"; then
         fail "tag/push attempted despite failing harness identity"
     fi
 }
@@ -97,6 +116,18 @@ NODE
     grep -qE '^push origin v0\.1\.0$' "$GIT_STUB_LOG"
 }
 
+@test "create-release-tag blocks when target version is <= latest reachable tag (ADR-1024)" {
+    prepare_tag_layout
+    cd "$TEST_TMP"
+
+    run env STUB_REACHABLE_TAGS="v0.2.0" ./scripts/release/create-release-tag.sh
+
+    [ "$status" -eq 1 ]
+    if grep -qE '^(tag -a|push)' "$GIT_STUB_LOG"; then
+        fail "tag/push attempted despite version <= reachable tag"
+    fi
+}
+
 @test "create-release-tag blocks when release signal verification fails" {
     prepare_tag_layout
     cd "$TEST_TMP"
@@ -104,7 +135,7 @@ NODE
     run env HARNESS_RELEASE_FAIL=1 ./scripts/release/create-release-tag.sh
 
     [ "$status" -eq 1 ]
-    if grep -qE '^(tag|push)' "$GIT_STUB_LOG"; then
+    if grep -qE '^(tag -a|push)' "$GIT_STUB_LOG"; then
         fail "tag/push attempted despite failed release verification"
     fi
 }
@@ -116,7 +147,7 @@ NODE
     run env HARNESS_RELEASE_STALE=1 ./scripts/release/create-release-tag.sh
 
     [ "$status" -eq 1 ]
-    if grep -qE '^(tag|push)' "$GIT_STUB_LOG"; then
+    if grep -qE '^(tag -a|push)' "$GIT_STUB_LOG"; then
         fail "tag/push attempted with stale release evidence"
     fi
 }
@@ -128,7 +159,7 @@ NODE
     cd "$TEST_TMP"
     run ./scripts/release/create-release-tag.sh
     [ "$status" -eq 1 ]
-    if grep -qE "^(tag|push)" "$GIT_STUB_LOG"; then
+    if grep -qE "^(tag -a|push)" "$GIT_STUB_LOG"; then
         fail "tag/push attempted despite workspace version drift"
     fi
 }
