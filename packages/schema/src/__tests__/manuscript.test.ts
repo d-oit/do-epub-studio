@@ -42,6 +42,30 @@ describe('AuthorPublicationSchema', () => {
       expect.arrayContaining(['chapters.1.id', 'chapters.1.order', 'stylesheetAssetIds']),
     );
   });
+
+  it('validates structured EPUB Accessibility 1.1 metadata and rejects unknown values', () => {
+    const valid = AuthorPublicationSchema.parse({
+      ...basePublication,
+      accessibility: {
+        accessModes: ['textual', 'visual'],
+        accessModeSufficient: ['textual'],
+        features: ['structuralNavigation', 'tableOfContents', 'alternativeText'],
+        hazards: ['none'],
+        summary: 'All figures include alt text and chapters follow sequential headings.',
+        pageBreakSource: 'ISBN 978-0-00-000000-0',
+      },
+    });
+    expect(valid.accessibility?.accessModes).toEqual(['textual', 'visual']);
+    expect(valid.accessibility?.pageBreakSource).toBe('ISBN 978-0-00-000000-0');
+
+    const invalid = AuthorPublicationSchema.safeParse({
+      ...basePublication,
+      accessibility: {
+        accessModes: ['telepathic'],
+      },
+    });
+    expect(invalid.success).toBe(false);
+  });
 });
 describe('SaveManuscriptDraftSchema', () => {
   it('requires a positive integer expectedVersion', () => {

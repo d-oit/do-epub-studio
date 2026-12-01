@@ -15,6 +15,60 @@ export const ChapterDraftSchema = z.object({
 
 export type ChapterDraft = z.infer<typeof ChapterDraftSchema>;
 
+export const AccessibilityModeSchema = z.enum(['textual', 'visual', 'auditory', 'tactile']);
+export type AccessibilityMode = z.infer<typeof AccessibilityModeSchema>;
+
+export const AccessibilitySufficientModeSchema = z.enum([
+  'textual',
+  'visual',
+  'textual,visual',
+  'auditory',
+]);
+export type AccessibilitySufficientMode = z.infer<typeof AccessibilitySufficientModeSchema>;
+
+export const AccessibilityFeatureSchema = z.enum([
+  'structuralNavigation',
+  'tableOfContents',
+  'alternativeText',
+  'longDescription',
+  'pageNavigation',
+  'readingOrder',
+  'displayTransformability',
+  'MathML',
+  'synchronizedAudioText',
+]);
+export type AccessibilityFeature = z.infer<typeof AccessibilityFeatureSchema>;
+
+export const AccessibilityHazardSchema = z.enum([
+  'none',
+  'noFlashingHazard',
+  'noMotionSimulationHazard',
+  'noSoundHazard',
+  'flashing',
+  'motionSimulation',
+  'sound',
+  'unknown',
+]);
+export type AccessibilityHazard = z.infer<typeof AccessibilityHazardSchema>;
+
+export const AuthorAccessibilityMetadataSchema = z.object({
+  accessModes: z.array(AccessibilityModeSchema).min(1).max(4).default(['textual']),
+  accessModeSufficient: z
+    .array(AccessibilitySufficientModeSchema)
+    .min(1)
+    .max(4)
+    .default(['textual']),
+  features: z
+    .array(AccessibilityFeatureSchema)
+    .max(9)
+    .default(['structuralNavigation', 'tableOfContents', 'readingOrder']),
+  hazards: z.array(AccessibilityHazardSchema).min(1).max(4).default(['unknown']),
+  summary: z.string().trim().max(2000).optional(),
+  pageBreakSource: z.string().trim().max(255).optional(),
+});
+
+export type AuthorAccessibilityMetadata = z.infer<typeof AuthorAccessibilityMetadataSchema>;
+
 export const AuthorPublicationSchema = z
   .object({
     title: z.string().trim().min(1).max(500),
@@ -24,6 +78,7 @@ export const AuthorPublicationSchema = z
     description: z.string().max(5000).optional(),
     publisher: z.string().max(255).optional(),
     rights: z.string().max(500).optional(),
+    accessibility: AuthorAccessibilityMetadataSchema.optional(),
     coverImageAssetId: z.string().uuid().nullable().optional(),
     stylesheetAssetIds: z.array(z.string().uuid()).max(20).default([]),
     chapters: z.array(ChapterDraftSchema).min(1).max(100),

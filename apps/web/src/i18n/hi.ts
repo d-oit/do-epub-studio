@@ -967,4 +967,27 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
   'portability.helpLink': 'Data portability help',
   'portability.skippedBooks': 'छोड़ी गई पुस्तकें',
   'portability.skippedBookBadge': 'आपकी लाइब्रेरी में नहीं',
+  'author.metadata.a11y.heading': 'EPUB Accessibility 1.1 खोज मेटाडेटा',
+  'author.metadata.a11y.disclaimer':
+    'OPF पैकेज में schema.org सुगम्यता मेटाडेटा घोषित करता है। असत्यापित दावे निर्यात के समय छोड़ दिए जाते हैं; मैन्युअल समीक्षा अभी भी आवश्यक है।',
+  'author.metadata.a11y.accessModes': 'पहुँच मोड',
+  'author.metadata.a11y.mode.textual': 'पाठ्य',
+  'author.metadata.a11y.mode.visual': 'दृश्य',
+  'author.metadata.a11y.mode.auditory': 'श्रव्य',
+  'author.metadata.a11y.mode.tactile': 'स्पर्श',
+  'author.metadata.a11y.accessModeSufficient': 'पर्याप्त पहुँच मोड',
+  'author.metadata.a11y.features': 'सुगम्यता सुविधाएँ',
+  'author.metadata.a11y.hazards': 'सुगम्यता जोखिम',
+  'author.metadata.a11y.summary': 'सुगम्यता सारांश',
+  'author.metadata.a11y.summaryPlaceholder': 'संरचनात्मक नेविगेशन, छवि विवरण या ज्ञात सीमाओं का वर्णन करें।',
+  'author.metadata.a11y.pageBreakSource': 'मुद्रित पृष्ठ-विराम स्रोत (dc:source)',
+  'author.metadata.a11y.pageBreakSourcePlaceholder': 'उदा. ISBN 978-0-00-000000-0',
+  'author.publish.a11y.heading': 'प्रकाशन-पूर्व सुगम्यता सुझाव',
+  'author.publish.a11y.notCertification':
+    'केवल स्वचालित जाँच — यह सुगम्यता प्रमाणन नहीं है। मैन्युअल समीक्षा आवश्यक है।',
+  'author.publish.a11y.clean': 'कोई स्वचालित सुगम्यता सुझाव नहीं मिला।',
+  'author.publish.a11y.warningSummary': {
+    one: 'प्रकाशन से पहले {count} चेतावनी की समीक्षा की जानी चाहिए।',
+    other: 'प्रकाशन से पहले {count} चेतावनियों की समीक्षा की जानी चाहिए।',
+  },
 };

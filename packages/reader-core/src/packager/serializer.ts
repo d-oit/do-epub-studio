@@ -62,6 +62,7 @@ function serializeAuthorNode(
   if (node.type === 'text') return escapeXml(node.value);
 
   let attributes = '';
+  let isPageBreak = false;
   for (const attribute of node.attributes) {
     let value = attribute.value;
     if (node.tag === 'img' && attribute.name === 'src') {
@@ -70,7 +71,13 @@ function serializeAuthorNode(
       if (!assetName) throw new TypeError(`Missing author image asset: ${assetId}`);
       value = `../assets/${assetName}`;
     }
+    if (node.tag === 'span' && attribute.name === 'role' && value === 'doc-pagebreak') {
+      isPageBreak = true;
+    }
     attributes += ` ${attribute.name}="${escapeXml(value)}"`;
+  }
+  if (isPageBreak) {
+    attributes += ' epub:type="pagebreak"';
   }
 
   if (Object.hasOwn(XML_VOID_TAGS, node.tag)) return `<${node.tag}${attributes} />`;

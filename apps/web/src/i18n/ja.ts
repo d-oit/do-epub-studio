@@ -965,4 +965,27 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'portability.helpLink': 'Data portability help',
   'portability.skippedBooks': 'スキップされた本',
   'portability.skippedBookBadge': 'ライブラリにありません',
+  'author.metadata.a11y.heading': 'EPUB Accessibility 1.1 メタデータ',
+  'author.metadata.a11y.disclaimer':
+    'OPF パッケージに schema.org アクセシビリティメタデータを宣言します。未検証の主張は出力時に除外されます。手動レビューは引き続き必要です。',
+  'author.metadata.a11y.accessModes': 'アクセスモード',
+  'author.metadata.a11y.mode.textual': 'テキスト',
+  'author.metadata.a11y.mode.visual': '視覚',
+  'author.metadata.a11y.mode.auditory': '聴覚',
+  'author.metadata.a11y.mode.tactile': '触覚',
+  'author.metadata.a11y.accessModeSufficient': '十分なアクセスモード',
+  'author.metadata.a11y.features': 'アクセシビリティ機能',
+  'author.metadata.a11y.hazards': 'アクセシビリティ上の危険',
+  'author.metadata.a11y.summary': 'アクセシビリティ概要',
+  'author.metadata.a11y.summaryPlaceholder':
+    '構造ナビゲーション、画像の代替説明、または既知の制限事項を記載してください。',
+  'author.metadata.a11y.pageBreakSource': '印刷版改ページの出典 (dc:source)',
+  'author.metadata.a11y.pageBreakSourcePlaceholder': '例: ISBN 978-0-00-000000-0',
+  'author.publish.a11y.heading': '公開前のアクセシビリティ助言',
+  'author.publish.a11y.notCertification':
+    '自動チェックのみであり、アクセシビリティ認証ではありません。手動レビューが必要です。',
+  'author.publish.a11y.clean': '自動チェックでのアクセシビリティ助言はありません。',
+  'author.publish.a11y.warningSummary': {
+    other: '公開前に確認すべき警告が {count} 件あります。',
+  },
 };

@@ -1,6 +1,7 @@
 import type { AuthorPublication, PublishManuscriptResponse } from '@do-epub-studio/shared';
 import { Modal, Button } from '../../../components/ui';
 import { useTranslation } from '../../../hooks/useTranslation';
+import { AccessibilityAuditPanel } from './AccessibilityAuditPanel';
 
 interface PublishModalProps {
   isOpen: boolean;
@@ -76,6 +77,8 @@ export function PublishModal({
               })}
             </div>
           </div>
+
+          <AccessibilityAuditPanel publication={publication} />
 
           {publishError && (
             <div

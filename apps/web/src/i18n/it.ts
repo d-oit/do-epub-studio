@@ -970,4 +970,28 @@ export const it: Record<TranslationKeys, TranslationValue> = {
   'portability.helpLink': 'Data portability help',
   'portability.skippedBooks': 'Libri esclusi',
   'portability.skippedBookBadge': 'Non nella tua libreria',
+  'author.metadata.a11y.heading': 'Metadati EPUB Accessibility 1.1',
+  'author.metadata.a11y.disclaimer':
+    'Dichiara i metadati schema.org nel pacchetto OPF. Le dichiarazioni non verificate vengono omesse in esportazione; la revisione manuale resta necessaria.',
+  'author.metadata.a11y.accessModes': 'Modalità di accesso',
+  'author.metadata.a11y.mode.textual': 'Testuale',
+  'author.metadata.a11y.mode.visual': 'Visiva',
+  'author.metadata.a11y.mode.auditory': 'Uditiva',
+  'author.metadata.a11y.mode.tactile': 'Tattile',
+  'author.metadata.a11y.accessModeSufficient': 'Modalità di accesso sufficiente',
+  'author.metadata.a11y.features': 'Funzionalità di accessibilità',
+  'author.metadata.a11y.hazards': 'Rischi di accessibilità',
+  'author.metadata.a11y.summary': 'Riepilogo di accessibilità',
+  'author.metadata.a11y.summaryPlaceholder':
+    'Descrivi la navigazione strutturale, le descrizioni delle immagini o eventuali limiti noti.',
+  'author.metadata.a11y.pageBreakSource': 'Fonte delle interruzioni di pagina a stampa (dc:source)',
+  'author.metadata.a11y.pageBreakSourcePlaceholder': 'es. ISBN 978-0-00-000000-0',
+  'author.publish.a11y.heading': 'Avvisi di accessibilità prima della pubblicazione',
+  'author.publish.a11y.notCertification':
+    'Solo controlli automatizzati — non è una certificazione di accessibilità. È richiesta una revisione manuale.',
+  'author.publish.a11y.clean': 'Nessun avviso automatizzato di accessibilità rilevato.',
+  'author.publish.a11y.warningSummary': {
+    one: '{count} avviso dovrebbe essere esaminato prima della pubblicazione.',
+    other: '{count} avvisi dovrebbero essere esaminati prima della pubblicazione.',
+  },
 };

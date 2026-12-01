@@ -457,6 +457,30 @@ export const en = {
   'author.metadata.cover': 'Cover image',
   'author.metadata.noCover': 'No cover image',
   'author.metadata.done': 'Done',
+  'author.metadata.a11y.heading': 'EPUB Accessibility 1.1 discovery metadata',
+  'author.metadata.a11y.disclaimer':
+    'Declares schema.org discovery metadata in the OPF package. Unverified claims are omitted on export; manual review is still required.',
+  'author.metadata.a11y.accessModes': 'Access modes',
+  'author.metadata.a11y.mode.textual': 'Textual',
+  'author.metadata.a11y.mode.visual': 'Visual',
+  'author.metadata.a11y.mode.auditory': 'Auditory',
+  'author.metadata.a11y.mode.tactile': 'Tactile',
+  'author.metadata.a11y.accessModeSufficient': 'Sufficient access mode',
+  'author.metadata.a11y.features': 'Accessibility features',
+  'author.metadata.a11y.hazards': 'Accessibility hazards',
+  'author.metadata.a11y.summary': 'Accessibility summary',
+  'author.metadata.a11y.summaryPlaceholder':
+    'Describe structural navigation, image descriptions, or any known limitations.',
+  'author.metadata.a11y.pageBreakSource': 'Print page-break source (dc:source)',
+  'author.metadata.a11y.pageBreakSourcePlaceholder': 'e.g. ISBN 978-0-00-000000-0',
+  'author.publish.a11y.heading': 'Pre-publish accessibility advisories',
+  'author.publish.a11y.notCertification':
+    'Automated checks only — not an accessibility certification. Manual review is required.',
+  'author.publish.a11y.clean': 'No automated accessibility advisories found.',
+  'author.publish.a11y.warningSummary': {
+    one: '{count} warning advisory should be reviewed before publishing.',
+    other: '{count} warning advisories should be reviewed before publishing.',
+  },
   'author.publishSaveError':
     'The latest draft could not be saved. Resolve the save error before publishing.',
   'admin.createBookModal.uploadMode': 'Upload prebuilt EPUB',

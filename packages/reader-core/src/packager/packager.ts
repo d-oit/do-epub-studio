@@ -1,6 +1,12 @@
 import type { AuthorPublication } from '@do-epub-studio/shared';
 import { parseAuthorContent } from '../author-content';
 import { sanitizeAuthorStylesheet } from '../author-styles';
+import {
+  auditAuthorPublicationAccessibility,
+  buildAccessibilityOpfMeta,
+  buildLandmarksNav,
+  buildPageListNav,
+} from './accessibility';
 import { buildZip, type ZipEntry } from './zip';
 import { escapeXml, sanitizeChapterXhtml } from './serializer';
 
@@ -289,10 +295,14 @@ function createPackageEntries(
   ];
   const spineItems = sortedChapters.map((_, index) => `<itemref idref="ch-${index + 1}"/>`);
 
+  const accessibilityAudit = auditAuthorPublicationAccessibility(publication);
+  const accessibilityMeta = buildAccessibilityOpfMeta(publication, accessibilityAudit);
+  const languageTag = publication.language || 'en';
+
   const metadataXml = [
     `<dc:identifier id="pub-id">${escapeXml(publicationId)}</dc:identifier>`,
     `<dc:title>${escapeXml(publication.title)}</dc:title>`,
-    `<dc:language>${escapeXml(publication.language || 'en')}</dc:language>`,
+    `<dc:language>${escapeXml(languageTag)}</dc:language>`,
     ...publication.creators.map((creator) => `<dc:creator>${escapeXml(creator)}</dc:creator>`),
     publication.publisher
       ? `<dc:publisher>${escapeXml(publication.publisher)}</dc:publisher>`
@@ -302,6 +312,7 @@ function createPackageEntries(
       ? `<dc:description>${escapeXml(publication.description)}</dc:description>`
       : null,
     publication.rights ? `<dc:rights>${escapeXml(publication.rights)}</dc:rights>` : null,
+    ...accessibilityMeta,
   ]
     .filter((value): value is string => value !== null)
     .join('\n    ');
@@ -333,9 +344,12 @@ function createPackageEntries(
     ),
   ].join('\n');
 
+  const landmarksNav = buildLandmarksNav(sortedChapters);
+  const pageListNav = buildPageListNav(accessibilityAudit.pageBreaks);
+
   const navXhtml = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${escapeXml(publication.language || 'en')}">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${escapeXml(languageTag)}" lang="${escapeXml(languageTag)}">
   <head>
     <title>${escapeXml(publication.title)}</title>
     <meta charset="utf-8"/>
@@ -348,6 +362,7 @@ ${stylesheetLinks}
 ${navLinks}
       </ol>
     </nav>
+${landmarksNav}${pageListNav}
   </body>
 </html>`;
 
@@ -373,7 +388,7 @@ ${navLinks}
   for (const chapter of sortedChapters) {
     const chapterXml = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="${escapeXml(publication.language || 'en')}">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${escapeXml(languageTag)}" lang="${escapeXml(languageTag)}">
   <head>
     <title>${escapeXml(chapter.title)}</title>
     <meta charset="utf-8"/>
