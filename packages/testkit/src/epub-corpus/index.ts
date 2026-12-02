@@ -17,6 +17,18 @@ export {
 } from './manifest';
 export { KNOWN_DIFFS, type KnownDiff } from './known-diffs';
 export {
+  runDifferential,
+  summarizeFeatureCoverage,
+  makeJarRunner,
+  type DifferentialReport,
+  type DifferentialRunner,
+  type DifferentialRow,
+  type FeatureCoverage,
+  type RunnerFailure,
+  type RunnerFinding,
+  type RunnerResult,
+} from './differential';
+export {
   buildEpubFromSpec,
   xhtmlDoc,
   containerXml,
