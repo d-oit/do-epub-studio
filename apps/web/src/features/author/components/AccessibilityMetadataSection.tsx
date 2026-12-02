@@ -54,10 +54,13 @@ const FEATURE_OPTIONS: readonly AccessibilityFeature[] = [
 
 const HAZARD_OPTIONS: readonly AccessibilityHazard[] = [
   'none',
-  'unknown',
+  'noFlashingHazard',
+  'noMotionSimulationHazard',
+  'noSoundHazard',
   'flashing',
   'motionSimulation',
   'sound',
+  'unknown',
 ];
 
 export function AccessibilityMetadataSection({

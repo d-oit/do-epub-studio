@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { AuthorPublication } from '@do-epub-studio/shared';
 import { MetadataModal } from './MetadataModal';
 
@@ -48,8 +49,10 @@ describe('MetadataModal accessibility metadata', () => {
     fireEvent.click(altTextCheckbox);
 
     const hazardSelect = screen.getByLabelText(/Accessibility hazards/i);
-    fireEvent.change(hazardSelect, { target: { value: 'none' } });
-
+    for (const hazard of ['noFlashingHazard', 'noMotionSimulationHazard', 'noSoundHazard']) {
+      expect(screen.getByRole('option', { name: hazard })).toBeInTheDocument();
+    }
+    fireEvent.change(hazardSelect, { target: { value: 'noFlashingHazard' } });
     const summaryField = screen.getByLabelText(/Accessibility summary/i);
     fireEvent.change(summaryField, {
       target: { value: 'All non-decorative images include alternative text.' },
@@ -68,11 +71,36 @@ describe('MetadataModal accessibility metadata', () => {
       accessModes: ['textual', 'visual'],
       accessModeSufficient: ['textual'],
       features: ['structuralNavigation', 'tableOfContents', 'readingOrder', 'alternativeText'],
-      hazards: ['none'],
+      hazards: ['noFlashingHazard'],
       summary: 'All non-decorative images include alternative text.',
       pageBreakSource: 'ISBN 978-0-12-345678-9',
     });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts extended BCP 47 tags without truncating them', async () => {
+    const onSave = vi.fn();
+    const user = userEvent.setup();
+
+    render(
+      <MetadataModal
+        isOpen
+        onClose={vi.fn()}
+        publication={makePublication()}
+        assets={[]}
+        onSave={onSave}
+      />,
+    );
+
+    const languageInput = screen.getByLabelText(/language/i);
+    await user.clear(languageInput);
+    await user.type(languageInput, 'en-u-ca-gregory');
+
+    expect(languageInput).toHaveValue('en-u-ca-gregory');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onSave.mock.calls[0]?.[0]).toMatchObject({
+      language: 'en-u-ca-gregory',
+    });
   });
 
   it('prevents unchecking the last remaining access mode', () => {

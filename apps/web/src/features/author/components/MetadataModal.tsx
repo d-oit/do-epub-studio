@@ -90,7 +90,7 @@ export function MetadataModal({
             value={draftPublication.language}
             onChange={(event) => updateDraft({ language: event.target.value })}
             className={fieldClassName}
-            maxLength={10}
+            maxLength={255}
           />
         </div>
         <div>
