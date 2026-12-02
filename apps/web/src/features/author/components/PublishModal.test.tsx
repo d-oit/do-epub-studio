@@ -66,6 +66,18 @@ describe('PublishModal accessibility advisory (issue #1543)', () => {
     expect(screen.getByText('author.publish.advisoryDisclaimer')).toBeInTheDocument();
   });
 
+  it('encodes the book ID as one advisory URL path segment', async () => {
+    apiRequestMock.mockResolvedValue({ warnings: [], certification: 'not-certified' });
+    renderModal({ bookId: 'book/one?draft=1' });
+
+    await waitFor(() => {
+      expect(apiRequestMock).toHaveBeenCalledWith(
+        '/api/author/books/book%2Fone%3Fdraft%3D1/accessibility-advisory',
+        { token: 'token-1' },
+      );
+    });
+  });
+
   it('renders the clear state when the advisory has no warnings', async () => {
     apiRequestMock.mockResolvedValue({ warnings: [], certification: 'not-certified' });
     renderModal();

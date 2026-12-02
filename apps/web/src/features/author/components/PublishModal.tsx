@@ -68,9 +68,12 @@ export function PublishModal({
     let cancelled = false;
     setAdvisory(null);
     setAdvisoryError(false);
-    apiRequest<AdvisoryResponse>(`/api/author/books/${bookId}/accessibility-advisory`, {
-      token: sessionToken ?? undefined,
-    })
+    apiRequest<AdvisoryResponse>(
+      `/api/author/books/${encodeURIComponent(bookId)}/accessibility-advisory`,
+      {
+        token: sessionToken ?? undefined,
+      },
+    )
       .then((data) => {
         if (!cancelled) setAdvisory(data);
       })
