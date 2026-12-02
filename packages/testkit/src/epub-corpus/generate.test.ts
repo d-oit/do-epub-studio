@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { unzipSync, strFromU8 } from 'fflate';
 import { buildEpubFromSpec, chapterBody } from './generate';
 import { generateCorpusEntry } from './entries';
-import { generateMinimalTtf, generatePng, generateWav } from './resources';
+import { generateMinimalTtf, generatePng, generateSilentMp3, generateWav } from './resources';
 import { CORPUS_ENTRY_IDS } from './manifest';
 
 describe('corpus generators', () => {
@@ -64,9 +64,13 @@ describe('corpus generators', () => {
     const files = unzipSync(generateCorpusEntry('media-overlay'));
     const opf = strFromU8(files['OEBPS/content.opf'] ?? new Uint8Array());
     const smil = strFromU8(files['OEBPS/media/overlay.smil'] ?? new Uint8Array());
-    expect(opf).toContain('media-overlay="overlay-smil"');
+    expect(opf).toContain(
+      '<item id="ch1" href="chapter1.xhtml" media-type="application/xhtml+xml" media-overlay="overlay-smil"/>',
+    );
+    expect(opf).toContain('<itemref idref="ch1"/>');
+    expect(files['OEBPS/media/audio.mp3']).toBeDefined();
     expect(smil).toContain('epub:textref="../chapter1.xhtml"');
-    expect(smil).toContain('<text src="../chapter1.xhtml#p1"/><audio src="audio.wav"/>');
+    expect(smil).toContain('<text src="../chapter1.xhtml#p1"/><audio src="audio.mp3"/>');
   });
 
   it('generates seeded chapter bodies that are bounded in size', () => {
@@ -76,7 +80,7 @@ describe('corpus generators', () => {
     expect(chapterBody(42, 3)).toBe(body);
   });
 
-  it('synthesizes well-formed PNG/TTF/WAV resources', () => {
+  it('synthesizes well-formed PNG/TTF/WAV/MP3 resources', () => {
     const png = generatePng(1);
     expect(png.subarray(0, 8)).toEqual(
       Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -88,5 +92,8 @@ describe('corpus generators', () => {
     const wav = generateWav(200);
     expect(strFromU8(wav.subarray(0, 4))).toBe('RIFF');
     expect(strFromU8(wav.subarray(8, 12))).toBe('WAVE');
+    const mp3 = generateSilentMp3();
+    expect(mp3).toHaveLength(417 * 38);
+    expect(mp3.subarray(0, 4)).toEqual(Uint8Array.from([0xff, 0xfb, 0x90, 0x64]));
   });
 });

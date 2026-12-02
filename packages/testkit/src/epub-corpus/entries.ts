@@ -5,7 +5,7 @@
  */
 import { buildZip } from './zip';
 import { buildEpubFromSpec, chapterBody, containerXml, xhtmlDoc, type EpubSpec } from './generate';
-import { generateMinimalTtf, generatePng, generateWav, prng } from './resources';
+import { generateMinimalTtf, generatePng, generateSilentMp3, prng } from './resources';
 import {
   scriptedBody,
   svgScriptBody,
@@ -62,8 +62,8 @@ const MEDIA_OVERLAY_SMIL = `<?xml version="1.0" encoding="UTF-8"?>
 <smil xmlns="http://www.w3.org/ns/SMIL" version="3.0">
   <body>
     <seq id="overlay1" epub:type="media-overlay" epub:textref="../chapter1.xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
-      <par><text src="../chapter1.xhtml#p1"/><audio src="audio.wav"/></par>
-      <par><text src="../chapter1.xhtml#p2"/><audio src="audio.wav"/></par>
+      <par><text src="../chapter1.xhtml#p1"/><audio src="audio.mp3"/></par>
+      <par><text src="../chapter1.xhtml#p2"/><audio src="audio.mp3"/></par>
     </seq>
   </body>
 </smil>`;
@@ -80,7 +80,7 @@ const ENCRYPTION_XML = `<?xml version="1.0" encoding="UTF-8"?>
 
 const PNG_1PX = generatePng(1);
 const TTF_CORPUS = generateMinimalTtf();
-const WAV_CLIP = generateWav(2000);
+const MP3_CLIP = generateSilentMp3();
 
 function bigHugeAttr(seed: number): string {
   let s = seed >>> 0;
@@ -213,6 +213,7 @@ function mediaOverlaySpec(): EpubSpec {
       {
         href: 'chapter1.xhtml',
         title: 'Chapter 1',
+        mediaOverlay: 'overlay-smil',
         body: xhtmlDoc(body, '<title>Chapter</title>'),
       },
     ],
@@ -223,9 +224,8 @@ function mediaOverlaySpec(): EpubSpec {
         mediaType: 'application/smil+xml',
         data: new TextEncoder().encode(MEDIA_OVERLAY_SMIL),
       },
-      { id: 'audio-wav', href: 'media/audio.wav', mediaType: 'audio/wav', data: WAV_CLIP },
+      { id: 'audio-mp3', href: 'media/audio.mp3', mediaType: 'audio/mpeg', data: MP3_CLIP },
     ],
-    spineMediaOverlays: { ch1: 'overlay-smil' },
   };
 }
 

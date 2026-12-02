@@ -108,6 +108,15 @@ export const KNOWN_DIFFS: readonly KnownDiff[] = [
     verified: true,
   },
   {
+    fixtureId: 'unsafe-schemes',
+    epubcheckCode: 'RSC-032',
+    scope: 'fixture',
+    expectation: 'The data:text/html resource is removed before rendering.',
+    rationale:
+      'EPUBCheck requires an OPF fallback for the intentional data:text/html URL; this fixture verifies that the unsafe resource is removed.',
+    verified: true,
+  },
+  {
     fixtureId: 'url-edge-cases',
     epubcheckCode: 'RSC-005',
     scope: 'fixture',

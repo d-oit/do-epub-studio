@@ -12,6 +12,8 @@ export interface Chapter {
   body: string;
   /** EPUB manifest properties for this XHTML item. */
   properties?: string;
+  /** OPF media-overlay item id for this XHTML item. */
+  mediaOverlay?: string;
 }
 
 export interface ExtraItem {
@@ -41,8 +43,6 @@ export interface EpubSpec {
   items?: ExtraItem[];
   /** OPF spine property strings keyed by manifest item id. */
   spineProperties?: Record<string, string>;
-  /** OPF spine media-overlay item ids keyed by content item id. */
-  spineMediaOverlays?: Record<string, string>;
   /** render rootfiles; defaults to a single OEBPS/content.opf. */
   rootfiles?: Array<{ fullPath: string; mediaType: string }>;
   /** META-INF/encryption.xml content (encrypted-resources fixture). */
@@ -98,7 +98,8 @@ export function opfXml(spec: EpubSpec, _opfPath: string): string {
   const items = spec.chapters
     .map((ch, i) => {
       const properties = ch.properties ? ` properties="${ch.properties}"` : '';
-      return `    <item id="ch${i + 1}" href="${ch.href}" media-type="application/xhtml+xml"${properties}/>`;
+      const mediaOverlay = ch.mediaOverlay ? ` media-overlay="${ch.mediaOverlay}"` : '';
+      return `    <item id="ch${i + 1}" href="${ch.href}" media-type="application/xhtml+xml"${properties}${mediaOverlay}/>`;
     })
     .join('\n');
   const autoItems: string[] = [];
@@ -126,8 +127,7 @@ export function opfXml(spec: EpubSpec, _opfPath: string): string {
     .map((_ch, i) => {
       const id = `ch${i + 1}`;
       const props = spec.spineProperties?.[id];
-      const mediaOverlay = spec.spineMediaOverlays?.[id];
-      return `    <itemref idref="${id}"${props ? ` properties="${props}"` : ''}${mediaOverlay ? ` media-overlay="${mediaOverlay}"` : ''}/>`;
+      return `    <itemref idref="${id}"${props ? ` properties="${props}"` : ''}/>`;
     })
     .join('\n');
   const metadata = [
