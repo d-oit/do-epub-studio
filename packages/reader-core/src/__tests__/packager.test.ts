@@ -280,6 +280,41 @@ describe('EPUB 3 Packager', () => {
     expect(codes).toContain('author.advisory.missingHazards');
   });
 
+  it('checks nested headings before later sibling headings', () => {
+    const advisory = buildAccessibilityAdvisory({
+      chapters: [
+        {
+          id: 'ch-a',
+          title: 'Chapter A',
+          contentHtml: '<h2>Section</h2><div><h3>Nested</h3></div><h4>Next subsection</h4>',
+        },
+      ],
+    });
+
+    expect(advisory.warnings.map((warning) => warning.code)).not.toContain(
+      'author.advisory.headingSkip',
+    );
+  });
+
+  it('reports nested heading skips before later sibling headings', () => {
+    const advisory = buildAccessibilityAdvisory({
+      chapters: [
+        {
+          id: 'ch-a',
+          title: 'Chapter A',
+          contentHtml: '<h2>Section</h2><div><h4>Nested skip</h4></div><h3>Next section</h3>',
+        },
+      ],
+    });
+    const headingWarnings = advisory.warnings.filter(
+      (warning) => warning.code === 'author.advisory.headingSkip',
+    );
+
+    expect(headingWarnings.map((warning) => warning.message)).toEqual([
+      '"Chapter A" skips from heading level 2 to 4.',
+    ]);
+  });
+
   it('reports no content advisories for a complete accessible publication', () => {
     const advisory = buildAccessibilityAdvisory({
       accessibility: {

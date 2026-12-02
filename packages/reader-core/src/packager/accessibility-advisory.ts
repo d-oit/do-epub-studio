@@ -31,12 +31,20 @@ function walkContent(
   nodes: readonly AuthorContentNode[],
   visit: (node: AuthorContentNode) => void,
 ): void {
-  const pending = [...nodes];
+  const pending: AuthorContentNode[] = [];
+  for (let index = nodes.length; index > 0; index -= 1) {
+    const node = nodes[index - 1];
+    if (node) pending.push(node);
+  }
   while (pending.length > 0) {
-    const node = pending.shift();
+    const node = pending.pop();
     if (!node) continue;
     visit(node);
-    if (node.type === 'element') pending.push(...node.children);
+    if (node.type !== 'element') continue;
+    for (let index = node.children.length; index > 0; index -= 1) {
+      const child = node.children[index - 1];
+      if (child) pending.push(child);
+    }
   }
 }
 
