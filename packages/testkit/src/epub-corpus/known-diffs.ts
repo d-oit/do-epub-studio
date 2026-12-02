@@ -8,10 +8,9 @@
  * but it is never silently swallowed: it is reported with its rationale. Any
  * unexpected disagreement fails the job.
  *
- * Note: entries are triaged against documented EPUBCheck 5.4 behavior and
- * marked `verified: false` until the first live run reconciles them (the
- * runner requires a local `epubcheck.jar` or an EPUBCHECK_RUNNER_URL, so this
- * repo never vendors it).
+ * Note: `verified` is true only after a live EPUBCheck 5.4.0 run reconciles
+ * the specific code and rationale. The runner uses a local jar or URL; the
+ * repository does not vendor EPUBCheck.
  */
 
 export interface KnownDiff {
@@ -29,133 +28,146 @@ export interface KnownDiff {
 export const KNOWN_DIFFS: readonly KnownDiff[] = [
   {
     fixtureId: 'missing-mimetype',
-    epubcheckCode: 'RSC-004',
+    epubcheckCode: 'PKG-006',
     scope: 'fixture',
-    expectation:
-      'The archive parses and loads; the corpus reports MIMETYPE_ABSENT as a spec deviation.',
+    expectation: 'The full EPUB2 package loads; the missing mimetype deviation is reported.',
     rationale:
-      'EPUBCheck rejects/marks the package for the missing mimetype entry. Our reader does not gate loading on mimetype (the container is still navigable), which is a deliberate tolerance — the deviation is surfaced by the corpus diagnostic instead of failing the load.',
-    verified: false,
+      'EPUBCheck reports PKG-006 for a missing mimetype. This fixture intentionally omits only that entry to test reader tolerance.',
+    verified: true,
   },
   {
     fixtureId: 'mimetype-not-first',
-    epubcheckCode: 'RSC-004',
+    epubcheckCode: 'PKG-006',
     scope: 'fixture',
-    expectation: 'The book loads; MIMETYPE_NOT_FIRST is reported at archive level.',
+    expectation: 'The book loads and reports MIMETYPE_NOT_FIRST.',
     rationale:
-      'EPUBCheck enforces the EPUB 3 mimetype-first requirement. Most readers (ours included) are tolerant of ordering; the corpus keeps the fixture because it is a real-world malformed case we must not regress on.',
-    verified: false,
+      'EPUBCheck reports PKG-006 when mimetype is not first; the reader remains tolerant of entry order.',
+    verified: true,
   },
   {
     fixtureId: 'xxe-external-entity',
-    epubcheckCode: 'RSC-005',
+    epubcheckCode: 'HTM-003',
     scope: 'fixture',
-    expectation:
-      'The entity is never expanded and no host file content can appear; the book renders the remaining text.',
+    expectation: 'The entity is never expanded and no host-file content appears.',
     rationale:
-      'EPUBCheck may flag the custom DTD/entity as an error, while our reader treats the entity as unresolvable and renders the document safely. The security property we assert is confinement, not conformance.',
-    verified: false,
+      'EPUBCheck rejects external entities in EPUB 3 content documents; the fixture tests safe confinement rather than conformance.',
+    verified: true,
   },
   {
-    fixtureId: 'script-event-handlers',
-    epubcheckCode: 'SCRIPT-001',
+    fixtureId: 'xxe-external-entity',
+    epubcheckCode: 'RSC-016',
     scope: 'fixture',
-    expectation: 'Script elements and event-handler attributes are stripped before render.',
+    expectation: 'The unresolved entity does not expose host-file content.',
     rationale:
-      'EPUBCheck flags scripted content (SCRIPT-001) as a warning because scripts are permitted by the EPUB spec; our product strips them for safety. This is a policy difference, not a defect.',
-    verified: false,
+      'EPUBCheck reports the unexpanded entity reference as fatal; the reader safely leaves the entity unresolved.',
+    verified: true,
+  },
+  {
+    fixtureId: 'malformed-content-unclosed',
+    epubcheckCode: 'RSC-005',
+    scope: 'fixture',
+    expectation: 'The valid archive is parsed despite deliberately non-standard content markup.',
+    rationale:
+      'EPUBCheck rejects the fixture’s marquee element as invalid XHTML; it intentionally exercises tolerant content parsing.',
+    verified: true,
   },
   {
     fixtureId: 'svg-script',
-    epubcheckCode: 'SCRIPT-001',
+    epubcheckCode: 'RSC-005',
     scope: 'fixture',
-    expectation: 'SVG script/event/foreignObject payloads are stripped before render.',
-    rationale: 'Same policy difference as script-event-handlers, applied within SVG content.',
-    verified: false,
+    expectation: 'SVG script, event, and foreignObject payloads are neutralized.',
+    rationale:
+      'EPUBCheck rejects the iframe nested in the hostile SVG foreignObject; the security fixture tests sanitization of that payload.',
+    verified: true,
   },
   {
     fixtureId: 'unsafe-schemes',
-    epubcheckCode: 'HTM-007',
+    epubcheckCode: 'RSC-010',
     scope: 'fixture',
-    expectation: 'href/src values with unsafe schemes are removed.',
+    expectation: 'Access-scheme values are removed before rendering.',
     rationale:
-      'EPUBCheck 5.4 does not reject javascript:/data:/file: URI schemes in content (it may warn on some link targets). We remove them, so our rendered output is stricter than EPUBCheck conformance.',
-    verified: false,
+      'EPUBCheck reports the fixture’s non-standard cid resource reference; the reader removes unsafe schemes.',
+    verified: true,
+  },
+  {
+    fixtureId: 'unsafe-schemes',
+    epubcheckCode: 'RSC-029',
+    scope: 'fixture',
+    expectation: 'Data URL values are removed before rendering.',
+    rationale:
+      'EPUBCheck does not allow data URLs in this context; the fixture verifies the stricter sanitizer policy.',
+    verified: true,
+  },
+  {
+    fixtureId: 'unsafe-schemes',
+    epubcheckCode: 'RSC-030',
+    scope: 'fixture',
+    expectation: 'File URL values are removed before rendering.',
+    rationale:
+      'EPUBCheck forbids file URLs in EPUB content; the fixture verifies the reader removes them.',
+    verified: true,
+  },
+  {
+    fixtureId: 'unsafe-schemes',
+    epubcheckCode: 'RSC-032',
+    scope: 'fixture',
+    expectation: 'The data:text/html resource is removed before rendering.',
+    rationale:
+      'EPUBCheck requires an OPF fallback for the intentional data:text/html URL; this fixture verifies that the unsafe resource is removed.',
+    verified: true,
   },
   {
     fixtureId: 'url-edge-cases',
-    epubcheckCode: 'HTM-007',
+    epubcheckCode: 'RSC-005',
     scope: 'fixture',
     expectation:
-      'Executable schemes are stripped; obfuscated and scheme-relative forms stay inert and are enforced at network egress.',
+      'Malformed URL attributes are retained inertly or stripped without unsafe fetches.',
     rationale:
-      'EPUBCheck reports none of the obfuscated forms; we explicitly document their inertness. The block-all external-URL policy is the backstop for scheme-relative fetches, which EPUBCheck cannot observe.',
-    verified: false,
+      'EPUBCheck rejects the newline-containing href as an invalid URI; the fixture deliberately exercises this boundary.',
+    verified: true,
+  },
+  {
+    fixtureId: 'url-edge-cases',
+    epubcheckCode: 'RSC-006',
+    scope: 'fixture',
+    expectation: 'The scheme-relative image reference is blocked at network egress.',
+    rationale:
+      'EPUBCheck forbids the external image resource; the reader’s block-all external URL policy prevents fetching it.',
+    verified: true,
+  },
+  {
+    fixtureId: 'url-edge-cases',
+    epubcheckCode: 'RSC-007',
+    scope: 'fixture',
+    expectation: 'Obfuscated scheme-like hrefs are never resolved as external resources.',
+    rationale:
+      'EPUBCheck resolves the encoded forms as missing package resources; the reader keeps them inert.',
+    verified: true,
+  },
+  {
+    fixtureId: 'url-edge-cases',
+    epubcheckCode: 'RSC-020',
+    scope: 'fixture',
+    expectation: 'Backslash and whitespace URL forms stay inert.',
+    rationale: 'EPUBCheck reports the backslash and embedded-whitespace URLs as invalid.',
+    verified: true,
+  },
+  {
+    fixtureId: 'url-edge-cases',
+    epubcheckCode: 'RSC-026',
+    scope: 'fixture',
+    expectation: 'The backslash URL cannot escape the package container.',
+    rationale:
+      'EPUBCheck reports the malformed backslash URL as leaking outside the container; network egress remains blocked.',
+    verified: true,
   },
   {
     fixtureId: 'remote-resources',
-    epubcheckCode: 'RSC-012',
+    epubcheckCode: 'RSC-006',
     scope: 'fixture',
-    expectation:
-      'Absolute remote resource references are stripped by the sanitizer; nothing is fetched.',
+    expectation: 'Absolute remote resource references are blocked; nothing is fetched.',
     rationale:
-      'EPUBCheck expects remote references to resolve or else warning (RSC-012) — it does not treat them as unsafe. Our default policy blocks all external resource loads.',
-    verified: false,
-  },
-  {
-    fixtureId: 'encrypted-resources',
-    epubcheckCode: 'RSC-013',
-    scope: 'fixture',
-    expectation:
-      'AES-128-CBC declaration is tolerated; decryption is gracefully unsupported and the book still opens.',
-    rationale:
-      'EPUBCheck validates encryption.xml structure (RSC-013 family). We intentionally keep plaintext payloads; the fixture documents the declarative-only path and the graceful-unsupported behavior.',
-    verified: false,
-  },
-  {
-    fixtureId: 'zip-bomb-ratio',
-    epubcheckCode: 'RSC-017',
-    scope: 'fixture-hidden',
-    expectation: 'Archive-level rejection via compression-ratio guard (before any EPUB parsing).',
-    rationale:
-      'EPUBCheck will refuse or hang on the inflated bomb; our validator rejects at the ratio gate first. The “disagreement” is ordering/mechanism, not outcome: both decline the input.',
-    verified: false,
-  },
-  {
-    fixtureId: 'malformed-zip-truncated',
-    epubcheckCode: 'RSC-017',
-    scope: 'fixture-hidden',
-    expectation: 'Archive-level rejection as corrupt.',
-    rationale:
-      'EPUBCheck also rejects the package; we reject earlier in the pipeline. Same outcome, earlier gate.',
-    verified: false,
-  },
-  {
-    fixtureId: 'malformed-zip-declared-size',
-    epubcheckCode: 'RSC-017',
-    scope: 'fixture-hidden',
-    expectation: 'Archive-level rejection as corrupt (declared size mismatch).',
-    rationale:
-      'EPUBCheck reports a ZIP structural error; we reject at validation. Same outcome, earlier gate.',
-    verified: false,
-  },
-  {
-    fixtureId: 'malformed-zip-traversal',
-    epubcheckCode: 'RSC-017',
-    scope: 'fixture-hidden',
-    expectation: 'Archive-level rejection via path-traversal guard.',
-    rationale:
-      'EPUBCheck does not model path traversal in entry names (it may extract into a sandbox). Our validator rejects — a stricter-than-conformance security gate.',
-    verified: false,
-  },
-  {
-    fixtureId: 'oversized-resource',
-    epubcheckCode: 'RSC-017',
-    scope: 'fixture-hidden',
-    expectation:
-      'Size-limit gate rejects oversized archives; the corpus exercises it with a reduced limit deterministically.',
-    rationale:
-      'EPUBCheck has its own size heuristics; our bounds differ. The fixture documents the limit path without shipping a >100 MiB artifact.',
-    verified: false,
+      'EPUBCheck rejects remote image references as outside the EPUB container; the reader’s default policy blocks external loads.',
+    verified: true,
   },
 ];

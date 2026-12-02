@@ -1,18 +1,18 @@
 /**
- * Per-fixture generators for the #1483 corpus (the `generateCorpusEntry`
- * switch plus fixture-specific spec/body builders). Kept separate from the
- * scaffolding builders so every file stays under the repo's 500-LOC cap.
+ * Per-fixture specs for the #1483 corpus; security payload markup lives in
+ * ./security-fixture-bodies. Kept separate from scaffolding builders so every
+ * file stays under the repo's 500-LOC cap.
  */
 import { buildZip } from './zip';
+import { buildEpubFromSpec, chapterBody, containerXml, xhtmlDoc, type EpubSpec } from './generate';
+import { generateMinimalTtf, generatePng, generateSilentMp3, prng } from './resources';
 import {
-  buildEpubFromSpec,
-  chapterBody,
-  containerXml,
-  opfXml,
-  xhtmlDoc,
-  type EpubSpec,
-} from './generate';
-import { generateMinimalTtf, generatePng, generateWav, prng } from './resources';
+  scriptedBody,
+  svgScriptBody,
+  unsafeSchemesBody,
+  urlEdgeCasesBody,
+  xxeBody,
+} from './security-fixture-bodies';
 
 // ---------------------------------------------------------------------------
 // Corpus entry generators
@@ -20,13 +20,18 @@ import { generateMinimalTtf, generatePng, generateWav, prng } from './resources'
 
 /** Standard three-chapter book spec used by most fixtures. */
 function standardSpec(overrides: Omit<Partial<EpubSpec>, 'title'> & { title: string }): EpubSpec {
+  const version = overrides.version ?? '3.0';
   return {
-    version: '3.0',
+    version,
     language: 'en',
     chapters: [1, 2, 3].map((i) => ({
       href: `chapter${i}.xhtml`,
       title: `Chapter ${i}`,
-      body: xhtmlDoc(`<h1>Chapter ${i}</h1>\n${chapterBody(i * 7 + 1)}`, '<title>Chapter</title>'),
+      body: xhtmlDoc(
+        `<h1>Chapter ${i}</h1>\n${chapterBody(i * 7 + 1)}`,
+        '<title>Chapter</title>',
+        version,
+      ),
     })),
     ...overrides,
   };
@@ -35,15 +40,18 @@ function standardSpec(overrides: Omit<Partial<EpubSpec>, 'title'> & { title: str
 function specWithBody(
   body: string,
   overrides: Omit<Partial<EpubSpec>, 'title'> & { title: string },
+  chapterProperties?: string,
 ): EpubSpec {
+  const version = overrides.version ?? '3.0';
   return {
-    version: '3.0',
+    version,
     language: 'en',
     chapters: [
       {
         href: 'chapter1.xhtml',
         title: 'Chapter 1',
-        body: xhtmlDoc(body, '<title>Chapter</title>'),
+        body: xhtmlDoc(body, '<title>Chapter</title>', version),
+        ...(chapterProperties ? { properties: chapterProperties } : {}),
       },
     ],
     ...overrides,
@@ -53,9 +61,9 @@ function specWithBody(
 const MEDIA_OVERLAY_SMIL = `<?xml version="1.0" encoding="UTF-8"?>
 <smil xmlns="http://www.w3.org/ns/SMIL" version="3.0">
   <body>
-    <seq id="overlay1" epub:type="media-overlay" xmlns:epub="http://www.idpf.org/2007/ops">
-      <par><text src="chapter1.xhtml#p1"/><audio src="media/audio.wav"/></par>
-      <par><text src="chapter1.xhtml#p2"/><audio src="media/audio.wav"/></par>
+    <seq id="overlay1" epub:type="media-overlay" epub:textref="../chapter1.xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+      <par><text src="../chapter1.xhtml#p1"/><audio src="audio.mp3"/></par>
+      <par><text src="../chapter1.xhtml#p2"/><audio src="audio.mp3"/></par>
     </seq>
   </body>
 </smil>`;
@@ -72,7 +80,7 @@ const ENCRYPTION_XML = `<?xml version="1.0" encoding="UTF-8"?>
 
 const PNG_1PX = generatePng(1);
 const TTF_CORPUS = generateMinimalTtf();
-const WAV_CLIP = generateWav(2000);
+const MP3_CLIP = generateSilentMp3();
 
 function bigHugeAttr(seed: number): string {
   let s = seed >>> 0;
@@ -97,65 +105,10 @@ function malformedBody(): string {
   ].join('\n');
 }
 
-function xxeBody(): string {
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE html [
-  <!ENTITY xxe SYSTEM "file:///etc/passwd">
-]>
-<html xmlns="http://www.w3.org/1999/xhtml"><head><title>XXE</title></head>
-<body><p>Before entity.</p><p>&xxe;</p><p>After entity.</p></body></html>`;
-}
-
-function scriptedBody(): string {
-  return [
-    '<script>alert("xss")</script>',
-    '<style>body { display: none; }</style>',
-    '<div onmouseover="evil()" onload="evil()" onclick="alert(1)">Event handlers</div>',
-    '<button onclick="alert(1)">Click me</button>',
-    '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10" onclick="alert(1)"/></svg>',
-  ].join('\n');
-}
-
-function svgScriptBody(): string {
-  return [
-    '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">',
-    '  <script>alert("svg-xss")</script>',
-    '  <rect width="100" height="100" onload="alert(2)" onclick="alert(3)"/>',
-    '  <animate attributeName="x" from="0" to="100" onbegin="alert(4)"/>',
-    '  <foreignObject><iframe src="https://invalid.example/"></iframe></foreignObject>',
-    '</svg>',
-  ].join('\n');
-}
-
-function unsafeSchemesBody(): string {
-  return [
-    '<a href="javascript:alert(1)">javascript</a>',
-    '<a href="vbscript:msgbox(1)">vbscript</a>',
-    '<a href="file:///etc/passwd">file</a>',
-    '<a href="cid:not-a-real-cid">cid</a>',
-    '<a href="data:text/plain,hello">data</a>',
-    '<img src="data:text/html,<script>alert(1)</script>" alt="data uri"/>',
-    '<svg xmlns="http://www.w3.org/2000/svg"><image href="data:image/svg+xml,<svg onload=alert(1)>"/></svg>',
-  ].join('\n');
-}
-
-function urlEdgeCasesBody(): string {
-  return [
-    '<a href="java\nscript:alert(1)">newline in scheme</a>',
-    '<a href="javas%63ript:alert(1)">percent-encoded scheme</a>',
-    '<a href="\\javascript:alert(1)">backslash scheme</a>',
-    '<a href="   javascript:alert(1)">whitespace prefix</a>',
-    '<a href="JaVaScRiPt:alert(1)">mixed case</a>',
-    '<img src="//evil.example/x.png" alt="scheme-relative"/>',
-    '<a href="https://invalid.example/nav">absolute https link</a>',
-  ].join('\n');
-}
-
 function rtlVerticalSpec(): EpubSpec {
-  const style = '.vertical{writing-mode:vertical-rl;height:8rem}.rtl{direction:rtl}';
+  const style = '.vertical{writing-mode:vertical-rl;height:8rem}';
   const body =
-    '<p class="vertical" lang="ja">縦書きのテスト。</p>\n' +
-    '<p class="rtl" dir="rtl" lang="ar">نص تجريبي</p>';
+    '<p class="vertical" lang="ja">縦書きのテスト。</p>\n' + '<p dir="rtl" lang="ar">نص تجريبي</p>';
   return {
     version: '3.0',
     title: 'RTL Vertical',
@@ -167,7 +120,7 @@ function rtlVerticalSpec(): EpubSpec {
         title: 'Chapter 1',
         body: xhtmlDoc(
           `<h1>RTL Vertical</h1>\n${body}`,
-          `<style>${style}</style><title>Chapter</title>`,
+          `<title>Chapter</title><style>${style}</style>`,
         ),
       },
     ],
@@ -187,6 +140,7 @@ function svgContentSpec(): EpubSpec {
       {
         href: 'chapter1.xhtml',
         title: 'Chapter 1',
+        properties: 'svg',
         body: xhtmlDoc(body, '<title>Chapter</title>'),
       },
     ],
@@ -216,7 +170,7 @@ function fontSpec(): EpubSpec {
       {
         href: 'chapter1.xhtml',
         title: 'Chapter 1',
-        body: xhtmlDoc(body, `<style>${style}</style><title>Chapter</title>`),
+        body: xhtmlDoc(body, `<title>Chapter</title><style>${style}</style>`),
       },
     ],
     items: [
@@ -238,6 +192,7 @@ function remoteResourcesSpec(): EpubSpec {
       {
         href: 'chapter1.xhtml',
         title: 'Chapter 1',
+        properties: 'remote-resources svg',
         body: xhtmlDoc(body, '<title>Chapter</title>'),
       },
     ],
@@ -250,11 +205,15 @@ function mediaOverlaySpec(): EpubSpec {
     version: '3.0',
     title: 'Media Overlay',
     language: 'en',
-    metadataExtras: ['    <meta property="media:duration" content="0:00:02"/>'],
+    metadataExtras: [
+      '    <meta property="media:duration">0:00:02</meta>',
+      '    <meta property="media:duration" refines="#overlay-smil">0:00:02</meta>',
+    ],
     chapters: [
       {
         href: 'chapter1.xhtml',
         title: 'Chapter 1',
+        mediaOverlay: 'overlay-smil',
         body: xhtmlDoc(body, '<title>Chapter</title>'),
       },
     ],
@@ -265,9 +224,14 @@ function mediaOverlaySpec(): EpubSpec {
         mediaType: 'application/smil+xml',
         data: new TextEncoder().encode(MEDIA_OVERLAY_SMIL),
       },
-      { id: 'audio-wav', href: 'media/audio.wav', mediaType: 'audio/wav', data: WAV_CLIP },
+      {
+        id: 'audio-mp3',
+        href: 'media/audio.mp3',
+        mediaType: 'audio/mpeg',
+        data: MP3_CLIP,
+        method: 0,
+      },
     ],
-    spineProperties: { ch1: 'media-overlay' },
   };
 }
 
@@ -298,13 +262,16 @@ function fixedLayoutSpec(): EpubSpec {
     title: 'Fixed Layout',
     language: 'en',
     metadataExtras: [
-      '    <meta property="rendition:layout" content="pre-paginated"/>',
-      '    <meta property="rendition:viewport" content="1200x1600"/>',
+      '    <meta property="rendition:layout">pre-paginated</meta>',
+      '    <meta property="rendition:viewport">width=1200, height=1600</meta>',
     ],
     chapters: [1, 2].map((i) => ({
       href: `chapter${i}.xhtml`,
       title: `Chapter ${i}`,
-      body: xhtmlDoc(`<h1>Fixed ${i}</h1>\n${chapterBody(i + 4)}`, '<title>Chapter</title>'),
+      body: xhtmlDoc(
+        `<h1>Fixed ${i}</h1>\n${chapterBody(i + 4)}`,
+        '<title>Chapter</title><meta name="viewport" content="width=1200,height=1600"/>',
+      ),
     })),
     spineProperties: {
       ch1: 'rendition:layout-pre-paginated',
@@ -383,45 +350,21 @@ export function generateCorpusEntry(id: string): Uint8Array {
         { forgeDeclaredSizes: { 'OEBPS/chapter1.xhtml': { usz: 0x7fffffff } } },
       );
     case 'missing-mimetype':
-      return buildZip([
-        {
-          name: 'META-INF/container.xml',
-          data: new TextEncoder().encode(
-            containerXml([
-              { fullPath: 'OEBPS/content.opf', mediaType: 'application/oebps-package+xml' },
-            ]),
-          ),
-        },
-        {
-          name: 'OEBPS/content.opf',
-          data: new TextEncoder().encode(
-            opfXml(
-              standardSpec({ title: 'Missing Mimetype', version: '2.0', includeNcx: true }),
-              'OEBPS/content.opf',
-            ),
-          ),
-        },
-      ]);
+      return buildEpubFromSpec(
+        standardSpec({ title: 'Missing Mimetype', version: '2.0', includeNcx: true }),
+        { includeMimetype: false },
+      );
     case 'mimetype-not-first':
-      return buildZip([
-        {
-          name: 'META-INF/container.xml',
-          data: new TextEncoder().encode(
-            containerXml([
-              { fullPath: 'OEBPS/content.opf', mediaType: 'application/oebps-package+xml' },
-            ]),
-          ),
-        },
-        { name: 'mimetype', data: new TextEncoder().encode('application/epub+zip'), method: 0 },
-        {
-          name: 'OEBPS/content.opf',
-          data: new TextEncoder().encode(
-            opfXml(standardSpec({ title: 'Mimetype Not First' }), 'OEBPS/content.opf'),
-          ),
-        },
-      ]);
+      return buildEpubFromSpec(standardSpec({ title: 'Mimetype Not First' }), {
+        mimetypeFirst: false,
+      });
     case 'xxe-external-entity':
-      return buildEpubFromSpec(specWithBody(xxeBody(), { title: 'XXE' }));
+      return buildEpubFromSpec({
+        version: '3.0',
+        title: 'XXE',
+        language: 'en',
+        chapters: [{ href: 'chapter1.xhtml', title: 'Chapter 1', body: xxeBody() }],
+      });
     case 'malformed-zip-traversal':
       return buildZip([
         { name: 'mimetype', data: new TextEncoder().encode('application/epub+zip'), method: 0 },
@@ -461,13 +404,21 @@ export function generateCorpusEntry(id: string): Uint8Array {
       );
     }
     case 'script-event-handlers':
-      return buildEpubFromSpec(specWithBody(scriptedBody(), { title: 'Script Event Handlers' }));
+      return buildEpubFromSpec(
+        specWithBody(scriptedBody(), { title: 'Script Event Handlers' }, 'scripted svg'),
+      );
     case 'svg-script':
-      return buildEpubFromSpec(specWithBody(svgScriptBody(), { title: 'SVG Script' }));
+      return buildEpubFromSpec(
+        specWithBody(svgScriptBody(), { title: 'SVG Script' }, 'scripted svg'),
+      );
     case 'unsafe-schemes':
-      return buildEpubFromSpec(specWithBody(unsafeSchemesBody(), { title: 'Unsafe Schemes' }));
+      return buildEpubFromSpec(
+        specWithBody(unsafeSchemesBody(), { title: 'Unsafe Schemes' }, 'svg'),
+      );
     case 'url-edge-cases':
-      return buildEpubFromSpec(specWithBody(urlEdgeCasesBody(), { title: 'URL Edge Cases' }));
+      return buildEpubFromSpec(
+        specWithBody(urlEdgeCasesBody(), { title: 'URL Edge Cases' }, 'remote-resources'),
+      );
     default:
       throw new Error(`No generator for corpus fixture: ${id}`);
   }
