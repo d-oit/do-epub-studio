@@ -11,7 +11,6 @@ export function xxeBody(): string {
 export function scriptedBody(): string {
   return [
     '<script>alert("xss")</script>',
-    '<style>body { display: none; }</style>',
     '<div onmouseover="evil()" onload="evil()" onclick="alert(1)">Event handlers</div>',
     '<button onclick="alert(1)">Click me</button>',
     '<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10" onclick="alert(1)"/></svg>',
@@ -36,8 +35,8 @@ export function unsafeSchemesBody(): string {
     '<a href="file:///etc/passwd">file</a>',
     '<a href="cid:not-a-real-cid">cid</a>',
     '<a href="data:text/plain,hello">data</a>',
-    '<img src="data:text/html,<script>alert(1)</script>" alt="data uri"/>',
-    '<svg xmlns="http://www.w3.org/2000/svg"><image href="data:image/svg+xml,<svg onload=alert(1)>"/></svg>',
+    '<img src="data:text/html,%3Cscript%3Ealert(1)%3C/script%3E" alt="data uri"/>',
+    '<svg xmlns="http://www.w3.org/2000/svg"><image href="data:image/svg+xml,%3Csvg%20onload%3Dalert(1)%3E%3C/svg%3E"/></svg>',
   ].join('\n');
 }
 

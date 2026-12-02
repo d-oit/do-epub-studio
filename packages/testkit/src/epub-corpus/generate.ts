@@ -41,6 +41,8 @@ export interface EpubSpec {
   items?: ExtraItem[];
   /** OPF spine property strings keyed by manifest item id. */
   spineProperties?: Record<string, string>;
+  /** OPF spine media-overlay item ids keyed by content item id. */
+  spineMediaOverlays?: Record<string, string>;
   /** render rootfiles; defaults to a single OEBPS/content.opf. */
   rootfiles?: Array<{ fullPath: string; mediaType: string }>;
   /** META-INF/encryption.xml content (encrypted-resources fixture). */
@@ -49,7 +51,7 @@ export interface EpubSpec {
   extraFiles?: ZipEntry[];
   /** Whether to include toc.ncx (EPUB 2 style). */
   includeNcx?: boolean;
-  /** Whether to include nav.xhtml with epub:type=toc (EPUB 3). */
+  /** Whether to include nav.xhtml (defaults to true for EPUB 3). */
   includeNavDoc?: boolean;
   /** OPF media-type for the ncx item. */
   ncxMediaType?: string;
@@ -59,19 +61,24 @@ export interface EpubSpec {
   spineExtras?: string[];
 }
 
-const XHTML_PREFIX =
-  '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">\n';
+const XHTML_DECLARATION = '<?xml version="1.0" encoding="UTF-8"?>\n';
+const XHTML_ROOT =
+  '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">\n';
 
 export function xhtmlDoc(
   body: string,
   headExtras = '',
   version: EpubSpec['version'] = '3.0',
 ): string {
+  const doctype =
+    version === '2.0'
+      ? '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">\n'
+      : '<!DOCTYPE html>\n';
   const encodingMeta =
     version === '2.0'
       ? '<meta http-equiv="Content-Type" content="application/xhtml+xml; charset=utf-8"/>'
       : '<meta charset="utf-8"/>';
-  return `${XHTML_PREFIX}<head>${headExtras}${encodingMeta}</head>\n<body>\n${body}\n</body>\n</html>`;
+  return `${XHTML_DECLARATION}${doctype}${XHTML_ROOT}<head>${headExtras}${encodingMeta}</head>\n<body>\n${body}\n</body>\n</html>`;
 }
 
 export const CONTAINER_NAMESPACE = 'urn:oasis:names:tc:opendocument:xmlns:container';
@@ -95,7 +102,8 @@ export function opfXml(spec: EpubSpec, _opfPath: string): string {
     })
     .join('\n');
   const autoItems: string[] = [];
-  if (spec.includeNavDoc) {
+  const includeNavDoc = spec.includeNavDoc ?? spec.version === '3.0';
+  if (includeNavDoc) {
     autoItems.push(
       '    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>',
     );
@@ -116,8 +124,10 @@ export function opfXml(spec: EpubSpec, _opfPath: string): string {
   ].join('\n');
   const spine = spec.chapters
     .map((_ch, i) => {
-      const props = spec.spineProperties?.[`ch${i + 1}`];
-      return `    <itemref idref="ch${i + 1}"${props ? ` properties="${props}"` : ''}/>`;
+      const id = `ch${i + 1}`;
+      const props = spec.spineProperties?.[id];
+      const mediaOverlay = spec.spineMediaOverlays?.[id];
+      return `    <itemref idref="${id}"${props ? ` properties="${props}"` : ''}${mediaOverlay ? ` media-overlay="${mediaOverlay}"` : ''}/>`;
     })
     .join('\n');
   const metadata = [
@@ -154,15 +164,31 @@ export function navDocXml(spec: EpubSpec): string {
 }
 
 /** Assemble a complete EPUB archive from a spec. Deterministic file order. */
-export function buildEpubFromSpec(spec: EpubSpec): Uint8Array {
+export function buildEpubFromSpec(
+  spec: EpubSpec,
+  archiveOptions: { includeMimetype?: boolean; mimetypeFirst?: boolean } = {},
+): Uint8Array {
   const rootfiles = spec.rootfiles?.length
     ? spec.rootfiles
     : [{ fullPath: 'OEBPS/content.opf', mediaType: 'application/oebps-package+xml' }];
-
-  const files: ZipEntry[] = [
-    { name: 'mimetype', data: new TextEncoder().encode('application/epub+zip'), method: 0 },
-    { name: 'META-INF/container.xml', data: new TextEncoder().encode(containerXml(rootfiles)) },
-  ];
+  const mimetypeEntry: ZipEntry = {
+    name: 'mimetype',
+    data: new TextEncoder().encode('application/epub+zip'),
+    method: 0,
+  };
+  const containerEntry: ZipEntry = {
+    name: 'META-INF/container.xml',
+    data: new TextEncoder().encode(containerXml(rootfiles)),
+  };
+  const files: ZipEntry[] = [];
+  if (archiveOptions.mimetypeFirst === false) {
+    files.push(containerEntry);
+    if (archiveOptions.includeMimetype !== false) files.push(mimetypeEntry);
+  } else {
+    if (archiveOptions.includeMimetype !== false) files.push(mimetypeEntry);
+    files.push(containerEntry);
+  }
+  const includeNavDoc = spec.includeNavDoc ?? spec.version === '3.0';
 
   if (spec.encryptionXml !== undefined && spec.encryptionXml !== null) {
     files.push({
@@ -198,7 +224,7 @@ export function buildEpubFromSpec(spec: EpubSpec): Uint8Array {
         data: new TextEncoder().encode(ncxXml(packageSpec)),
       });
     }
-    if (spec.includeNavDoc) {
+    if (includeNavDoc) {
       addFile({
         name: `${rootDirectory}nav.xhtml`,
         data: new TextEncoder().encode(navDocXml(packageSpec)),

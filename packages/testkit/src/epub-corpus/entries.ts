@@ -4,14 +4,7 @@
  * file stays under the repo's 500-LOC cap.
  */
 import { buildZip } from './zip';
-import {
-  buildEpubFromSpec,
-  chapterBody,
-  containerXml,
-  opfXml,
-  xhtmlDoc,
-  type EpubSpec,
-} from './generate';
+import { buildEpubFromSpec, chapterBody, containerXml, xhtmlDoc, type EpubSpec } from './generate';
 import { generateMinimalTtf, generatePng, generateWav, prng } from './resources';
 import {
   scriptedBody,
@@ -68,9 +61,9 @@ function specWithBody(
 const MEDIA_OVERLAY_SMIL = `<?xml version="1.0" encoding="UTF-8"?>
 <smil xmlns="http://www.w3.org/ns/SMIL" version="3.0">
   <body>
-    <seq id="overlay1" epub:type="media-overlay" xmlns:epub="http://www.idpf.org/2007/ops">
-      <par><text src="chapter1.xhtml#p1"/><audio src="media/audio.wav"/></par>
-      <par><text src="chapter1.xhtml#p2"/><audio src="media/audio.wav"/></par>
+    <seq id="overlay1" epub:type="media-overlay" epub:textref="../chapter1.xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+      <par><text src="../chapter1.xhtml#p1"/><audio src="audio.wav"/></par>
+      <par><text src="../chapter1.xhtml#p2"/><audio src="audio.wav"/></par>
     </seq>
   </body>
 </smil>`;
@@ -113,10 +106,9 @@ function malformedBody(): string {
 }
 
 function rtlVerticalSpec(): EpubSpec {
-  const style = '.vertical{writing-mode:vertical-rl;height:8rem}.rtl{direction:rtl}';
+  const style = '.vertical{writing-mode:vertical-rl;height:8rem}';
   const body =
-    '<p class="vertical" lang="ja">縦書きのテスト。</p>\n' +
-    '<p class="rtl" dir="rtl" lang="ar">نص تجريبي</p>';
+    '<p class="vertical" lang="ja">縦書きのテスト。</p>\n' + '<p dir="rtl" lang="ar">نص تجريبي</p>';
   return {
     version: '3.0',
     title: 'RTL Vertical',
@@ -157,7 +149,6 @@ function svgContentSpec(): EpubSpec {
         id: 'vector-svg',
         href: 'vector.svg',
         mediaType: 'image/svg+xml',
-        properties: 'svg',
         data: new TextEncoder().encode(
           '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="green"/></svg>',
         ),
@@ -234,7 +225,7 @@ function mediaOverlaySpec(): EpubSpec {
       },
       { id: 'audio-wav', href: 'media/audio.wav', mediaType: 'audio/wav', data: WAV_CLIP },
     ],
-    spineProperties: { ch1: 'media-overlay' },
+    spineMediaOverlays: { ch1: 'overlay-smil' },
   };
 }
 
@@ -265,8 +256,8 @@ function fixedLayoutSpec(): EpubSpec {
     title: 'Fixed Layout',
     language: 'en',
     metadataExtras: [
-      '    <meta property="rendition:layout" content="pre-paginated"/>',
-      '    <meta property="rendition:viewport" content="1200x1600"/>',
+      '    <meta property="rendition:layout">pre-paginated</meta>',
+      '    <meta property="rendition:viewport">width=1200, height=1600</meta>',
     ],
     chapters: [1, 2].map((i) => ({
       href: `chapter${i}.xhtml`,
@@ -353,43 +344,14 @@ export function generateCorpusEntry(id: string): Uint8Array {
         { forgeDeclaredSizes: { 'OEBPS/chapter1.xhtml': { usz: 0x7fffffff } } },
       );
     case 'missing-mimetype':
-      return buildZip([
-        {
-          name: 'META-INF/container.xml',
-          data: new TextEncoder().encode(
-            containerXml([
-              { fullPath: 'OEBPS/content.opf', mediaType: 'application/oebps-package+xml' },
-            ]),
-          ),
-        },
-        {
-          name: 'OEBPS/content.opf',
-          data: new TextEncoder().encode(
-            opfXml(
-              standardSpec({ title: 'Missing Mimetype', version: '2.0', includeNcx: true }),
-              'OEBPS/content.opf',
-            ),
-          ),
-        },
-      ]);
+      return buildEpubFromSpec(
+        standardSpec({ title: 'Missing Mimetype', version: '2.0', includeNcx: true }),
+        { includeMimetype: false },
+      );
     case 'mimetype-not-first':
-      return buildZip([
-        {
-          name: 'META-INF/container.xml',
-          data: new TextEncoder().encode(
-            containerXml([
-              { fullPath: 'OEBPS/content.opf', mediaType: 'application/oebps-package+xml' },
-            ]),
-          ),
-        },
-        { name: 'mimetype', data: new TextEncoder().encode('application/epub+zip'), method: 0 },
-        {
-          name: 'OEBPS/content.opf',
-          data: new TextEncoder().encode(
-            opfXml(standardSpec({ title: 'Mimetype Not First' }), 'OEBPS/content.opf'),
-          ),
-        },
-      ]);
+      return buildEpubFromSpec(standardSpec({ title: 'Mimetype Not First' }), {
+        mimetypeFirst: false,
+      });
     case 'xxe-external-entity':
       return buildEpubFromSpec({
         version: '3.0',

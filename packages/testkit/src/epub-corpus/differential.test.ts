@@ -78,6 +78,11 @@ describe('runDifferential', () => {
     const { failures, rows } = await runDifferential(runner, [first!]);
     expect(failures).toBe(1);
     expect(rows[0]?.untriagedEpubcheckErrors).toContain('UNK-001');
+    expect(rows[0]?.epubcheckErrorDetails).toContainEqual({
+      severity: 'ERROR',
+      code: 'UNK-001',
+      message: 'untriaged',
+    });
   });
 
   it('counts runner failures as failures and reports why', async () => {
