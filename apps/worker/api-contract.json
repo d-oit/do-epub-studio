@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-30T20:19:37.903Z",
+  "generatedAt": "2026-12-02T13:39:42.822Z",
   "routes": [
     {
       "path": "/api/admin/account/mfa/passkey/:id",
@@ -6639,7 +6639,7 @@
                   "default": "en",
                   "type": "string",
                   "minLength": 2,
-                  "maxLength": 10
+                  "maxLength": 255
                 },
                 "identifier": {
                   "type": "string",
