@@ -21,8 +21,15 @@ describe('runDifferential', () => {
   });
 
   it('accepts a rejection the manifest expects and fails an unexpected one', async () => {
-    const rejectAll: DifferentialRunner = () =>
-      Promise.resolve({ safetyStatus: 'rejected', conformanceStatus: 'rejected', findings: [] });
+    let runnerCalls = 0;
+    const rejectAll: DifferentialRunner = () => {
+      runnerCalls += 1;
+      return Promise.resolve({
+        safetyStatus: 'rejected',
+        conformanceStatus: 'rejected',
+        findings: [],
+      });
+    };
     const parseable = CORPUS_ENTRIES.find((e) => e.expectedParses);
     const rejectable = CORPUS_ENTRIES.find((e) => e.expectedArchive.kind === 'reject');
     expect(parseable).toBeDefined();
@@ -36,6 +43,7 @@ describe('runDifferential', () => {
       'REJECTED-UNEXPECTED',
     );
     expect(mixed.failures).toBe(1);
+    expect(runnerCalls).toBe(1);
   });
 
   it('triages a known diff family and fails on untriaged error findings', async () => {

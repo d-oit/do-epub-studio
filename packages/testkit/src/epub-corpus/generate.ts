@@ -10,6 +10,8 @@ export interface Chapter {
   href: string;
   title: string;
   body: string;
+  /** EPUB manifest properties for this XHTML item. */
+  properties?: string;
 }
 
 export interface ExtraItem {
@@ -18,6 +20,8 @@ export interface ExtraItem {
   /** Archive path under OEBPS/. */
   href: string;
   mediaType: string;
+  /** EPUB manifest properties for this item. */
+  properties?: string;
   data: Uint8Array;
   method?: 0 | 8;
   /** Include in the OPF manifest (default true). */
@@ -58,8 +62,16 @@ export interface EpubSpec {
 const XHTML_PREFIX =
   '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">\n';
 
-export function xhtmlDoc(body: string, headExtras = ''): string {
-  return `${XHTML_PREFIX}<head>${headExtras}</head>\n<body>\n${body}\n</body>\n</html>`;
+export function xhtmlDoc(
+  body: string,
+  headExtras = '',
+  version: EpubSpec['version'] = '3.0',
+): string {
+  const encodingMeta =
+    version === '2.0'
+      ? '<meta http-equiv="Content-Type" content="application/xhtml+xml; charset=utf-8"/>'
+      : '<meta charset="utf-8"/>';
+  return `${XHTML_PREFIX}<head>${headExtras}${encodingMeta}</head>\n<body>\n${body}\n</body>\n</html>`;
 }
 
 export const CONTAINER_NAMESPACE = 'urn:oasis:names:tc:opendocument:xmlns:container';
@@ -77,9 +89,10 @@ export function opfXml(spec: EpubSpec, _opfPath: string): string {
     ? `urn:uuid:00000000-0000-0000-0000-${spec.uniqueId}`
     : 'urn:uuid:00000000-0000-0000-0000-000000000000';
   const items = spec.chapters
-    .map(
-      (ch, i) => `    <item id="ch${i + 1}" href="${ch.href}" media-type="application/xhtml+xml"/>`,
-    )
+    .map((ch, i) => {
+      const properties = ch.properties ? ` properties="${ch.properties}"` : '';
+      return `    <item id="ch${i + 1}" href="${ch.href}" media-type="application/xhtml+xml"${properties}/>`;
+    })
     .join('\n');
   const autoItems: string[] = [];
   if (spec.includeNavDoc) {
@@ -95,7 +108,10 @@ export function opfXml(spec: EpubSpec, _opfPath: string): string {
     ...autoItems,
     ...(spec.items ?? [])
       .filter((it) => it.includeInManifest !== false)
-      .map((it) => `    <item id="${it.id}" href="${it.href}" media-type="${it.mediaType}"/>`),
+      .map((it) => {
+        const properties = it.properties ? ` properties="${it.properties}"` : '';
+        return `    <item id="${it.id}" href="${it.href}" media-type="${it.mediaType}"${properties}/>`;
+      }),
     ...(spec.manifestExtras ?? []),
   ].join('\n');
   const spine = spec.chapters
@@ -108,6 +124,9 @@ export function opfXml(spec: EpubSpec, _opfPath: string): string {
     `    <dc:identifier id="${uniqueId}">${identifierValue}</dc:identifier>`,
     `    <dc:title>${spec.title}</dc:title>`,
     `    <dc:language>${spec.language}</dc:language>`,
+    ...(spec.version === '3.0'
+      ? ['    <meta property="dcterms:modified">2024-01-01T00:00:00Z</meta>']
+      : []),
     ...(spec.metadataExtras ?? []),
   ].join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="${spec.version}" unique-identifier="${uniqueId}"${spec.direction ? ` dir="${spec.direction}"` : ''}>\n  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">\n${metadata}\n  </metadata>\n  <manifest>\n${itemLines}\n  </manifest>\n  <spine${spec.includeNcx ? ' toc="ncx"' : ''}>\n${spine}\n${spec.spineExtras?.join('\n') ?? ''}\n  </spine>\n</package>`;
@@ -130,6 +149,7 @@ export function navDocXml(spec: EpubSpec): string {
   return xhtmlDoc(
     `<nav epub:type="toc"><h1>Table of Contents</h1><ol>\n${links}\n    </ol></nav>`,
     '<title>Navigation</title>',
+    spec.version,
   );
 }
 

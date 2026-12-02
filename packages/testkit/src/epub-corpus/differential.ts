@@ -40,6 +40,7 @@ export interface DifferentialRow {
   triaged: string[];
   untriagedEpubcheckErrors: string[];
   epubcheckErrors: string[];
+  epubcheckErrorDetails: RunnerFinding[];
   expectedErrors: string[];
 }
 
@@ -87,6 +88,24 @@ export async function runDifferential(
   // misconfigured jar reads as a clean pass.
   const runnerFailures: RunnerFailure[] = [];
   for (const entry of entries) {
+    const expectedErrors = entry.expectedDiagnostics
+      .filter((d) => d.severity === 'error')
+      .map((d) => d.code);
+    if (entry.expectedArchive.kind === 'reject') {
+      // Rejected archives never reach EPUBCheck; avoid parsing malformed or
+      // adversarial ZIPs in the external validator.
+      rows.push({
+        fixture: entry.id,
+        verdict: 'rejected-as-expected',
+        triaged: [],
+        untriagedEpubcheckErrors: [],
+        epubcheckErrors: [],
+        epubcheckErrorDetails: [],
+        expectedErrors,
+      });
+      continue;
+    }
+
     const bytes = generateCorpusEntry(entry.id);
     let result;
     try {
@@ -100,32 +119,25 @@ export async function runDifferential(
       continue;
     }
     if (result.safetyStatus === 'rejected') {
-      // Archive-level rejection before EPUBCheck — matches our expectedArchive
-      // when the manifest says reject. This is an expected pipeline gate, not
-      // a "disagreement" with EPUBCheck.
-      const expectsReject = entry.expectedArchive.kind === 'reject';
       rows.push({
         fixture: entry.id,
-        verdict: expectsReject ? 'rejected-as-expected' : 'REJECTED-UNEXPECTED',
+        verdict: 'REJECTED-UNEXPECTED',
         triaged: [],
         untriagedEpubcheckErrors: [],
         epubcheckErrors: [],
-        expectedErrors: entry.expectedDiagnostics
-          .filter((d) => d.severity === 'error')
-          .map((d) => d.code),
+        epubcheckErrorDetails: [],
+        expectedErrors,
       });
-      if (!expectsReject) failures += 1;
+      failures += 1;
       continue;
     }
 
-    const errors = result.findings
-      .filter((f) => f.severity === 'ERROR' || f.severity === 'FATAL')
-      .map((f) => f.code);
+    const errorFindings = result.findings.filter(
+      (f) => f.severity === 'ERROR' || f.severity === 'FATAL',
+    );
+    const errors = errorFindings.map((f) => f.code);
     const mined = triaged.get(entry.id) ?? new Set();
     const untriaged = errors.filter((code) => !mined.has(code));
-    const expectedErrors = entry.expectedDiagnostics
-      .filter((d) => d.severity === 'error')
-      .map((d) => d.code);
 
     rows.push({
       fixture: entry.id,
@@ -133,6 +145,7 @@ export async function runDifferential(
       untriagedEpubcheckErrors: untriaged,
       triaged: errors.filter((code) => mined.has(code)),
       epubcheckErrors: errors,
+      epubcheckErrorDetails: errorFindings,
       expectedErrors,
     });
     if (untriaged.length > 0) failures += 1;

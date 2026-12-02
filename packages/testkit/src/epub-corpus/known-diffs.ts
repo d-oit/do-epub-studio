@@ -113,42 +113,6 @@ export const KNOWN_DIFFS: readonly KnownDiff[] = [
     verified: false,
   },
   {
-    fixtureId: 'zip-bomb-ratio',
-    epubcheckCode: 'RSC-017',
-    scope: 'fixture-hidden',
-    expectation: 'Archive-level rejection via compression-ratio guard (before any EPUB parsing).',
-    rationale:
-      'EPUBCheck will refuse or hang on the inflated bomb; our validator rejects at the ratio gate first. The “disagreement” is ordering/mechanism, not outcome: both decline the input.',
-    verified: false,
-  },
-  {
-    fixtureId: 'malformed-zip-truncated',
-    epubcheckCode: 'RSC-017',
-    scope: 'fixture-hidden',
-    expectation: 'Archive-level rejection as corrupt.',
-    rationale:
-      'EPUBCheck also rejects the package; we reject earlier in the pipeline. Same outcome, earlier gate.',
-    verified: false,
-  },
-  {
-    fixtureId: 'malformed-zip-declared-size',
-    epubcheckCode: 'RSC-017',
-    scope: 'fixture-hidden',
-    expectation: 'Archive-level rejection as corrupt (declared size mismatch).',
-    rationale:
-      'EPUBCheck reports a ZIP structural error; we reject at validation. Same outcome, earlier gate.',
-    verified: false,
-  },
-  {
-    fixtureId: 'malformed-zip-traversal',
-    epubcheckCode: 'RSC-017',
-    scope: 'fixture-hidden',
-    expectation: 'Archive-level rejection via path-traversal guard.',
-    rationale:
-      'EPUBCheck does not model path traversal in entry names (it may extract into a sandbox). Our validator rejects — a stricter-than-conformance security gate.',
-    verified: false,
-  },
-  {
     fixtureId: 'oversized-resource',
     epubcheckCode: 'RSC-017',
     scope: 'fixture-hidden',
