@@ -55,5 +55,6 @@ module.exports = {
     'body-max-line-length': [0],
     'footer-max-line-length': [0],
     'header-trim': [0],
+    'header-breaking-change': [0],
   },
 };
