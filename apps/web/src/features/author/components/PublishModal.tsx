@@ -64,7 +64,7 @@ export function PublishModal({
   const [advisoryError, setAdvisoryError] = useState(false);
 
   useEffect(() => {
-    if (!isOpen || !bookId) return;
+    if (!isOpen || !bookId || publishResult) return;
     let cancelled = false;
     setAdvisory(null);
     setAdvisoryError(false);
@@ -80,7 +80,7 @@ export function PublishModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, bookId, sessionToken]);
+  }, [isOpen, bookId, sessionToken, publishResult]);
 
   const publishedAdvisory = publishResult?.accessibilityAdvisory ?? null;
 
