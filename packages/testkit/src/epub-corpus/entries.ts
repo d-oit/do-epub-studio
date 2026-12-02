@@ -224,7 +224,13 @@ function mediaOverlaySpec(): EpubSpec {
         mediaType: 'application/smil+xml',
         data: new TextEncoder().encode(MEDIA_OVERLAY_SMIL),
       },
-      { id: 'audio-mp3', href: 'media/audio.mp3', mediaType: 'audio/mpeg', data: MP3_CLIP },
+      {
+        id: 'audio-mp3',
+        href: 'media/audio.mp3',
+        mediaType: 'audio/mpeg',
+        data: MP3_CLIP,
+        method: 0,
+      },
     ],
   };
 }
