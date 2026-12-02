@@ -4,6 +4,7 @@ import {
   type AuthorContentElementNode,
   type AuthorContentNode,
 } from '../author-content';
+import { isValidLanguageTag } from './annotation-export-validate';
 import { escapeXml } from './serializer';
 
 export type AuthorAccessibilityAdvisoryCode =
@@ -47,7 +48,6 @@ export interface AuthorAccessibilityAuditResult {
   readonly pageBreaks: readonly AuthorPageBreakTarget[];
 }
 
-const BCP47_LANGUAGE_RE = /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,3}$/;
 const HEADING_LEVELS: Record<string, number> = {
   h1: 1,
   h2: 2,
@@ -133,7 +133,7 @@ export function auditAuthorPublicationAccessibility(
   let headingSkips = 0;
   let emptyLinks = 0;
 
-  if (!publication.language || !BCP47_LANGUAGE_RE.test(publication.language.trim())) {
+  if (!publication.language || !isValidLanguageTag(publication.language.trim())) {
     advisories.push({
       code: 'missing-language',
       severity: 'warning',

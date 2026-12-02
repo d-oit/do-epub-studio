@@ -180,6 +180,54 @@ describe('born-accessible EPUB 3 authoring (#1543)', () => {
     expect(opfXml).not.toContain('pageNavigation');
   });
 
+  it.each([
+    'zh-Hant-TW',
+    'en-u-ca-gregory',
+    'en-x-private',
+    'x-private',
+    'i-klingon',
+    'zh-cmn-Hans-CN',
+    'en-GB-oed',
+    'en-a-foo-b-bar-x-baz',
+  ])('does not warn for valid BCP 47 language tag %s', (language) => {
+    const audit = auditAuthorPublicationAccessibility({
+      title: 'Localized Draft',
+      creators: ['Author'],
+      language,
+      stylesheetAssetIds: [],
+      chapters: [
+        {
+          id: 'ch-1',
+          title: 'One',
+          order: 0,
+          contentHtml: '<p>Text</p>',
+        },
+      ],
+    });
+    expect(audit.advisories.map((item) => item.code)).not.toContain('missing-language');
+  });
+
+  it.each(['en-u', 'en-x', 'en--US', 'en-a-foo-a-bar'])(
+    'flags malformed BCP 47 language tag %s',
+    (language) => {
+      const audit = auditAuthorPublicationAccessibility({
+        title: 'Localized Draft',
+        creators: ['Author'],
+        language,
+        stylesheetAssetIds: [],
+        chapters: [
+          {
+            id: 'ch-1',
+            title: 'One',
+            order: 0,
+            contentHtml: '<p>Text</p>',
+          },
+        ],
+      });
+      expect(audit.advisories.map((item) => item.code)).toContain('missing-language');
+    },
+  );
+
   it('flags missing BCP 47 language and missing pageBreakSource when page breaks exist', () => {
     const publication: AuthorPublication = {
       title: 'Paged Draft',

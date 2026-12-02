@@ -22,6 +22,14 @@ describe('AuthorPublicationSchema', () => {
     expect(result.language).toBe('en');
     expect(result.stylesheetAssetIds).toEqual([]);
   });
+  it('accepts long BCP 47 language tags and trims surrounding whitespace', () => {
+    const result = AuthorPublicationSchema.parse({
+      ...basePublication,
+      language: '  en-u-ca-gregory-x-private  ',
+    });
+
+    expect(result.language).toBe('en-u-ca-gregory-x-private');
+  });
 
   it('rejects duplicate chapter ids, chapter orders, and stylesheet assets', () => {
     const chapter = basePublication.chapters[0];

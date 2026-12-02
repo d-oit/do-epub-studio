@@ -73,7 +73,7 @@ export const AuthorPublicationSchema = z
   .object({
     title: z.string().trim().min(1).max(500),
     creators: z.array(z.string().trim().min(1).max(255)).min(1).max(20).default(['Anonymous']),
-    language: z.string().min(2).max(10).default('en'),
+    language: z.string().trim().min(2).max(255).default('en'),
     identifier: z.string().trim().min(1).max(255).optional(),
     description: z.string().max(5000).optional(),
     publisher: z.string().max(255).optional(),
