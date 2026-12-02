@@ -67,6 +67,7 @@ const HOOK_DIVERGENT_RULES = [
   'body-max-line-length',
   'footer-max-line-length',
   'header-trim',
+  'header-breaking-change',
 ];
 
 describe('commitlint.config.cjs mirrors scripts/lib/commit-types.sh (ADR-279)', () => {
