@@ -14,6 +14,14 @@ env:
   TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
 
 concurrency:
+  # Keyed by tag/ref name (do-harness parity, issue #1525): a v* tag push and
+  # a recovery dispatch for the same tag land in the same group so they can
+  # never race over one GitHub Release. `cancel-in-progress` stays false for
+  # an in-flight release. Harness also sets `queue: max` so a recovery
+  # dispatch waits behind a pending run instead of superseding it; that key is
+  # rejected by the actionlint version pinned in scripts/validate-workflows.sh
+  # (1.6.26), so it is deliberately not adopted here until actionlint is
+  # upgraded — see plans/316-goap-harness-release-governance.md.
   group: ${{ github.workflow }}-${{ github.ref_name }}
   cancel-in-progress: false
 
@@ -563,3 +571,24 @@ jobs:
           # VITE_API_BASE_URL.
           PAGES_URL="${PAGES_URL:-https://do-epub-studio.pages.dev}"
           node scripts/deploy-smoke.mjs --base-url "$PAGES_URL" --retries 12 --expect-origin "$PAGES_URL"
+
+      - name: 'Post-publish artifact verification (do-harness parity, issue #1525)'
+        # Integrity ≠ provenance: SHA256SUMS detects corruption; the attestation
+        # check proves the artifact was built by this repository at this tag.
+        # Fail closed on either. Re-runnable: downloads into a clean temp dir
+        # and never mutates the published release.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          verify_dir="$(mktemp -d)"
+          trap 'rm -rf "$verify_dir"' EXIT
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$verify_dir" \
+            --clobber --pattern 'do-epub-studio-web.zip' --pattern 'SHA256SUMS' \
+            --pattern 'sbom.cyclonedx.json'
+          (cd "$verify_dir" && sha256sum --check --strict SHA256SUMS)
+          echo 'Checksum manifest verified against published assets.'
+          gh attestation verify "$verify_dir/do-epub-studio-web.zip" \
+            --repo "$GITHUB_REPOSITORY"
+          echo 'SLSA provenance attestation verified for the web artifact.'
