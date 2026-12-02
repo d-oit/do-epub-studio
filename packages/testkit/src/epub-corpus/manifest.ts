@@ -178,14 +178,14 @@ export const CORPUS_ENTRIES: readonly CorpusEntry[] = [
     id: 'media-overlay',
     category: 'media-annotation',
     provenance: fixtureProvenance(
-      'Generated package with a SMIL media overlay document referencing a programmatic WAV clip and spine media-overlay properties.',
+      'Generated package with a SMIL media overlay document referencing a programmatic silent MP3 clip and a content-document media-overlay manifest relation.',
     ),
     featureTags: ['media-overlay', 'smil', 'audio'],
     expectedParses: true,
     expectedArchive: { kind: 'ok' },
     expectedDiagnostics: [
       { code: 'MEDIA_OVERLAY_DECLARED', severity: 'info', path: 'OEBPS/media/overlay.smil' },
-      { code: 'AUDIO_ITEM_PRESENT', severity: 'info', path: 'OEBPS/media/audio.wav' },
+      { code: 'AUDIO_ITEM_PRESENT', severity: 'info', path: 'OEBPS/media/audio.mp3' },
     ],
     expectedMetadata: { title: 'Media Overlay', language: 'en', epubVersion: '3.0' },
     securityVerdict: { kind: 'none' },

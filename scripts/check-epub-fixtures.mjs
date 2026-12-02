@@ -91,7 +91,7 @@ async function main() {
         reports.push({
           file,
           messages: (report.messages || []).map((m) => ({
-            id: m.id,
+            id: m.ID,
             severity: m.severity,
             message: m.message,
           })),

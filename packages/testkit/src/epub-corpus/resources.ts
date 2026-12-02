@@ -1,7 +1,7 @@
 /**
  * Deterministic PRNG and programmatic embedded-resource synthesis for the
- * #1483 corpus (PNG/TTF/WAV). No vendored binaries: every byte is generated
- * from a seed at test time.
+ * #1483 corpus (PNG/TTF/WAV/MP3). No vendored binaries: all bytes are generated
+ * at test time.
  */
 import { deflateSync } from 'node:zlib';
 import { crc32 } from './zip';
@@ -10,9 +10,9 @@ import { crc32 } from './zip';
  * Deterministic EPUB fixture generators for the #1483 corpus.
  *
  * Every archive is produced from in-repo templates at test time; nothing is
- * fetched from the network and no binary blob is vendored. Embedded resources
- * (PNG, TTF, WAV) are synthesized programmatically. All generators are pure
- * functions of their inputs — a fixed seed yields byte-identical output.
+ * fetched from the network and no binary blob is vendored.
+ * Embedded resources (PNG, TTF, WAV, MP3) are synthesized programmatically.
+ * Every generator is deterministic; repeated inputs yield identical data.
  */
 
 // ---------------------------------------------------------------------------
@@ -273,6 +273,20 @@ export function generateWav(samples = 2000): Uint8Array {
     buf.writeInt16LE(v, 44 + i * 2);
   }
   return Uint8Array.from(buf);
+}
+
+/** Small deterministic MPEG-1 Layer III sample for EPUB Media Overlays. */
+export function generateSilentMp3(frameCount = 38): Uint8Array {
+  const frameLength = 417;
+  const buffer = new Uint8Array(frameLength * frameCount);
+  for (let i = 0; i < frameCount; i++) {
+    const offset = i * frameLength;
+    buffer[offset] = 0xff;
+    buffer[offset + 1] = 0xfb;
+    buffer[offset + 2] = 0x90;
+    buffer[offset + 3] = 0x64;
+  }
+  return buffer;
 }
 
 // ---------------------------------------------------------------------------
