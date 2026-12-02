@@ -3,6 +3,7 @@ import { parseAuthorContent } from '../author-content';
 import { sanitizeAuthorStylesheet } from '../author-styles';
 import { buildZip, type ZipEntry } from './zip';
 import { escapeXml, sanitizeChapterXhtml } from './serializer';
+import { accessibilityMetaXml, landmarksNavXml } from './accessibility-metadata';
 
 export interface PackagedAsset {
   id: string;
@@ -302,6 +303,7 @@ function createPackageEntries(
       ? `<dc:description>${escapeXml(publication.description)}</dc:description>`
       : null,
     publication.rights ? `<dc:rights>${escapeXml(publication.rights)}</dc:rights>` : null,
+    ...accessibilityMetaXml(publication.accessibility),
   ]
     .filter((value): value is string => value !== null)
     .join('\n    ');
@@ -348,6 +350,7 @@ ${stylesheetLinks}
 ${navLinks}
       </ol>
     </nav>
+${landmarksNavXml(sortedChapters)}
   </body>
 </html>`;
 

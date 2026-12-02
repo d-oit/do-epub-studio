@@ -42,6 +42,12 @@ export const authorRoutes: ApiContractEntry[] = [
     statusCodes: [200, 201],
   },
   {
+    path: '/api/author/books/:id/accessibility-advisory',
+    method: 'GET',
+    auth: 'author',
+    statusCodes: [200],
+  },
+  {
     path: '/api/author/books/:id/assets',
     method: 'GET',
     auth: 'author',

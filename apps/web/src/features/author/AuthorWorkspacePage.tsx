@@ -405,6 +405,8 @@ export function AuthorWorkspacePage() {
           setPublishError(null);
         }}
         publication={publication}
+        bookId={bookId}
+        sessionToken={sessionToken}
         publishResult={publishResult}
         publishError={publishError}
         isPublishing={isPublishing}

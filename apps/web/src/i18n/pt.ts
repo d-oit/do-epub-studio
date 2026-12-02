@@ -3,6 +3,40 @@ import { APP_NAME } from '../config/app-identity';
 
 export const pt: Record<TranslationKeys, TranslationValue> = {
   ...en,
+  'author.metadata.accessibility.section':
+    'Acessibilidade (metadados de descoberta EPUB Accessibility 1.1)',
+  'author.metadata.accessibility.hint':
+    'Declare como os leitores podem perceber e usar este livro. Declare apenas valores verificados; metadados de descoberta são uma afirmação, não um veredito automático.',
+  'author.metadata.accessibility.accessModes': 'Modos de acesso',
+  'author.metadata.accessibility.hazards': 'Riscos potenciais',
+  'author.metadata.accessibility.features': 'Recursos de acessibilidade',
+  'author.metadata.accessibility.summary': 'Resumo de acessibilidade',
+  'author.metadata.accessibility.conformance': 'Declaração de conformidade (opcional)',
+  'author.metadata.accessibility.conformanceHint':
+    'Só declare conformidade quando uma revisão documentada a sustentar. Isto é evidência de uma autodeclaração, não uma certificação.',
+  'author.metadata.accessibility.claim': 'Declaração de conformidade',
+  'author.metadata.accessibility.claimPlaceholder': 'EPUB Accessibility 1.1 - WCAG 2.1 Nível AA',
+  'author.metadata.accessibility.certifiedBy': 'Certificado por',
+  'author.metadata.accessibility.evidence': 'Nota de evidência',
+  'author.metadata.accessibility.evidenceHint':
+    'Registe o que foi revisto e como (ferramentas, conteúdo amostrado, data). Declarações sem evidência não devem ser publicadas (ADR-1017).',
+  'author.advisory.missingAlt': 'Uma imagem não tem texto alternativo.',
+  'author.advisory.headingSkip': 'Os níveis de títulos saltam um nível num capítulo.',
+  'author.advisory.missingAccessModes':
+    'Não há modos de acesso declarados (requisito de descoberta do EPUB Accessibility 1.1).',
+  'author.advisory.missingFeatures':
+    'Não há recursos de acessibilidade declarados (requisito de descoberta do EPUB Accessibility 1.1).',
+  'author.advisory.missingHazards':
+    'Não há valores de risco declarados (requisito de descoberta do EPUB Accessibility 1.1).',
+  'author.advisory.missingSummary': 'Não há resumo de acessibilidade declarado (recomendado).',
+  'author.advisory.unbackedConformance':
+    'Uma declaração de conformidade foi feita sem evidência registada.',
+  'author.publish.advisoryTitle': 'Aviso de acessibilidade',
+  'author.publish.advisoryClear':
+    'As verificações de aviso não detetaram problemas de acessibilidade.',
+  'author.publish.advisoryUnavailable': 'Não foi possível carregar o aviso de acessibilidade.',
+  'author.publish.advisoryDisclaimer':
+    'Apenas verificações de aviso. Isto não é uma certificação de acessibilidade; veja a política de evidência em ADR-1017.',
   'app.title': APP_NAME,
   'app.versionLabel': 'Versão',
   'ui.showPassword': 'Mostrar senha',

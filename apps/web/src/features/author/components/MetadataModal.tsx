@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { AuthorAssetMetadata, AuthorPublication } from '@do-epub-studio/shared';
 import { Button, Modal } from '../../../components/ui';
 import { useTranslation } from '../../../hooks/useTranslation';
+import { MetadataAccessibilitySection } from './MetadataAccessibilitySection';
 
 interface MetadataModalProps {
   isOpen: boolean;
@@ -164,6 +165,10 @@ export function MetadataModal({
               ))}
           </select>
         </div>
+        <MetadataAccessibilitySection
+          accessibility={draftPublication.accessibility}
+          onChange={(accessibility) => updateDraft({ accessibility })}
+        />
         <div className="flex justify-end pt-2">
           <Button type="button" onClick={saveAndClose} className="min-h-11">
             {t('author.metadata.done')}

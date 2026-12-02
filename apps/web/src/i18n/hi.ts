@@ -3,6 +3,37 @@ import { APP_NAME } from '../config/app-identity';
 
 export const hi: Record<TranslationKeys, TranslationValue> = {
   ...en,
+  'author.metadata.accessibility.section': 'सुगम्यता (EPUB Accessibility 1.1 खोज मेटाडेटा)',
+  'author.metadata.accessibility.hint':
+    'बताएँ कि पाठक इस पुस्तक को कैसे देख/सुन और उपयोग कर सकते हैं। केवल सत्यापित मान घोषित करें; खोज मेटाडेटा एक दावा है, स्वचालित निर्णय नहीं।',
+  'author.metadata.accessibility.accessModes': 'पहुँच मोड',
+  'author.metadata.accessibility.hazards': 'संभावित खतरे',
+  'author.metadata.accessibility.features': 'सुगम्यता सुविधाएँ',
+  'author.metadata.accessibility.summary': 'सुगम्यता सारांश',
+  'author.metadata.accessibility.conformance': 'अनुरूपता दावा (वैकल्पिक)',
+  'author.metadata.accessibility.conformanceHint':
+    'अनुरूपता दावा केवल तब करें जब कोई दर्ज समीक्षा उसे समर्थन दे। यह स्व-घोषणा का प्रमाण है, प्रमाणीकरण नहीं।',
+  'author.metadata.accessibility.claim': 'अनुरूपता दावा',
+  'author.metadata.accessibility.claimPlaceholder': 'EPUB Accessibility 1.1 - WCAG 2.1 स्तर AA',
+  'author.metadata.accessibility.certifiedBy': 'प्रमाणिकर्ता',
+  'author.metadata.accessibility.evidence': 'प्रमाण टिप्पणी',
+  'author.metadata.accessibility.evidenceHint':
+    'दर्ज करें कि क्या और कैसे समीक्षित हुआ (उपकरण, नमूना सामग्री, दिनांक)। प्रमाण के बिना दावे प्रकाशित न करें (ADR-1017)।',
+  'author.advisory.missingAlt': 'एक चित्र में वैकल्पिक पाठ नहीं है।',
+  'author.advisory.headingSkip': 'किसी अध्याय में शीर्षक स्तर एक स्तर छोड़ देते हैं।',
+  'author.advisory.missingAccessModes':
+    'कोई पहुँच मोड घोषित नहीं है (EPUB Accessibility 1.1 खोज के लिए आवश्यक)।',
+  'author.advisory.missingFeatures':
+    'कोई सुगम्यता सुविधा घोषित नहीं है (EPUB Accessibility 1.1 खोज के लिए आवश्यक)।',
+  'author.advisory.missingHazards':
+    'कोई खतरा मान घोषित नहीं है (EPUB Accessibility 1.1 खोज के लिए आवश्यक)।',
+  'author.advisory.missingSummary': 'कोई सुगम्यता सारांश घोषित नहीं है (अनुशंसित)।',
+  'author.advisory.unbackedConformance': 'अनुरूपता दावा बिना दर्ज प्रमाण के घोषित किया गया है।',
+  'author.publish.advisoryTitle': 'सुगम्यता सलाह',
+  'author.publish.advisoryClear': 'सलाह जाँचों में कोई सुगम्यता समस्या नहीं मिली।',
+  'author.publish.advisoryUnavailable': 'सुगम्यता सलाह लोड नहीं हो सकी।',
+  'author.publish.advisoryDisclaimer':
+    'केवल सलाह जाँचें। यह सुगम्यता प्रमाणन नहीं है; ADR-1017 में प्रमाण नीति देखें।',
   'app.title': APP_NAME,
   'app.versionLabel': 'संस्करण',
   'ui.showPassword': 'पासवर्ड दिखाएं',

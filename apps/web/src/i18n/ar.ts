@@ -3,6 +3,36 @@ import { APP_NAME } from '../config/app-identity';
 
 export const ar: Record<TranslationKeys, TranslationValue> = {
   ...en,
+  'author.metadata.accessibility.section': 'إمكانية الوصول (بيانات اكتشاف EPUB Accessibility 1.1)',
+  'author.metadata.accessibility.hint':
+    'صرّح بكيفية إدراك القراء لهذا الكتاب واستخدامه. لا تصرّح إلا بالقيم التي تحققت منها؛ بيانات الاكتشاف ادعاء وليست حكمًا آليًا.',
+  'author.metadata.accessibility.accessModes': 'أنماط الوصول',
+  'author.metadata.accessibility.hazards': 'المخاطر المحتملة',
+  'author.metadata.accessibility.features': 'ميزات إمكانية الوصول',
+  'author.metadata.accessibility.summary': 'ملخص إمكانية الوصول',
+  'author.metadata.accessibility.conformance': 'بيان المطابقة (اختياري)',
+  'author.metadata.accessibility.conformanceHint':
+    'لا تصرّح بالمطابقة إلا إذا ساندها فحص موثّق. هذا إثبات لإقرار ذاتي وليس شهادة.',
+  'author.metadata.accessibility.claim': 'بيان المطابقة',
+  'author.metadata.accessibility.claimPlaceholder': 'EPUB Accessibility 1.1 - WCAG 2.1 مستوى AA',
+  'author.metadata.accessibility.certifiedBy': 'شهده',
+  'author.metadata.accessibility.evidence': 'ملاحظة الإثبات',
+  'author.metadata.accessibility.evidenceHint':
+    'سجّل ما تمت مراجعته وكيف (الأدوات، المحتوى المُعايَن، التاريخ). الإقرارات دون إثبات لا يجوز نشرها (ADR-1017).',
+  'author.advisory.missingAlt': 'صورة بلا نص بديل.',
+  'author.advisory.headingSkip': 'تتخطى مستويات العناوين مستوى في فصل ما.',
+  'author.advisory.missingAccessModes':
+    'لم تُصرَّح أنماط وصول (مطلوب لاكتشاف EPUB Accessibility 1.1).',
+  'author.advisory.missingFeatures':
+    'لم تُصرَّح ميزات إمكانية وصول (مطلوب لاكتشاف EPUB Accessibility 1.1).',
+  'author.advisory.missingHazards': 'لم تُصرَّح قيم المخاطر (مطلوب لاكتشاف EPUB Accessibility 1.1).',
+  'author.advisory.missingSummary': 'لم يُصرَّح بملخص إمكانية الوصول (مستحسن).',
+  'author.advisory.unbackedConformance': 'بيان مطابقة مُصرَّح به دون إثبات موثّق.',
+  'author.publish.advisoryTitle': 'تنبيه إمكانية الوصول',
+  'author.publish.advisoryClear': 'لم تكتشف فحوص التنبيه أي مشاكل في إمكانية الوصول.',
+  'author.publish.advisoryUnavailable': 'تعذّر تحميل تنبيه إمكانية الوصول.',
+  'author.publish.advisoryDisclaimer':
+    'فحوص تنبيهية فقط. هذا ليس شهادة إمكانية وصول؛ انظر سياسة الإثبات في ADR-1017.',
   'app.title': APP_NAME,
   'app.versionLabel': 'الإصدار',
   'ui.showPassword': 'إظهار كلمة المرور',

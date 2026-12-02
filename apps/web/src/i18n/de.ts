@@ -438,6 +438,41 @@ export const de: Record<TranslationKeys, TranslationValue> = {
   'author.metadata.cover': 'Coverbild',
   'author.metadata.noCover': 'Kein Coverbild',
   'author.metadata.done': 'Fertig',
+  'author.metadata.accessibility.section':
+    'Barrierefreiheit (EPUB Accessibility 1.1 Discovery-Metadaten)',
+  'author.metadata.accessibility.hint':
+    'Geben Sie an, wie Leserinnen dieses Buch wahrnehmen und nutzen können. Deklarieren Sie nur überprüfte Werte; Discovery-Metadaten sind eine Angabe, kein automatisiertes Urteil.',
+  'author.metadata.accessibility.accessModes': 'Zugriffsarten',
+  'author.metadata.accessibility.hazards': 'Mögliche Gefahren',
+  'author.metadata.accessibility.features': 'Barrierefreiheitsfunktionen',
+  'author.metadata.accessibility.summary': 'Zusammenfassung zur Barrierefreiheit',
+  'author.metadata.accessibility.conformance': 'Konformitätserklärung (optional)',
+  'author.metadata.accessibility.conformanceHint':
+    'Deklarieren Sie eine Konformitätserklärung nur, wenn eine dokumentierte Prüfung sie stützt. Dies ist der Nachweis einer Selbsterklärung, keine Zertifizierung.',
+  'author.metadata.accessibility.claim': 'Konformitätserklärung',
+  'author.metadata.accessibility.claimPlaceholder': 'EPUB Accessibility 1.1 - WCAG 2.1 Level AA',
+  'author.metadata.accessibility.certifiedBy': 'Geprüft von',
+  'author.metadata.accessibility.evidence': 'Belegnotiz',
+  'author.metadata.accessibility.evidenceHint':
+    'Halten Sie fest, was und wie geprüft wurde (Werkzeuge, geprüfter Inhalt, Datum). Erklärungen ohne Beleg dürfen nicht veröffentlicht werden (ADR-1017).',
+  'author.advisory.missingAlt': 'Ein Bild hat keinen alternativen Text.',
+  'author.advisory.headingSkip': 'Überschriftenebenen springen in einem Kapitel eine Ebene.',
+  'author.advisory.missingAccessModes':
+    'Es sind keine Zugriffsarten deklariert (für EPUB Accessibility 1.1 Discovery erforderlich).',
+  'author.advisory.missingFeatures':
+    'Es sind keine Barrierefreiheitsfunktionen deklariert (für EPUB Accessibility 1.1 Discovery erforderlich).',
+  'author.advisory.missingHazards':
+    'Es sind keine Gefahrenwerte deklariert (für EPUB Accessibility 1.1 Discovery erforderlich).',
+  'author.advisory.missingSummary':
+    'Es ist keine Zusammenfassung zur Barrierefreiheit deklariert (empfohlen).',
+  'author.advisory.unbackedConformance':
+    'Eine Konformitätserklärung ist ohne dokumentierten Beleg deklariert.',
+  'author.publish.advisoryTitle': 'Hinweis zur Barrierefreiheit',
+  'author.publish.advisoryClear':
+    'Die Hinweisprüfungen haben keine Barrierefreiheitsprobleme erkannt.',
+  'author.publish.advisoryUnavailable': 'Der Barrierefreiheitshinweis konnte nicht geladen werden.',
+  'author.publish.advisoryDisclaimer':
+    'Nur Hinweisprüfungen. Dies ist keine Barrierefreiheitszertifizierung; siehe die Belegrichtlinie in ADR-1017.',
   'author.publishSaveError':
     'Der aktuelle Entwurf konnte nicht gespeichert werden. Behebe den Speicherfehler vor der Veröffentlichung.',
   'admin.createBookModal.uploadMode': 'Vorhandenes EPUB hochladen',

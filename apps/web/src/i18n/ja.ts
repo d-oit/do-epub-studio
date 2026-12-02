@@ -3,6 +3,38 @@ import { APP_NAME } from '../config/app-identity';
 
 export const ja: Record<TranslationKeys, TranslationValue> = {
   ...en,
+  'author.metadata.accessibility.section':
+    'アクセシビリティ（EPUB Accessibility 1.1 ディスカバリーメタデータ）',
+  'author.metadata.accessibility.hint':
+    '読者がこの本をどのように知覚・利用できるかを宣言します。検証済みの値のみを宣言してください。ディスカバリーメタデータは宣言であり、自動判定ではありません。',
+  'author.metadata.accessibility.accessModes': 'アクセスモード',
+  'author.metadata.accessibility.hazards': '潜在的な危険',
+  'author.metadata.accessibility.features': 'アクセシビリティ機能',
+  'author.metadata.accessibility.summary': 'アクセシビリティの概要',
+  'author.metadata.accessibility.conformance': '適合宣言（任意）',
+  'author.metadata.accessibility.conformanceHint':
+    '記録されたレビューが裏付ける場合のみ適合を宣言してください。これは自己宣言の証拠であり、認証ではありません。',
+  'author.metadata.accessibility.claim': '適合宣言',
+  'author.metadata.accessibility.claimPlaceholder': 'EPUB Accessibility 1.1 - WCAG 2.1 レベル AA',
+  'author.metadata.accessibility.certifiedBy': '認定者',
+  'author.metadata.accessibility.evidence': '証拠メモ',
+  'author.metadata.accessibility.evidenceHint':
+    '何をどのように確認したか（ツール、サンプル内容、日付）を記録してください。証拠のない宣言は公開してはなりません（ADR-1017）。',
+  'author.advisory.missingAlt': '代替テキストのない画像があります。',
+  'author.advisory.headingSkip': '章内で見出しレベルが1段飛ばしになっています。',
+  'author.advisory.missingAccessModes':
+    'アクセスモードが宣言されていません（EPUB Accessibility 1.1 ディスカバリーに必須）。',
+  'author.advisory.missingFeatures':
+    'アクセシビリティ機能が宣言されていません（EPUB Accessibility 1.1 ディスカバリーに必須）。',
+  'author.advisory.missingHazards':
+    '危険性の値が宣言されていません（EPUB Accessibility 1.1 ディスカバリーに必須）。',
+  'author.advisory.missingSummary': 'アクセシビリティの概要が宣言されていません（推奨）。',
+  'author.advisory.unbackedConformance': '記録された証拠のない適合宣言が存在します。',
+  'author.publish.advisoryTitle': 'アクセシビリティ勧告',
+  'author.publish.advisoryClear': '勧告チェックでアクセシビリティの問題は検出されませんでした。',
+  'author.publish.advisoryUnavailable': 'アクセシビリティ勧告を読み込めませんでした。',
+  'author.publish.advisoryDisclaimer':
+    '勧告チェックのみです。これはアクセシビリティ認証ではありません。ADR-1017 の証拠ポリシーを参照してください。',
   'app.title': APP_NAME,
   'app.versionLabel': 'バージョン',
   'ui.showPassword': 'パスワードを表示',

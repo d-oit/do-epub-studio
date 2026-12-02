@@ -3,6 +3,34 @@ import { APP_NAME } from '../config/app-identity';
 
 export const zh: Record<TranslationKeys, TranslationValue> = {
   ...en,
+  'author.metadata.accessibility.section': '无障碍（EPUB Accessibility 1.1 发现元数据）',
+  'author.metadata.accessibility.hint':
+    '声明读者可以通过哪些方式感知和使用本书。只声明已核实的值；发现元数据是声明，不是自动判定。',
+  'author.metadata.accessibility.accessModes': '访问方式',
+  'author.metadata.accessibility.hazards': '潜在风险',
+  'author.metadata.accessibility.features': '无障碍功能',
+  'author.metadata.accessibility.summary': '无障碍摘要',
+  'author.metadata.accessibility.conformance': '符合性声明（可选）',
+  'author.metadata.accessibility.conformanceHint':
+    '只有在有记录的评审支持时才声明符合性。这是自我声明的证据，不是认证。',
+  'author.metadata.accessibility.claim': '符合性声明',
+  'author.metadata.accessibility.claimPlaceholder': 'EPUB Accessibility 1.1 - WCAG 2.1 级别 AA',
+  'author.metadata.accessibility.certifiedBy': '认证方',
+  'author.metadata.accessibility.evidence': '证据说明',
+  'author.metadata.accessibility.evidenceHint':
+    '记录评审的内容和方式（工具、抽样内容、日期）。没有证据的声明不得发布（ADR-1017）。',
+  'author.advisory.missingAlt': '有图像缺少替代文本。',
+  'author.advisory.headingSkip': '某章节的标题层级出现跳级。',
+  'author.advisory.missingAccessModes': '未声明访问方式（EPUB Accessibility 1.1 发现要求）。',
+  'author.advisory.missingFeatures': '未声明无障碍功能（EPUB Accessibility 1.1 发现要求）。',
+  'author.advisory.missingHazards': '未声明风险值（EPUB Accessibility 1.1 发现要求）。',
+  'author.advisory.missingSummary': '未声明无障碍摘要（建议）。',
+  'author.advisory.unbackedConformance': '存在没有记录证据的符合性声明。',
+  'author.publish.advisoryTitle': '无障碍提示',
+  'author.publish.advisoryClear': '提示检查未发现无障碍问题。',
+  'author.publish.advisoryUnavailable': '无法加载无障碍提示。',
+  'author.publish.advisoryDisclaimer':
+    '仅为提示检查。这不是无障碍认证；请参阅 ADR-1017 中的证据政策。',
   'app.title': APP_NAME,
   'app.versionLabel': '版本',
   'ui.showPassword': '显示密码',

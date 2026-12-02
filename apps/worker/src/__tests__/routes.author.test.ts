@@ -736,5 +736,123 @@ describe('Author API routes (/api/author/*)', () => {
       expect(getSpy).toHaveBeenCalledWith('books/book-1/author-assets/asset-id/hash');
       expect(putSpy).not.toHaveBeenCalled();
     });
+
+    it('returns the accessibility advisory with the published revision', async () => {
+      mockQueryFirst
+        .mockResolvedValueOnce({ id: 'book-1', slug: 'my-book', title: 'My Book' })
+        .mockResolvedValueOnce({
+          draft_version: 2,
+          updated_at: '2026-11-08T10:00:00Z',
+          publication_json: JSON.stringify({
+            title: 'My Published Book',
+            creators: ['Author Name'],
+            language: 'en',
+            chapters: [
+              {
+                id: 'ch-1',
+                title: 'Chapter 1',
+                order: 0,
+                contentHtml: '<p>First paragraph of the published book.</p>',
+              },
+            ],
+          }),
+        })
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'revision-uuid' })
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ count: 2 });
+      env.EPUB_VALIDATION_QUEUE = {
+        send: vi.fn().mockResolvedValue(undefined),
+        sendBatch: vi.fn(),
+        metrics: vi.fn(),
+      };
+      env.BOOKS_BUCKET.put = vi.fn().mockResolvedValue(null);
+
+      const res = await app.fetch(
+        new Request('http://localhost/api/author/books/book-1/publish', {
+          method: 'POST',
+          headers: authHeaders,
+        }),
+        env,
+        makePassThroughContext(),
+      );
+
+      expect(res.status).toBe(201);
+      const json = await res.json<{
+        data: {
+          accessibilityAdvisory?: {
+            warnings: { code: string; message: string }[];
+            certification: string;
+          };
+        };
+      }>();
+      const advisory = json.data.accessibilityAdvisory;
+      expect(advisory?.certification).toBe('not-certified');
+      const codes = advisory?.warnings.map((warning) => warning.code) ?? [];
+      expect(codes).toContain('a11y.disc.accessModes');
+      expect(codes).toContain('author.advisory.missingAccessModes');
+    });
+  });
+
+  describe('GET /api/author/books/:id/accessibility-advisory', () => {
+    it('reports missing alt text and discovery metadata for the staged draft', async () => {
+      mockQueryFirst
+        .mockResolvedValueOnce({ id: 'book-1', slug: 'my-book', title: 'My Book' })
+        .mockResolvedValueOnce({
+          draft_version: 3,
+          updated_at: '2026-11-08T10:00:00Z',
+          publication_json: JSON.stringify({
+            title: 'My Draft Book',
+            creators: ['Author Name'],
+            language: 'en',
+            chapters: [
+              {
+                id: 'ch-1',
+                title: 'Chapter 1',
+                order: 0,
+                contentHtml: '<h1>Chapter 1</h1><p>Body text.</p>',
+              },
+            ],
+          }),
+        });
+      const getSpy = vi.fn();
+      const putSpy = vi.fn();
+      env.BOOKS_BUCKET.get = getSpy;
+      env.BOOKS_BUCKET.put = putSpy;
+
+      const res = await app.fetch(
+        new Request('http://localhost/api/author/books/book-1/accessibility-advisory', {
+          headers: authHeaders,
+        }),
+        env,
+        makePassThroughContext(),
+      );
+
+      expect(res.status).toBe(200);
+      const json = await res.json<{
+        ok: boolean;
+        data: { warnings: { code: string; message: string }[]; certification: string };
+      }>();
+      expect(json.ok).toBe(true);
+      expect(json.data.certification).toBe('not-certified');
+      const codes = json.data.warnings.map((warning) => warning.code);
+      expect(codes).toContain('author.advisory.missingAccessModes');
+      expect(codes).not.toContain('author.advisory.missingAlt');
+      expect(putSpy).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 when the draft does not exist', async () => {
+      mockQueryFirst.mockResolvedValue(null);
+
+      const res = await app.fetch(
+        new Request('http://localhost/api/author/books/book-1/accessibility-advisory', {
+          headers: authHeaders,
+        }),
+        env,
+        makePassThroughContext(),
+      );
+
+      expect(res.status).toBe(404);
+    });
   });
 });

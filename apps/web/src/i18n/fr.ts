@@ -436,6 +436,40 @@ export const fr: Record<TranslationKeys, TranslationValue> = {
   'author.metadata.cover': 'Image de couverture',
   'author.metadata.noCover': 'Aucune couverture',
   'author.metadata.done': 'Terminé',
+  'author.metadata.accessibility.section':
+    'Accessibilité (métadonnées de découverte EPUB Accessibility 1.1)',
+  'author.metadata.accessibility.hint':
+    'Déclarez comment les lecteurs peuvent percevoir et utiliser ce livre. Ne déclarez que des valeurs vérifiées ; les métadonnées de découverte sont une déclaration, pas un verdict automatisé.',
+  'author.metadata.accessibility.accessModes': 'Modes d’accès',
+  'author.metadata.accessibility.hazards': 'Risques potentiels',
+  'author.metadata.accessibility.features': 'Fonctionnalités d’accessibilité',
+  'author.metadata.accessibility.summary': 'Résumé d’accessibilité',
+  'author.metadata.accessibility.conformance': 'Déclaration de conformité (facultatif)',
+  'author.metadata.accessibility.conformanceHint':
+    'Ne déclarez une conformité que si un examen documenté l’appuie. C’est la preuve d’une autodéclaration, pas une certification.',
+  'author.metadata.accessibility.claim': 'Déclaration de conformité',
+  'author.metadata.accessibility.claimPlaceholder': 'EPUB Accessibility 1.1 - WCAG 2.1 Niveau AA',
+  'author.metadata.accessibility.certifiedBy': 'Certifié par',
+  'author.metadata.accessibility.evidence': 'Note de preuve',
+  'author.metadata.accessibility.evidenceHint':
+    'Consignez ce qui a été examiné et comment (outils, contenu échantillonné, date). Les déclarations sans preuve ne doivent pas être publiées (ADR-1017).',
+  'author.advisory.missingAlt': 'Une image n’a pas de texte alternatif.',
+  'author.advisory.headingSkip': 'Les niveaux de titres sautent un niveau dans un chapitre.',
+  'author.advisory.missingAccessModes':
+    'Aucun mode d’accès n’est déclaré (requis pour la découverte EPUB Accessibility 1.1).',
+  'author.advisory.missingFeatures':
+    'Aucune fonctionnalité d’accessibilité n’est déclarée (requis pour la découverte EPUB Accessibility 1.1).',
+  'author.advisory.missingHazards':
+    'Aucune valeur de risque n’est déclarée (requis pour la découverte EPUB Accessibility 1.1).',
+  'author.advisory.missingSummary': 'Aucun résumé d’accessibilité n’est déclaré (recommandé).',
+  'author.advisory.unbackedConformance':
+    'Une déclaration de conformité est déclarée sans preuve consignée.',
+  'author.publish.advisoryTitle': 'Avis d’accessibilité',
+  'author.publish.advisoryClear':
+    'Les contrôles d’avis n’ont détecté aucun problème d’accessibilité.',
+  'author.publish.advisoryUnavailable': 'L’avis d’accessibilité n’a pas pu être chargé.',
+  'author.publish.advisoryDisclaimer':
+    'Contrôles d’avis uniquement. Ceci n’est pas une certification d’accessibilité ; voir la politique de preuve dans ADR-1017.',
   'author.publishSaveError':
     'Impossible d’enregistrer le dernier brouillon. Corrigez l’erreur avant de publier.',
   'admin.createBookModal.uploadMode': 'Importer un EPUB existant',

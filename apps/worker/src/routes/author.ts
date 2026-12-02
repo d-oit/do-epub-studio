@@ -11,7 +11,7 @@ import { execute, queryFirst, transaction } from '../db/client';
 import { authorAuth } from '../middleware/auth';
 import { NotFoundError, ConflictError, ValidationError } from '../lib/http-errors';
 import { logAudit } from '../audit';
-import { handlePublishManuscript } from './author-publish';
+import { handlePublishManuscript, handleAccessibilityAdvisory } from './author-publish';
 import { publicationAssetRequirements } from '../lib/author-publication-assets';
 
 export const authorRouter = new Hono<{
@@ -343,3 +343,9 @@ authorRouter.put(
  * validates archive safety, stores in R2, creates an immutable revision, and enqueues EPUBCheck.
  */
 authorRouter.post('/books/:id/publish', authorAuth, handlePublishManuscript);
+
+/**
+ * GET /api/author/books/:id/accessibility-advisory
+ * Pre-publish accessibility advisory for the staged draft (read-only).
+ */
+authorRouter.get('/books/:id/accessibility-advisory', authorAuth, handleAccessibilityAdvisory);

@@ -1,5 +1,91 @@
 import { z } from 'zod';
 
+/**
+ * EPUB Accessibility 1.1 discovery vocabularies (§2.2), mirrored from
+ * `packages/reader-core/src/epub-accessibility-vocab.ts` — the boundary
+ * contract for author-declared claims. Values are schema.org terms the
+ * accessibility assessor recognizes.
+ */
+export const ACCESS_MODE_VOCABULARY = ['textual', 'visual', 'auditory', 'tactile'] as const;
+
+export const ACCESSIBILITY_HAZARD_VOCABULARY = [
+  'none',
+  'flashing',
+  'sound',
+  'motion',
+  'unknown',
+] as const;
+
+export const ACCESSIBILITY_FEATURE_VOCABULARY = [
+  'alternativeText',
+  'annotations',
+  'audioDescription',
+  'braille',
+  'captions',
+  'chemML',
+  'describedMath',
+  'displayTransformability',
+  'highContrastDisplay',
+  'index',
+  'largePrint',
+  'latex',
+  'longDescription',
+  'mathML',
+  'noMultiPageRead',
+  'printPageNumbers',
+  'readingOrder',
+  'rubyAnnotations',
+  'signLanguage',
+  'structuralNavigation',
+  'synchronizedAudioText',
+  'tableOfContents',
+  'tactileGraphic',
+  'taggedPDF',
+  'timingControl',
+  'transcript',
+  'ttmlMarkup',
+  'unlocked',
+] as const;
+
+/** ADR-1017: claims are evidence-scoped — a conformance claim without a recorded evidence note must not be published. */
+export const AuthorAccessibilityConformanceSchema = z.object({
+  claim: z
+    .string()
+    .trim()
+    .regex(/^EPUB\s+Accessibility\s+\d+(?:\.\d+)*\s-\sWCAG\s+\d+\.\d+\s+Level\s+(?:A|AA|AAA)$/, {
+      message:
+        'Conformance claim must match "EPUB Accessibility <version> - WCAG <version> Level <A|AA|AAA>"',
+    }),
+  certifiedBy: z.string().trim().min(1).max(255),
+  certifierCredential: z.string().trim().max(500).optional(),
+  certifierReport: z.string().trim().url().max(2000).optional(),
+  evidence: z.string().trim().min(1).max(2000),
+});
+
+export type AuthorAccessibilityConformance = z.infer<typeof AuthorAccessibilityConformanceSchema>;
+
+export const AuthorAccessibilityMetadataSchema = z.object({
+  accessModes: z.array(z.enum(ACCESS_MODE_VOCABULARY)).max(4).default([]),
+  /** Each entry is one `schema:accessModeSufficient` set, e.g. `"textual"` or `"textual;visual"`. */
+  sufficientAccessModes: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1)
+        .max(100)
+        .regex(/^[a-z]+(?:;[a-z]+)*$/),
+    )
+    .max(10)
+    .default([]),
+  features: z.array(z.enum(ACCESSIBILITY_FEATURE_VOCABULARY)).max(30).default([]),
+  hazards: z.array(z.enum(ACCESSIBILITY_HAZARD_VOCABULARY)).max(5).default([]),
+  summary: z.string().trim().max(2000).optional(),
+  conformance: AuthorAccessibilityConformanceSchema.optional(),
+});
+
+export type AuthorAccessibilityMetadata = z.infer<typeof AuthorAccessibilityMetadataSchema>;
+
 export const ChapterDraftSchema = z.object({
   id: z
     .string()
@@ -26,6 +112,7 @@ export const AuthorPublicationSchema = z
     rights: z.string().max(500).optional(),
     coverImageAssetId: z.string().uuid().nullable().optional(),
     stylesheetAssetIds: z.array(z.string().uuid()).max(20).default([]),
+    accessibility: AuthorAccessibilityMetadataSchema.optional(),
     chapters: z.array(ChapterDraftSchema).min(1).max(100),
   })
   .superRefine((publication, ctx) => {
@@ -78,6 +165,12 @@ export const ManuscriptDraftResponseSchema = z.object({
 
 export type ManuscriptDraftResponse = z.infer<typeof ManuscriptDraftResponseSchema>;
 
+/** Non-blocking pre-publish advisory warning; `code` is a localizable key, `message` the English fallback. */
+export const AccessibilityAdvisoryWarningSchema = z.object({
+  code: z.string().min(1).max(100),
+  message: z.string().min(1).max(500),
+});
+
 export const PublishManuscriptResponseSchema = z.object({
   bookId: z.string(),
   fileId: z.string(),
@@ -85,6 +178,13 @@ export const PublishManuscriptResponseSchema = z.object({
   sha256: z.string().length(64),
   fileSize: z.number().int().min(0),
   status: z.string(),
+  accessibilityAdvisory: z
+    .object({
+      warnings: z.array(AccessibilityAdvisoryWarningSchema).max(50),
+      /** `assessAccessibility` verdict for the exact published bytes; never a certification claim. */
+      certification: z.enum(['declared', 'not-certified']),
+    })
+    .optional(),
 });
 export const MAX_AUTHOR_IMAGE_BYTES = 5 * 1024 * 1024;
 export const MAX_AUTHOR_STYLESHEET_BYTES = 64 * 1024;

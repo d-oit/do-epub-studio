@@ -3,6 +3,40 @@ import { APP_NAME } from '../config/app-identity';
 
 export const it: Record<TranslationKeys, TranslationValue> = {
   ...en,
+  'author.metadata.accessibility.section':
+    'Accessibilità (metadati di scoperta EPUB Accessibility 1.1)',
+  'author.metadata.accessibility.hint':
+    'Dichiara come i lettori possono percepire e usare questo libro. Dichiara solo valori verificati; i metadati di scoperta sono un’affermazione, non un verdetto automatico.',
+  'author.metadata.accessibility.accessModes': 'Modalità di accesso',
+  'author.metadata.accessibility.hazards': 'Rischi potenziali',
+  'author.metadata.accessibility.features': 'Funzionalità di accessibilità',
+  'author.metadata.accessibility.summary': 'Sommario di accessibilità',
+  'author.metadata.accessibility.conformance': 'Dichiarazione di conformità (facoltativa)',
+  'author.metadata.accessibility.conformanceHint':
+    'Dichiara una conformità solo se supportata da una verifica documentata. Questa è evidenza di un’autodichiarazione, non una certificazione.',
+  'author.metadata.accessibility.claim': 'Dichiarazione di conformità',
+  'author.metadata.accessibility.claimPlaceholder': 'EPUB Accessibility 1.1 - WCAG 2.1 Livello AA',
+  'author.metadata.accessibility.certifiedBy': 'Certificato da',
+  'author.metadata.accessibility.evidence': 'Nota di evidenza',
+  'author.metadata.accessibility.evidenceHint':
+    'Registra cosa è stato esaminato e come (strumenti, contenuti campionati, data). Le dichiarazioni senza evidenza non vanno pubblicate (ADR-1017).',
+  'author.advisory.missingAlt': 'Un’immagine non ha testo alternativo.',
+  'author.advisory.headingSkip': 'I livelli di intestazione saltano un livello in un capitolo.',
+  'author.advisory.missingAccessModes':
+    'Nessuna modalità di accesso dichiarata (richiesta per la scoperta EPUB Accessibility 1.1).',
+  'author.advisory.missingFeatures':
+    'Nessuna funzionalità di accessibilità dichiarata (richiesta per la scoperta EPUB Accessibility 1.1).',
+  'author.advisory.missingHazards':
+    'Nessun valore di rischio dichiarato (richiesto per la scoperta EPUB Accessibility 1.1).',
+  'author.advisory.missingSummary': 'Nessun sommario di accessibilità dichiarato (consigliato).',
+  'author.advisory.unbackedConformance':
+    'Una dichiarazione di conformità è presente senza evidenza registrata.',
+  'author.publish.advisoryTitle': 'Avviso di accessibilità',
+  'author.publish.advisoryClear':
+    'I controlli di avviso non hanno rilevato problemi di accessibilità.',
+  'author.publish.advisoryUnavailable': 'Impossibile caricare l’avviso di accessibilità.',
+  'author.publish.advisoryDisclaimer':
+    'Solo controlli di avviso. Non è una certificazione di accessibilità; vedi la politica delle evidenze in ADR-1017.',
   'app.title': APP_NAME,
   'app.versionLabel': 'Versione',
   'ui.showPassword': 'Mostra password',

@@ -381,6 +381,11 @@ export const en = {
   'author.publish.byline': 'By {creators} — {language}',
   'author.publish.revision': 'Revision #{revision}',
   'author.publish.kib': 'KiB',
+  'author.publish.advisoryTitle': 'Accessibility advisory',
+  'author.publish.advisoryClear': 'No accessibility issues detected by the advisory checks.',
+  'author.publish.advisoryUnavailable': 'The accessibility advisory could not be loaded.',
+  'author.publish.advisoryDisclaimer':
+    'Advisory checks only. This is not an accessibility certification; see the evidence policy in ADR-1017.',
   'author.reloadDraft': 'Reload latest draft',
   'author.errorTitle': 'Could not load manuscript',
   'author.notFound': 'Publication not found',
@@ -457,6 +462,34 @@ export const en = {
   'author.metadata.cover': 'Cover image',
   'author.metadata.noCover': 'No cover image',
   'author.metadata.done': 'Done',
+  'author.metadata.accessibility.section':
+    'Accessibility (EPUB Accessibility 1.1 discovery metadata)',
+  'author.metadata.accessibility.hint':
+    'Declare how readers can perceive and use this book. Only declare values you have verified; discovery metadata is a claim, not an automated verdict.',
+  'author.metadata.accessibility.accessModes': 'Access modes',
+  'author.metadata.accessibility.hazards': 'Potential hazards',
+  'author.metadata.accessibility.features': 'Accessibility features',
+  'author.metadata.accessibility.summary': 'Accessibility summary',
+  'author.metadata.accessibility.conformance': 'Conformance claim (optional)',
+  'author.metadata.accessibility.conformanceHint':
+    'Only declare a conformance claim when a recorded review backs it. This is evidence of a self-declaration, not certification.',
+  'author.metadata.accessibility.claim': 'Conformance claim',
+  'author.metadata.accessibility.claimPlaceholder': 'EPUB Accessibility 1.1 - WCAG 2.1 Level AA',
+  'author.metadata.accessibility.certifiedBy': 'Certified by',
+  'author.metadata.accessibility.evidence': 'Evidence note',
+  'author.metadata.accessibility.evidenceHint':
+    'Record what was reviewed and how (tools, content sampled, date). Claims without evidence must not be published (ADR-1017).',
+  'author.advisory.missingAlt': 'An image is missing alternative text.',
+  'author.advisory.headingSkip': 'Heading levels skip a level in a chapter.',
+  'author.advisory.missingAccessModes':
+    'No access modes are declared (required for EPUB Accessibility 1.1 discovery).',
+  'author.advisory.missingFeatures':
+    'No accessibility features are declared (required for EPUB Accessibility 1.1 discovery).',
+  'author.advisory.missingHazards':
+    'No hazard values are declared (required for EPUB Accessibility 1.1 discovery).',
+  'author.advisory.missingSummary': 'No accessibility summary is declared (recommended).',
+  'author.advisory.unbackedConformance':
+    'A conformance claim is declared without a recorded evidence note.',
   'author.publishSaveError':
     'The latest draft could not be saved. Resolve the save error before publishing.',
   'admin.createBookModal.uploadMode': 'Upload prebuilt EPUB',

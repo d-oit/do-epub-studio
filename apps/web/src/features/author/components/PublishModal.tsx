@@ -1,11 +1,26 @@
+import { useEffect, useState } from 'react';
 import type { AuthorPublication, PublishManuscriptResponse } from '@do-epub-studio/shared';
+import { Spinner } from '@do-epub-studio/ui';
 import { Modal, Button } from '../../../components/ui';
-import { useTranslation } from '../../../hooks/useTranslation';
+import { useTranslation, type TFunction } from '../../../hooks/useTranslation';
+import { apiRequest } from '../../../lib/api';
+
+interface AdvisoryWarning {
+  code: string;
+  message: string;
+}
+
+interface AdvisoryResponse {
+  warnings: AdvisoryWarning[];
+  certification: 'declared' | 'not-certified';
+}
 
 interface PublishModalProps {
   isOpen: boolean;
   onClose: () => void;
   publication: AuthorPublication;
+  bookId?: string;
+  sessionToken?: string | null;
   publishResult: PublishManuscriptResponse | null;
   publishError: string | null;
   isPublishing: boolean;
@@ -13,10 +28,31 @@ interface PublishModalProps {
   onBackToBooks: () => void;
 }
 
+const ADVISORY_CODES = [
+  'author.advisory.missingAlt',
+  'author.advisory.headingSkip',
+  'author.advisory.missingAccessModes',
+  'author.advisory.missingFeatures',
+  'author.advisory.missingHazards',
+  'author.advisory.missingSummary',
+  'author.advisory.unbackedConformance',
+] as const;
+
+type AdvisoryCode = (typeof ADVISORY_CODES)[number];
+
+function advisoryText(t: TFunction, warning: AdvisoryWarning): string {
+  const localized = ADVISORY_CODES.includes(warning.code as AdvisoryCode)
+    ? t(warning.code as never)
+    : warning.message;
+  return localized || warning.message;
+}
+
 export function PublishModal({
   isOpen,
   onClose,
   publication,
+  bookId,
+  sessionToken,
   publishResult,
   publishError,
   isPublishing,
@@ -24,6 +60,40 @@ export function PublishModal({
   onBackToBooks,
 }: PublishModalProps) {
   const { t } = useTranslation();
+  const [advisory, setAdvisory] = useState<AdvisoryResponse | null>(null);
+  const [advisoryError, setAdvisoryError] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || !bookId) return;
+    let cancelled = false;
+    setAdvisory(null);
+    setAdvisoryError(false);
+    apiRequest<AdvisoryResponse>(`/api/author/books/${bookId}/accessibility-advisory`, {
+      token: sessionToken ?? undefined,
+    })
+      .then((data) => {
+        if (!cancelled) setAdvisory(data);
+      })
+      .catch(() => {
+        if (!cancelled) setAdvisoryError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, bookId, sessionToken]);
+
+  const publishedAdvisory = publishResult?.accessibilityAdvisory ?? null;
+
+  const renderWarnings = (warnings: AdvisoryWarning[]) =>
+    warnings.length > 0 ? (
+      <ul className="list-disc space-y-1 ps-5 text-sm text-foreground-muted">
+        {warnings.map((warning, index) => (
+          <li key={`${warning.code}-${index}`}>{advisoryText(t, warning)}</li>
+        ))}
+      </ul>
+    ) : (
+      <p className="text-sm text-foreground-muted">{t('author.publish.advisoryClear')}</p>
+    );
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={t('author.publish.modalTitle')}>
@@ -57,6 +127,21 @@ export function PublishModal({
               {Math.round(publishResult.fileSize / 1024)} {t('author.publish.kib')}
             </div>
           </div>
+          {publishedAdvisory && (
+            <div
+              className="rounded border border-border bg-surface p-3 text-left"
+              role="status"
+              aria-label={t('author.publish.advisoryTitle')}
+            >
+              <h4 className="mb-1 text-sm font-semibold text-foreground">
+                {t('author.publish.advisoryTitle')}
+              </h4>
+              {renderWarnings(publishedAdvisory.warnings)}
+              <p className="mt-2 text-xs text-foreground-muted">
+                {t('author.publish.advisoryDisclaimer')}
+              </p>
+            </div>
+          )}
           <div className="flex justify-center gap-3 pt-4">
             <Button onClick={onBackToBooks}>{t('author.publish.done')}</Button>
           </div>
@@ -75,6 +160,26 @@ export function PublishModal({
                 language: publication.language,
               })}
             </div>
+          </div>
+
+          <div
+            className="rounded border border-border bg-surface p-3 text-sm"
+            role="status"
+            aria-label={t('author.publish.advisoryTitle')}
+          >
+            <h4 className="mb-1 font-semibold text-foreground">
+              {t('author.publish.advisoryTitle')}
+            </h4>
+            {advisory ? (
+              renderWarnings(advisory.warnings)
+            ) : advisoryError ? (
+              <p className="text-foreground-muted">{t('author.publish.advisoryUnavailable')}</p>
+            ) : (
+              <Spinner />
+            )}
+            <p className="mt-2 text-xs text-foreground-muted">
+              {t('author.publish.advisoryDisclaimer')}
+            </p>
           </div>
 
           {publishError && (

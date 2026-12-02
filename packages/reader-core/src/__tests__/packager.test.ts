@@ -1,7 +1,13 @@
 import { Buffer } from 'node:buffer';
 import { describe, expect, it } from 'vitest';
 import type { AuthorPublication } from '@do-epub-studio/shared';
-import { packageEpub3, type PackagedAsset, type PackagerOptions } from '../packager';
+import {
+  packageEpub3,
+  buildAccessibilityAdvisory,
+  type PackagedAsset,
+  type PackagerOptions,
+} from '../packager';
+import { extractAccessibilityClaims } from '../epub-accessibility';
 import { sanitizeAuthorStylesheet } from '../author-styles';
 import { readZipEntries } from './fixtures/epub-helpers';
 import { validateArchive } from '../archive-validator';
@@ -185,6 +191,114 @@ describe('EPUB 3 Packager', () => {
     expect(chapter).toContain('<em>native</em>');
     expect(chapter).toContain('<br />');
     expect(chapter).toContain('<hr />');
+  });
+
+  it('emits EPUB Accessibility 1.1 discovery metadata and round-trips it from the OPF', async () => {
+    const accessiblePublication: AuthorPublication = {
+      ...samplePublication,
+      accessibility: {
+        accessModes: ['textual', 'visual'],
+        sufficientAccessModes: ['textual', 'textual;visual'],
+        features: ['alternativeText', 'tableOfContents', 'structuralNavigation'],
+        hazards: ['none'],
+        summary: 'All images have alternative text; reflows without loss.',
+        conformance: {
+          claim: 'EPUB Accessibility 1.1 - WCAG 2.1 Level AA',
+          certifiedBy: 'Internal accessibility review',
+          evidence: 'Reviewed against the GOAP-1025 advisory corpus; see ADR-1017 evidence record.',
+        },
+      },
+    };
+
+    const entries = readZipEntries(await archive(accessiblePublication));
+    const opf = entries.get('OEBPS/content.opf')?.toString('utf8') ?? '';
+
+    expect(opf).toContain('<meta property="schema:accessMode">textual</meta>');
+    expect(opf).toContain('<meta property="schema:accessMode">visual</meta>');
+    expect(opf).toContain('<meta property="schema:accessModeSufficient">textual</meta>');
+    expect(opf).toContain('<meta property="schema:accessModeSufficient">textual;visual</meta>');
+    expect(opf).toContain('<meta property="schema:accessibilityFeature">alternativeText</meta>');
+    expect(opf).toContain('<meta property="schema:accessibilityHazard">none</meta>');
+    expect(opf).toContain(
+      '<meta property="schema:accessibilitySummary">All images have alternative text; reflows without loss.</meta>',
+    );
+    expect(opf).toContain(
+      '<meta property="dcterms:conformsTo">EPUB Accessibility 1.1 - WCAG 2.1 Level AA</meta>',
+    );
+    expect(opf).toContain('<meta property="a11y:certifiedBy">Internal accessibility review</meta>');
+
+    const claims = extractAccessibilityClaims(opf);
+    expect(claims.accessModes).toEqual(['textual', 'visual']);
+    expect(claims.sufficientAccessModes).toEqual(['textual', 'textual;visual']);
+    expect(claims.features).toContain('alternativeText');
+    expect(claims.hazards).toEqual(['none']);
+    expect(claims.summary).toContain('reflows without loss');
+    expect(claims.conformanceClaims).toEqual(['EPUB Accessibility 1.1 - WCAG 2.1 Level AA']);
+    expect(claims.certifiedBy).toBe('Internal accessibility review');
+  });
+
+  it('omits accessibility metadata from the OPF when none is declared', async () => {
+    const entries = readZipEntries(await archive());
+    const opf = entries.get('OEBPS/content.opf')?.toString('utf8') ?? '';
+
+    expect(opf).not.toContain('schema:accessMode');
+    expect(opf).not.toContain('schema:accessibilityFeature');
+    expect(opf).not.toContain('schema:accessibilityHazard');
+    expect(opf).not.toContain('dcterms:conformsTo');
+  });
+
+  it('emits a landmarks nav with toc and bodymatter entries', async () => {
+    const entries = readZipEntries(await archive());
+    const nav = entries.get('OEBPS/nav.xhtml')?.toString('utf8') ?? '';
+
+    expect(nav).toContain('<nav epub:type="landmarks" id="landmarks" role="doc-landmarks"');
+    expect(nav).toContain('<a epub:type="toc" href="nav.xhtml">Table of Contents</a>');
+    expect(nav).toContain(
+      '<a epub:type="bodymatter" href="chapters/ch-intro.xhtml">Start of Content</a>',
+    );
+    expect(nav.indexOf('epub:type="toc" id="toc"')).toBeLessThan(
+      nav.indexOf('epub:type="landmarks"'),
+    );
+  });
+
+  it('reports actionable accessibility advisories without claiming conformance', () => {
+    const advisory = buildAccessibilityAdvisory({
+      chapters: [
+        {
+          id: 'ch-a',
+          title: 'Chapter A',
+          contentHtml: '<h1>Intro</h1><img src="asset:x"><h3>Skipped</h3>',
+        },
+      ],
+    });
+    const codes = advisory.warnings.map((warning) => warning.code);
+
+    expect(codes).toContain('author.advisory.missingAlt');
+    expect(codes).toContain('author.advisory.headingSkip');
+    expect(codes).toContain('author.advisory.missingAccessModes');
+    expect(codes).toContain('author.advisory.missingFeatures');
+    expect(codes).toContain('author.advisory.missingHazards');
+  });
+
+  it('reports no content advisories for a complete accessible publication', () => {
+    const advisory = buildAccessibilityAdvisory({
+      accessibility: {
+        accessModes: ['textual'],
+        sufficientAccessModes: ['textual'],
+        features: ['alternativeText'],
+        hazards: ['none'],
+        summary: 'Text-only book.',
+      },
+      chapters: [
+        {
+          id: 'ch-a',
+          title: 'Chapter A',
+          contentHtml: '<h1>Intro</h1><h2>Deep</h2><img src="asset:x" alt="A diagram"/>',
+        },
+      ],
+    });
+
+    expect(advisory.warnings).toEqual([]);
   });
 
   it('uses the stable package identifier when publication metadata omits one', async () => {

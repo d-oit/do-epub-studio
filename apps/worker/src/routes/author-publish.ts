@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
 import { AuthorPublicationSchema, type AuthorPublication } from '@do-epub-studio/shared';
 import { packageEpub3 } from '@do-epub-studio/reader-core/packager';
+import { compileAccessibilityAdvisory } from '../lib/author-advisory';
 import { validateArchive } from '@do-epub-studio/shared/src/archive-validator';
 import {
   ArchiveRejectionError,
@@ -98,9 +99,16 @@ async function loadPackagedAssets(
   return packaged;
 }
 
-export async function handlePublishManuscript(c: AuthorContext): Promise<Response> {
-  const bookId = c.req.param('id');
-  if (!bookId) throw new NotFoundError('Book');
+/** Compiles the staged manuscript draft into an archive-safety-validated EPUB buffer. */
+async function compileDraftEpub(
+  c: AuthorContext,
+  bookId: string,
+): Promise<{
+  book: { id: string; slug: string; title: string };
+  publication: AuthorPublication;
+  epubBuffer: Uint8Array;
+  draftVersion: number;
+}> {
   const book = await queryFirst<{ id: string; slug: string; title: string }>(
     c.env,
     'SELECT id, slug, title FROM books WHERE id = ? AND archived_at IS NULL LIMIT 1',
@@ -126,7 +134,7 @@ export async function handlePublishManuscript(c: AuthorContext): Promise<Respons
     modifiedAt: normalizeDraftTimestamp(draftRow.updated_at),
   });
 
-  // Validate archive safety prior to R2 storage.
+  // Validate archive safety prior to any further use.
   try {
     await validateArchive(epubBuffer);
   } catch (error) {
@@ -139,6 +147,27 @@ export async function handlePublishManuscript(c: AuthorContext): Promise<Respons
     }
     throw error;
   }
+
+  return { book, publication, epubBuffer, draftVersion: draftRow.draft_version };
+}
+
+/**
+ * GET /api/author/books/:id/accessibility-advisory
+ * Runs the pre-publish accessibility advisory against the staged draft
+ * without writing anything. Advisory only; publication is never blocked.
+ */
+export async function handleAccessibilityAdvisory(c: AuthorContext): Promise<Response> {
+  const bookId = c.req.param('id');
+  if (!bookId) throw new NotFoundError('Book');
+  const { publication, epubBuffer } = await compileDraftEpub(c, bookId);
+  const advisory = compileAccessibilityAdvisory(publication, epubBuffer);
+  return c.json({ ok: true, data: advisory });
+}
+
+export async function handlePublishManuscript(c: AuthorContext): Promise<Response> {
+  const bookId = c.req.param('id');
+  if (!bookId) throw new NotFoundError('Book');
+  const { book, publication, epubBuffer, draftVersion } = await compileDraftEpub(c, bookId);
 
   const fileSizeBytes = epubBuffer.byteLength;
   const sha256 = await sha256Hex(epubBuffer);
@@ -162,7 +191,7 @@ export async function handlePublishManuscript(c: AuthorContext): Promise<Respons
         sha256,
         size: String(fileSizeBytes),
         authoringSource: 'manuscript-editor',
-        draftVersion: String(draftRow.draft_version),
+        draftVersion: String(draftVersion),
       },
     });
   }
@@ -210,6 +239,8 @@ export async function handlePublishManuscript(c: AuthorContext): Promise<Respons
     c.executionCtx,
   );
 
+  const advisory = compileAccessibilityAdvisory(publication, epubBuffer);
+
   return c.json(
     {
       ok: true,
@@ -220,6 +251,10 @@ export async function handlePublishManuscript(c: AuthorContext): Promise<Respons
         sha256,
         fileSize: fileSizeBytes,
         status: 'published',
+        accessibilityAdvisory: {
+          warnings: advisory.warnings,
+          certification: advisory.certification,
+        },
       },
     },
     inserted ? 201 : 200,

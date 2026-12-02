@@ -3,6 +3,41 @@ import { APP_NAME } from '../config/app-identity';
 
 export const nl: Record<TranslationKeys, TranslationValue> = {
   ...en,
+  'author.metadata.accessibility.section':
+    'Toegankelijkheid (EPUB Accessibility 1.1 discovery-metadata)',
+  'author.metadata.accessibility.hint':
+    'Geef aan hoe lezers dit boek kunnen waarnemen en gebruiken. Declareer alleen geverifieerde waarden; discovery-metadata is een claim, geen automatisch oordeel.',
+  'author.metadata.accessibility.accessModes': 'Toegangsmodi',
+  'author.metadata.accessibility.hazards': 'Mogelijke gevaren',
+  'author.metadata.accessibility.features': 'Toegankelijkheidsfuncties',
+  'author.metadata.accessibility.summary': 'Toegankelijkheidssamenvatting',
+  'author.metadata.accessibility.conformance': 'Conformiteitsclaim (optioneel)',
+  'author.metadata.accessibility.conformanceHint':
+    'Declareer een conformiteitsclaim alleen als een gedocumenteerde beoordeling deze onderbouwt. Dit is bewijs van een eigen verklaring, geen certificering.',
+  'author.metadata.accessibility.claim': 'Conformiteitsclaim',
+  'author.metadata.accessibility.claimPlaceholder': 'EPUB Accessibility 1.1 - WCAG 2.1 Niveau AA',
+  'author.metadata.accessibility.certifiedBy': 'Gecertificeerd door',
+  'author.metadata.accessibility.evidence': 'Bewijsnotitie',
+  'author.metadata.accessibility.evidenceHint':
+    'Leg vast wat is beoordeeld en hoe (hulpmiddelen, steekproefinhoud, datum). Claims zonder bewijs mogen niet worden gepubliceerd (ADR-1017).',
+  'author.advisory.missingAlt': 'Een afbeelding mist alternatieve tekst.',
+  'author.advisory.headingSkip': 'Kopniveaus slaan een niveau over in een hoofdstuk.',
+  'author.advisory.missingAccessModes':
+    'Er zijn geen toegangsmodi gedeclareerd (vereist voor EPUB Accessibility 1.1 discovery).',
+  'author.advisory.missingFeatures':
+    'Er zijn geen toegankelijkheidsfuncties gedeclareerd (vereist voor EPUB Accessibility 1.1 discovery).',
+  'author.advisory.missingHazards':
+    'Er zijn geen gevaarwaarden gedeclareerd (vereist voor EPUB Accessibility 1.1 discovery).',
+  'author.advisory.missingSummary':
+    'Er is geen toegankelijkheidssamenvatting gedeclareerd (aanbevolen).',
+  'author.advisory.unbackedConformance':
+    'Er is een conformiteitsclaim gedeclareerd zonder geregistreerd bewijs.',
+  'author.publish.advisoryTitle': 'Toegankelijkheidsadvies',
+  'author.publish.advisoryClear':
+    'De adviescontroles hebben geen toegankelijkheidsproblemen gevonden.',
+  'author.publish.advisoryUnavailable': 'Het toegankelijkheidsadvies kon niet worden geladen.',
+  'author.publish.advisoryDisclaimer':
+    'Alleen adviescontroles. Dit is geen toegankelijkheidscertificering; zie het bewijsbeleid in ADR-1017.',
   'app.title': APP_NAME,
   'app.versionLabel': 'Versie',
   'ui.showPassword': 'Wachtwoord tonen',
