@@ -133,7 +133,7 @@ function collectDiagnostics(entry: CorpusEntry, env: CorpusEnv): Set<string> {
   if (env.chapterRaw.includes('@font-face')) seen.add('FONT_FACE_RETAINED');
   if (has('META-INF/encryption.xml')) seen.add('ENCRYPTION_DECLARED');
   if (env.opfText?.includes('application/smil+xml')) seen.add('MEDIA_OVERLAY_DECLARED');
-  if (has('OEBPS/media/audio.wav')) seen.add('AUDIO_ITEM_PRESENT');
+  if (has('OEBPS/media/audio.mp3')) seen.add('AUDIO_ITEM_PRESENT');
   if (env.chapterRaw.includes('data-cfi')) seen.add('CFI_MARKERS_PRESENT');
   if (!has('mimetype')) seen.add('MIMETYPE_ABSENT');
   if (has('mimetype') && env.localNames[0] !== 'mimetype') seen.add('MIMETYPE_NOT_FIRST');
