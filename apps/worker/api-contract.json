@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-02T05:36:47.100Z",
+  "generatedAt": "2026-12-02T13:39:42.822Z",
   "routes": [
     {
       "path": "/api/admin/account/mfa/passkey/:id",
@@ -1259,20 +1259,6 @@
         ],
         "additionalProperties": {}
       }
-    },
-    {
-      "path": "/api/author/books/:id/accessibility-advisory",
-      "method": "GET",
-      "auth": "author",
-      "statusCodes": [
-        200
-      ],
-      "responseKind": "json",
-      "requestSchemaShape": {
-        "query": null,
-        "body": null
-      },
-      "responseSchemaShape": null
     },
     {
       "path": "/api/author/books/:id/assets",
@@ -6653,7 +6639,7 @@
                   "default": "en",
                   "type": "string",
                   "minLength": 2,
-                  "maxLength": 10
+                  "maxLength": 255
                 },
                 "identifier": {
                   "type": "string",
@@ -6671,6 +6657,104 @@
                 "rights": {
                   "type": "string",
                   "maxLength": 500
+                },
+                "accessibility": {
+                  "type": "object",
+                  "properties": {
+                    "accessModes": {
+                      "default": [
+                        "textual"
+                      ],
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "textual",
+                          "visual",
+                          "auditory",
+                          "tactile"
+                        ]
+                      }
+                    },
+                    "accessModeSufficient": {
+                      "default": [
+                        "textual"
+                      ],
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "textual",
+                          "visual",
+                          "textual,visual",
+                          "auditory"
+                        ]
+                      }
+                    },
+                    "features": {
+                      "default": [
+                        "structuralNavigation",
+                        "tableOfContents",
+                        "readingOrder"
+                      ],
+                      "maxItems": 9,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "structuralNavigation",
+                          "tableOfContents",
+                          "alternativeText",
+                          "longDescription",
+                          "pageNavigation",
+                          "readingOrder",
+                          "displayTransformability",
+                          "MathML",
+                          "synchronizedAudioText"
+                        ]
+                      }
+                    },
+                    "hazards": {
+                      "default": [
+                        "unknown"
+                      ],
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "noFlashingHazard",
+                          "noMotionSimulationHazard",
+                          "noSoundHazard",
+                          "flashing",
+                          "motionSimulation",
+                          "sound",
+                          "unknown"
+                        ]
+                      }
+                    },
+                    "summary": {
+                      "type": "string",
+                      "maxLength": 2000
+                    },
+                    "pageBreakSource": {
+                      "type": "string",
+                      "maxLength": 255
+                    }
+                  },
+                  "required": [
+                    "accessModes",
+                    "accessModeSufficient",
+                    "features",
+                    "hazards"
+                  ],
+                  "additionalProperties": false
                 },
                 "coverImageAssetId": {
                   "anyOf": [
@@ -6693,134 +6777,6 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   }
-                },
-                "accessibility": {
-                  "type": "object",
-                  "properties": {
-                    "accessModes": {
-                      "default": [],
-                      "maxItems": 4,
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "textual",
-                          "visual",
-                          "auditory",
-                          "tactile"
-                        ]
-                      }
-                    },
-                    "sufficientAccessModes": {
-                      "default": [],
-                      "maxItems": 10,
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 100,
-                        "pattern": "^[a-z]+(?:;[a-z]+)*$"
-                      }
-                    },
-                    "features": {
-                      "default": [],
-                      "maxItems": 30,
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "alternativeText",
-                          "annotations",
-                          "audioDescription",
-                          "braille",
-                          "captions",
-                          "chemML",
-                          "describedMath",
-                          "displayTransformability",
-                          "highContrastDisplay",
-                          "index",
-                          "largePrint",
-                          "latex",
-                          "longDescription",
-                          "mathML",
-                          "noMultiPageRead",
-                          "printPageNumbers",
-                          "readingOrder",
-                          "rubyAnnotations",
-                          "signLanguage",
-                          "structuralNavigation",
-                          "synchronizedAudioText",
-                          "tableOfContents",
-                          "tactileGraphic",
-                          "taggedPDF",
-                          "timingControl",
-                          "transcript",
-                          "ttmlMarkup",
-                          "unlocked"
-                        ]
-                      }
-                    },
-                    "hazards": {
-                      "default": [],
-                      "maxItems": 5,
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "none",
-                          "flashing",
-                          "sound",
-                          "motion",
-                          "unknown"
-                        ]
-                      }
-                    },
-                    "summary": {
-                      "type": "string",
-                      "maxLength": 2000
-                    },
-                    "conformance": {
-                      "type": "object",
-                      "properties": {
-                        "claim": {
-                          "type": "string",
-                          "pattern": "^EPUB\\s+Accessibility\\s+\\d+(?:\\.\\d+)*\\s-\\sWCAG\\s+\\d+\\.\\d+\\s+Level\\s+(?:A|AA|AAA)$"
-                        },
-                        "certifiedBy": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 255
-                        },
-                        "certifierCredential": {
-                          "type": "string",
-                          "maxLength": 500
-                        },
-                        "certifierReport": {
-                          "type": "string",
-                          "maxLength": 2000,
-                          "format": "uri"
-                        },
-                        "evidence": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 2000
-                        }
-                      },
-                      "required": [
-                        "claim",
-                        "certifiedBy",
-                        "evidence"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "accessModes",
-                    "sufficientAccessModes",
-                    "features",
-                    "hazards"
-                  ],
-                  "additionalProperties": false
                 },
                 "chapters": {
                   "minItems": 1,
