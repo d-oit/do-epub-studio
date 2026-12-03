@@ -32,6 +32,7 @@ describe('MetadataModal', () => {
     );
 
     const languageInput = screen.getByLabelText('author.metadata.language');
+    expect(languageInput).toHaveAttribute('maxlength', '255');
     await user.clear(languageInput);
     await user.type(languageInput, 'en-u-ca-gregory');
 
