@@ -986,4 +986,30 @@ export const ru: Record<TranslationKeys, TranslationValue> = {
   'portability.helpLink': 'Data portability help',
   'portability.skippedBooks': 'Пропущенные книги',
   'portability.skippedBookBadge': 'Нет в вашей библиотеке',
+  'author.metadata.a11y.heading': 'Метаданные EPUB Accessibility 1.1',
+  'author.metadata.a11y.disclaimer':
+    'Объявляет метаданные доступности schema.org в пакете OPF. Неподтверждённые заявления исключаются при экспорте; ручная проверка остаётся обязательной.',
+  'author.metadata.a11y.accessModes': 'Режимы доступа',
+  'author.metadata.a11y.mode.textual': 'Текстовый',
+  'author.metadata.a11y.mode.visual': 'Визуальный',
+  'author.metadata.a11y.mode.auditory': 'Аудиальный',
+  'author.metadata.a11y.mode.tactile': 'Тактильный',
+  'author.metadata.a11y.accessModeSufficient': 'Достаточный режим доступа',
+  'author.metadata.a11y.features': 'Функции доступности',
+  'author.metadata.a11y.hazards': 'Риски доступности',
+  'author.metadata.a11y.summary': 'Сводка по доступности',
+  'author.metadata.a11y.summaryPlaceholder':
+    'Опишите структурную навигацию, описания изображений или известные ограничения.',
+  'author.metadata.a11y.pageBreakSource': 'Источник печатных разрывов страниц (dc:source)',
+  'author.metadata.a11y.pageBreakSourcePlaceholder': 'напр., ISBN 978-0-00-000000-0',
+  'author.publish.a11y.heading': 'Рекомендации по доступности перед публикацией',
+  'author.publish.a11y.notCertification':
+    'Только автоматические проверки — не сертификация доступности. Требуется ручная проверка.',
+  'author.publish.a11y.clean': 'Автоматических замечаний по доступности не обнаружено.',
+  'author.publish.a11y.warningSummary': {
+    one: 'Перед публикацией следует проверить {count} предупреждение.',
+    few: 'Перед публикацией следует проверить {count} предупреждения.',
+    many: 'Перед публикацией следует проверить {count} предупреждений.',
+    other: 'Перед публикацией следует проверить {count} предупреждений.',
+  },
 };

@@ -25,23 +25,145 @@ export interface EpubExportAnnotation {
   locatorContext?: string | null;
 }
 
-export function isValidLanguageTag(value: string): boolean {
-  if (value.length === 0 || value.length > 63) return false;
-  const first = value.charCodeAt(0);
-  if (!((first >= 65 && first <= 90) || (first >= 97 && first <= 122))) return false;
-  let previousHyphen = false;
+const MAX_BCP47_LANGUAGE_TAG_LENGTH = 255;
+const GRANDFATHERED_LANGUAGE_TAGS: Readonly<Record<string, true>> = {
+  'art-lojban': true,
+  'cel-gaulish': true,
+  'en-gb-oed': true,
+  'i-ami': true,
+  'i-bnn': true,
+  'i-default': true,
+  'i-enochian': true,
+  'i-hak': true,
+  'i-klingon': true,
+  'i-lux': true,
+  'i-mingo': true,
+  'i-navajo': true,
+  'i-pwn': true,
+  'i-tao': true,
+  'i-tay': true,
+  'i-tsu': true,
+  'no-bok': true,
+  'no-nyn': true,
+  'sgn-be-fr': true,
+  'sgn-be-nl': true,
+  'sgn-ch-de': true,
+  'zh-guoyu': true,
+  'zh-hakka': true,
+  'zh-min': true,
+  'zh-min-nan': true,
+  'zh-xiang': true,
+};
+
+function isAsciiLetter(code: number): boolean {
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}
+
+function isAsciiDigit(code: number): boolean {
+  return code >= 48 && code <= 57;
+}
+
+function isAlphanumericSubtag(value: string, minLength: number, maxLength: number): boolean {
+  if (value.length < minLength || value.length > maxLength) return false;
   for (let index = 0; index < value.length; index += 1) {
-    const character = value[index] as string;
-    const code = character.charCodeAt(0);
-    const letter = (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
-    const digit = code >= 48 && code <= 57;
-    if (character === '-') {
-      if (previousHyphen || index === value.length - 1) return false;
-      previousHyphen = true;
-    } else if (letter || digit) previousHyphen = false;
-    else return false;
+    const code = value.charCodeAt(index);
+    if (!isAsciiLetter(code) && !isAsciiDigit(code)) return false;
   }
   return true;
+}
+
+function isAlphaSubtag(value: string, minLength: number, maxLength: number): boolean {
+  if (value.length < minLength || value.length > maxLength) return false;
+  for (let index = 0; index < value.length; index += 1) {
+    if (!isAsciiLetter(value.charCodeAt(index))) return false;
+  }
+  return true;
+}
+
+function isDigitSubtag(value: string, length: number): boolean {
+  if (value.length !== length) return false;
+  for (let index = 0; index < value.length; index += 1) {
+    if (!isAsciiDigit(value.charCodeAt(index))) return false;
+  }
+  return true;
+}
+
+function isVariantSubtag(value: string): boolean {
+  return (
+    isAlphanumericSubtag(value, 5, 8) ||
+    (value.length === 4 && isAsciiDigit(value.charCodeAt(0)) && isAlphanumericSubtag(value, 4, 4))
+  );
+}
+
+/** Checks BCP 47 structure (RFC 5646), including grandfathered and private-use forms. */
+export function isValidLanguageTag(value: string): boolean {
+  if (value.length < 2 || value.length > MAX_BCP47_LANGUAGE_TAG_LENGTH) return false;
+  if (Object.hasOwn(GRANDFATHERED_LANGUAGE_TAGS, value.toLowerCase())) return true;
+
+  const subtags = value.split('-');
+  for (const subtag of subtags) {
+    if (!isAlphanumericSubtag(subtag, 1, 8)) return false;
+  }
+  if (subtags[0]?.toLowerCase() === 'x') return subtags.length > 1;
+
+  const language = subtags[0] as string;
+  if (!isAlphaSubtag(language, 2, 8)) return false;
+  let index = 1;
+
+  if (language.length <= 3) {
+    let extlangCount = 0;
+    while (
+      extlangCount < 3 &&
+      index < subtags.length &&
+      isAlphaSubtag(subtags[index] as string, 3, 3)
+    ) {
+      index += 1;
+      extlangCount += 1;
+    }
+  }
+
+  if (index < subtags.length && isAlphaSubtag(subtags[index] as string, 4, 4)) index += 1;
+  if (
+    index < subtags.length &&
+    (isAlphaSubtag(subtags[index] as string, 2, 2) || isDigitSubtag(subtags[index] as string, 3))
+  ) {
+    index += 1;
+  }
+
+  const variants = new Set<string>();
+  while (index < subtags.length && isVariantSubtag(subtags[index] as string)) {
+    const variant = (subtags[index] as string).toLowerCase();
+    if (variants.has(variant)) return false;
+    variants.add(variant);
+    index += 1;
+  }
+
+  const extensionSingletons = new Set<string>();
+  while (index < subtags.length) {
+    const singleton = subtags[index] as string;
+    const normalizedSingleton = singleton.toLowerCase();
+    if (singleton.length !== 1 || normalizedSingleton === 'x') break;
+    if (extensionSingletons.has(normalizedSingleton)) return false;
+    extensionSingletons.add(normalizedSingleton);
+    index += 1;
+
+    const extensionStart = index;
+    while (index < subtags.length && isAlphanumericSubtag(subtags[index] as string, 2, 8)) {
+      index += 1;
+    }
+    if (index === extensionStart) return false;
+  }
+
+  if (index < subtags.length && (subtags[index] as string).toLowerCase() === 'x') {
+    index += 1;
+    const privateUseStart = index;
+    while (index < subtags.length && isAlphanumericSubtag(subtags[index] as string, 1, 8)) {
+      index += 1;
+    }
+    if (index === privateUseStart) return false;
+  }
+
+  return index === subtags.length;
 }
 
 function isReadonlyArray(value: unknown): value is readonly unknown[] {

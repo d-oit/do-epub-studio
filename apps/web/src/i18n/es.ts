@@ -974,4 +974,28 @@ export const es: Record<TranslationKeys, TranslationValue> = {
   'portability.helpLink': 'Data portability help',
   'portability.skippedBooks': 'Libros omitidos',
   'portability.skippedBookBadge': 'No está en tu biblioteca',
+  'author.metadata.a11y.heading': 'Metadatos de EPUB Accessibility 1.1',
+  'author.metadata.a11y.disclaimer':
+    'Declara metadatos schema.org en el paquete OPF. Las afirmaciones no verificadas se omiten al exportar; sigue siendo necesaria una revisión manual.',
+  'author.metadata.a11y.accessModes': 'Modos de acceso',
+  'author.metadata.a11y.mode.textual': 'Textual',
+  'author.metadata.a11y.mode.visual': 'Visual',
+  'author.metadata.a11y.mode.auditory': 'Auditivo',
+  'author.metadata.a11y.mode.tactile': 'Táctil',
+  'author.metadata.a11y.accessModeSufficient': 'Modo de acceso suficiente',
+  'author.metadata.a11y.features': 'Funciones de accesibilidad',
+  'author.metadata.a11y.hazards': 'Riesgos de accesibilidad',
+  'author.metadata.a11y.summary': 'Resumen de accesibilidad',
+  'author.metadata.a11y.summaryPlaceholder':
+    'Describe la navegación estructural, las descripciones de imágenes o cualquier limitación conocida.',
+  'author.metadata.a11y.pageBreakSource': 'Fuente de saltos de página impresos (dc:source)',
+  'author.metadata.a11y.pageBreakSourcePlaceholder': 'p. ej. ISBN 978-0-00-000000-0',
+  'author.publish.a11y.heading': 'Avisos de accesibilidad previos a la publicación',
+  'author.publish.a11y.notCertification':
+    'Solo comprobaciones automatizadas — no es una certificación de accesibilidad. Se requiere revisión manual.',
+  'author.publish.a11y.clean': 'No se encontraron avisos automatizados de accesibilidad.',
+  'author.publish.a11y.warningSummary': {
+    one: 'Conviene revisar {count} advertencia antes de publicar.',
+    other: 'Conviene revisar {count} advertencias antes de publicar.',
+  },
 };

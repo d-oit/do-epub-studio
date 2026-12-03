@@ -1,3 +1,4 @@
+import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { createEpubLoader } from '../epub-loader';
 import { exportAnnotationsToEpub, type EpubExportAnnotation } from '../packager/annotation-export';
@@ -47,12 +48,17 @@ const CH1_XHTML = `<?xml version="1.0" encoding="UTF-8"?>
 const CH2_XHTML = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml"><body><p>Two</p></body></html>`;
 
-async function epub3Fixture(): Promise<Uint8Array> {
+async function epub3Fixture(language = 'en'): Promise<Uint8Array> {
+  const opfXml = OPF3_XML.replace(
+    '<dc:language>en</dc:language>',
+    `<dc:language>${language}</dc:language>`,
+  );
+  const navXml = NAV3_XML.replace('lang="en"', `lang="${language}"`);
   return buildZip([
     { name: 'mimetype', data: ENC.encode('application/epub+zip'), store: true },
     { name: 'META-INF/container.xml', data: ENC.encode(CONTAINER_XML), store: true },
-    { name: 'OEBPS/content.opf', data: ENC.encode(OPF3_XML), store: true },
-    { name: 'OEBPS/nav.xhtml', data: ENC.encode(NAV3_XML), store: true },
+    { name: 'OEBPS/content.opf', data: ENC.encode(opfXml), store: true },
+    { name: 'OEBPS/nav.xhtml', data: ENC.encode(navXml), store: true },
     { name: 'OEBPS/chapters/ch1.xhtml', data: ENC.encode(CH1_XHTML), store: true },
     { name: 'OEBPS/chapters/ch2.xhtml', data: ENC.encode(CH2_XHTML), store: true },
   ]);
@@ -72,9 +78,16 @@ describe('annotation EPUB export reader integration', () => {
         selectedText: 'selected',
       },
     ];
-    const output = await exportAnnotationsToEpub(await epub3Fixture(), annotations, {
-      revisionId: 'rev-1',
-    });
+    const output = await exportAnnotationsToEpub(
+      await epub3Fixture('en-u-ca-gregory'),
+      annotations,
+      {
+        revisionId: 'rev-1',
+      },
+    );
+    const appendix = unzipSync(output)['OEBPS/annotations.xhtml'];
+    if (!appendix) throw new Error('Expected generated annotations.xhtml');
+    expect(strFromU8(appendix)).toContain('lang="en-u-ca-gregory" xml:lang="en-u-ca-gregory"');
 
     const loader = createEpubLoader();
     try {

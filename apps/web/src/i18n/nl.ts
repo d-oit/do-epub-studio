@@ -966,4 +966,28 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   'portability.helpLink': 'Data portability help',
   'portability.skippedBooks': 'Overgeslagen boeken',
   'portability.skippedBookBadge': 'Niet in je bibliotheek',
+  'author.metadata.a11y.heading': 'EPUB Accessibility 1.1-metadata',
+  'author.metadata.a11y.disclaimer':
+    'Legt schema.org-toegankelijkheidsmetadata vast in het OPF-pakket. Ongeverifieerde claims worden bij export weggelaten; handmatige controle blijft vereist.',
+  'author.metadata.a11y.accessModes': 'Toegangsmodi',
+  'author.metadata.a11y.mode.textual': 'Tekstueel',
+  'author.metadata.a11y.mode.visual': 'Visueel',
+  'author.metadata.a11y.mode.auditory': 'Auditief',
+  'author.metadata.a11y.mode.tactile': 'Tactiel',
+  'author.metadata.a11y.accessModeSufficient': 'Toereikende toegangsmodus',
+  'author.metadata.a11y.features': 'Toegankelijkheidsfuncties',
+  'author.metadata.a11y.hazards': 'Toegankelijkheidsrisico’s',
+  'author.metadata.a11y.summary': 'Samenvatting van toegankelijkheid',
+  'author.metadata.a11y.summaryPlaceholder':
+    'Beschrijf structurele navigatie, afbeeldingsbeschrijvingen of bekende beperkingen.',
+  'author.metadata.a11y.pageBreakSource': 'Bron voor gedrukte pagina-einden (dc:source)',
+  'author.metadata.a11y.pageBreakSourcePlaceholder': 'bijv. ISBN 978-0-00-000000-0',
+  'author.publish.a11y.heading': 'Toegankelijkheidsmeldingen vóór publicatie',
+  'author.publish.a11y.notCertification':
+    'Alleen geautomatiseerde controles — geen toegankelijkheidscertificering. Handmatige beoordeling is vereist.',
+  'author.publish.a11y.clean': 'Geen geautomatiseerde toegankelijkheidsmeldingen gevonden.',
+  'author.publish.a11y.warningSummary': {
+    one: '{count} waarschuwing moet vóór publicatie worden nagekeken.',
+    other: '{count} waarschuwingen moeten vóór publicatie worden nagekeken.',
+  },
 };

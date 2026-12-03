@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-29T19:46:37.284Z",
+  "generatedAt": "2026-12-02T13:39:42.822Z",
   "routes": [
     {
       "path": "/api/admin/account/mfa/passkey/:id",
@@ -6639,7 +6639,7 @@
                   "default": "en",
                   "type": "string",
                   "minLength": 2,
-                  "maxLength": 10
+                  "maxLength": 255
                 },
                 "identifier": {
                   "type": "string",
@@ -6657,6 +6657,104 @@
                 "rights": {
                   "type": "string",
                   "maxLength": 500
+                },
+                "accessibility": {
+                  "type": "object",
+                  "properties": {
+                    "accessModes": {
+                      "default": [
+                        "textual"
+                      ],
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "textual",
+                          "visual",
+                          "auditory",
+                          "tactile"
+                        ]
+                      }
+                    },
+                    "accessModeSufficient": {
+                      "default": [
+                        "textual"
+                      ],
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "textual",
+                          "visual",
+                          "textual,visual",
+                          "auditory"
+                        ]
+                      }
+                    },
+                    "features": {
+                      "default": [
+                        "structuralNavigation",
+                        "tableOfContents",
+                        "readingOrder"
+                      ],
+                      "maxItems": 9,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "structuralNavigation",
+                          "tableOfContents",
+                          "alternativeText",
+                          "longDescription",
+                          "pageNavigation",
+                          "readingOrder",
+                          "displayTransformability",
+                          "MathML",
+                          "synchronizedAudioText"
+                        ]
+                      }
+                    },
+                    "hazards": {
+                      "default": [
+                        "unknown"
+                      ],
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "noFlashingHazard",
+                          "noMotionSimulationHazard",
+                          "noSoundHazard",
+                          "flashing",
+                          "motionSimulation",
+                          "sound",
+                          "unknown"
+                        ]
+                      }
+                    },
+                    "summary": {
+                      "type": "string",
+                      "maxLength": 2000
+                    },
+                    "pageBreakSource": {
+                      "type": "string",
+                      "maxLength": 255
+                    }
+                  },
+                  "required": [
+                    "accessModes",
+                    "accessModeSufficient",
+                    "features",
+                    "hazards"
+                  ],
+                  "additionalProperties": false
                 },
                 "coverImageAssetId": {
                   "anyOf": [

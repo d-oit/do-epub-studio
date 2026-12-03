@@ -1083,4 +1083,28 @@ export const de: Record<TranslationKeys, TranslationValue> = {
   'portability.helpLink': 'Data portability help',
   'portability.skippedBooks': 'Übersprungene Bücher',
   'portability.skippedBookBadge': 'Nicht in deiner Bibliothek',
+  'author.metadata.a11y.heading': 'EPUB Accessibility 1.1-Metadaten',
+  'author.metadata.a11y.disclaimer':
+    'Deklariert schema.org-Barrierefreiheitsmetadaten im OPF-Paket. Ungeprüfte Angaben werden beim Export ausgelassen; eine manuelle Prüfung bleibt erforderlich.',
+  'author.metadata.a11y.accessModes': 'Zugangsmodi',
+  'author.metadata.a11y.mode.textual': 'Textuell',
+  'author.metadata.a11y.mode.visual': 'Visuell',
+  'author.metadata.a11y.mode.auditory': 'Auditiv',
+  'author.metadata.a11y.mode.tactile': 'Taktil',
+  'author.metadata.a11y.accessModeSufficient': 'Ausreichender Zugangsmodus',
+  'author.metadata.a11y.features': 'Barrierefreiheitsfunktionen',
+  'author.metadata.a11y.hazards': 'Barrierefreiheitsrisiken',
+  'author.metadata.a11y.summary': 'Zusammenfassung zur Barrierefreiheit',
+  'author.metadata.a11y.summaryPlaceholder':
+    'Beschreibe Struktur-Navigation, Bildbeschreibungen oder bekannte Einschränkungen.',
+  'author.metadata.a11y.pageBreakSource': 'Druckseiten-Quelle (dc:source)',
+  'author.metadata.a11y.pageBreakSourcePlaceholder': 'z. B. ISBN 978-0-00-000000-0',
+  'author.publish.a11y.heading': 'Barrierefreiheitshinweise vor dem Veröffentlichen',
+  'author.publish.a11y.notCertification':
+    'Nur automatisierte Prüfungen — keine Barrierefreiheitszertifizierung. Eine manuelle Prüfung ist erforderlich.',
+  'author.publish.a11y.clean': 'Keine automatisierten Barrierefreiheitshinweise gefunden.',
+  'author.publish.a11y.warningSummary': {
+    one: '{count} Warnhinweis sollte vor dem Veröffentlichen geprüft werden.',
+    other: '{count} Warnhinweise sollten vor dem Veröffentlichen geprüft werden.',
+  },
 };

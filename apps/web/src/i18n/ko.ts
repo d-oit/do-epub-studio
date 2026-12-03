@@ -954,4 +954,27 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'portability.helpLink': 'Data portability help',
   'portability.skippedBooks': '건너뛴 책',
   'portability.skippedBookBadge': '내 라이브러리에 없음',
+  'author.metadata.a11y.heading': 'EPUB Accessibility 1.1 검색 메타데이터',
+  'author.metadata.a11y.disclaimer':
+    'OPF 패키지에 schema.org 접근성 메타데이터를 선언합니다. 검증되지 않은 항목은 내보내기 시 제외되며 수동 검토가 필요합니다.',
+  'author.metadata.a11y.accessModes': '접근 모드',
+  'author.metadata.a11y.mode.textual': '텍스트',
+  'author.metadata.a11y.mode.visual': '시각',
+  'author.metadata.a11y.mode.auditory': '청각',
+  'author.metadata.a11y.mode.tactile': '촉각',
+  'author.metadata.a11y.accessModeSufficient': '충분 접근 모드',
+  'author.metadata.a11y.features': '접근성 기능',
+  'author.metadata.a11y.hazards': '접근성 위험 요소',
+  'author.metadata.a11y.summary': '접근성 요약',
+  'author.metadata.a11y.summaryPlaceholder':
+    '구조적 탐색, 이미지 설명 또는 알려진 제한 사항을 설명하세요.',
+  'author.metadata.a11y.pageBreakSource': '인쇄본 페이지 구분 출처 (dc:source)',
+  'author.metadata.a11y.pageBreakSourcePlaceholder': '예: ISBN 978-0-00-000000-0',
+  'author.publish.a11y.heading': '게시 전 접근성 권고 사항',
+  'author.publish.a11y.notCertification':
+    '자동 검사 결과일 뿐이며 접근성 인증이 아닙니다. 수동 검토가 필요합니다.',
+  'author.publish.a11y.clean': '자동 접근성 권고 사항이 없습니다.',
+  'author.publish.a11y.warningSummary': {
+    other: '게시 전에 검토해야 할 경고가 {count}건 있습니다.',
+  },
 };

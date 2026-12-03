@@ -22,6 +22,14 @@ describe('AuthorPublicationSchema', () => {
     expect(result.language).toBe('en');
     expect(result.stylesheetAssetIds).toEqual([]);
   });
+  it('accepts long BCP 47 language tags and trims surrounding whitespace', () => {
+    const result = AuthorPublicationSchema.parse({
+      ...basePublication,
+      language: '  en-u-ca-gregory-x-private  ',
+    });
+
+    expect(result.language).toBe('en-u-ca-gregory-x-private');
+  });
 
   it('rejects duplicate chapter ids, chapter orders, and stylesheet assets', () => {
     const chapter = basePublication.chapters[0];
@@ -41,6 +49,30 @@ describe('AuthorPublicationSchema', () => {
     expect(issuePaths).toEqual(
       expect.arrayContaining(['chapters.1.id', 'chapters.1.order', 'stylesheetAssetIds']),
     );
+  });
+
+  it('validates structured EPUB Accessibility 1.1 metadata and rejects unknown values', () => {
+    const valid = AuthorPublicationSchema.parse({
+      ...basePublication,
+      accessibility: {
+        accessModes: ['textual', 'visual'],
+        accessModeSufficient: ['textual'],
+        features: ['structuralNavigation', 'tableOfContents', 'alternativeText'],
+        hazards: ['none'],
+        summary: 'All figures include alt text and chapters follow sequential headings.',
+        pageBreakSource: 'ISBN 978-0-00-000000-0',
+      },
+    });
+    expect(valid.accessibility?.accessModes).toEqual(['textual', 'visual']);
+    expect(valid.accessibility?.pageBreakSource).toBe('ISBN 978-0-00-000000-0');
+
+    const invalid = AuthorPublicationSchema.safeParse({
+      ...basePublication,
+      accessibility: {
+        accessModes: ['telepathic'],
+      },
+    });
+    expect(invalid.success).toBe(false);
   });
 });
 describe('SaveManuscriptDraftSchema', () => {
