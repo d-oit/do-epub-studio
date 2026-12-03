@@ -101,7 +101,7 @@ describe('check-adr-index.mjs (ADR-083)', () => {
 
 | Number | Title | File | Status |
 | ------ | ----- | ---- | ------ |
-| 310    | Grounded | \`plans/310-adr-grounded.md\` | Accepted |
+| 310a   | Grounded | \`plans/310-adr-grounded.md\` | Accepted |
 | 310b   | Collision | \`plans/310-adr-collision.md\` | Accepted |
 `,
       'plans/310-adr-grounded.md': '# ADR-310: grounded\n\n**Status:** Accepted\n',
@@ -141,6 +141,81 @@ describe('check-adr-index.mjs (ADR-083)', () => {
     const result = runRoot(root);
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('Unindexed record: plans/312-adr-unindexed.md');
+  });
+
+  it('warns on a collision group without ADR-083 labeling', () => {
+    const root = writeTree({
+      'plans/ADR-INDEX.md': `# ADR Index
+
+## Accepted
+
+| Number | Title | File | Status |
+| ------ | ----- | ---- | ------ |
+| 320    | First ADR | \`plans/320-adr-first.md\` | Accepted |
+| 320    | Second ADR | \`plans/320-adr-second.md\` | Accepted |
+`,
+      'plans/320-adr-first.md': '# ADR-320: first\n\n**Status:** Accepted\n', // plan-refs: ignore
+      'plans/320-adr-second.md': '# ADR-320: second\n\n**Status:** Accepted\n', // plan-refs: ignore
+    });
+    const result = runRoot(root);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('Collision on ADR number 320 without ADR-083 labeling');
+  });
+
+  it('accepts a collision group labeled per ADR-083 §5 without warnings', () => {
+    const root = writeTree({
+      'plans/ADR-INDEX.md': `# ADR Index
+
+## Accepted
+
+| Number | Title | File | Status |
+| ------ | ----- | ---- | ------ |
+| 320a   | First ADR | \`plans/320-adr-first.md\` | Accepted (ADR-083 §5: canonical) |
+| 320b   | Second ADR | \`plans/320-adr-second.md\` | Accepted (ADR-083 §5: collision) |
+`,
+      'plans/320-adr-first.md': '# ADR-320: first\n\n**Status:** Accepted\n', // plan-refs: ignore
+      'plans/320-adr-second.md': '# ADR-320: second\n\n**Status:** Accepted\n', // plan-refs: ignore
+    });
+    const result = runRoot(root);
+    expect(result.stderr).not.toContain('Collision on ADR number 320');
+    expect(result.status).toBe(0);
+  });
+
+  it('fails on an indexed uppercase legacy ADR root file when its row is missing', () => {
+    const root = writeTree({
+      'plans/ADR-INDEX.md': `# ADR Index
+
+## Accepted
+
+| Number | Title | File | Status |
+| ------ | ----- | ---- | ------ |
+| 310    | Grounded | \`plans/310-adr-grounded.md\` | Accepted |
+`,
+      'plans/310-adr-grounded.md': '# ADR-310\n\n**Status:** Accepted\n',
+      'plans/ADR-312-legacy-name.md': '# ADR-312\n\n**Status:** Accepted\n', // plan-refs: ignore
+    });
+    const result = runRoot(root);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('Unindexed record: plans/ADR-312-legacy-name.md'); // plan-refs: ignore
+  });
+
+  it('passes when an uppercase legacy ADR root file is indexed by path', () => {
+    const root = writeTree({
+      'plans/ADR-INDEX.md': `# ADR Index
+
+## Accepted
+
+| Number | Title | File | Status |
+| ------ | ----- | ---- | ------ |
+| 310    | Grounded | \`plans/310-adr-grounded.md\` | Accepted |
+| 312    | Legacy name | \`plans/ADR-312-legacy-name.md\` | Accepted
+`,
+      'plans/310-adr-grounded.md': '# ADR-310\n\n**Status:** Accepted\n',
+      'plans/ADR-312-legacy-name.md': '# ADR-312\n\n**Status:** Accepted\n', // plan-refs: ignore
+    });
+    const result = runRoot(root);
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
   });
 
   it('fails on a root GOAP record with no index row', () => {

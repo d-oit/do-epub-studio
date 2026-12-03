@@ -54,12 +54,14 @@ export interface QualificationMilestone {
  * by `effectiveCategoryAvailability` — nothing dispatches, nothing infers.
  *
  * WHAT IT DOES NOT DO (all separate implementation work):
- *  - the workspace panel still wires only `plugins/local-editorial.ts`, which
- *    returns `engine_missing` with `hasEngine() === false`; the LanguageTool
- *    adapter (A2) is exported but not registered in the app;
+ *  - the workspace panel wires `plugins/local-editorial.ts` (which returns
+ *    `engine_missing` with `hasEngine() === false`) plus the LanguageTool
+ *    adapter (A2), registered by `useEditorialReview.ts` only when
+ *    `VITE_LANGUAGETOOL_URL` is configured — a deployment without that
+ *    variable still reports `engine_missing`;
  *  - `POST /api/creator/books/:bookId/assistance/dispatch` still answers 501
- *    until a provider, its allowlist entry and the per-dispatch confirmation
- *    flow exist server-side.
+ *    until a qualified provider, its allowlist entry and the per-dispatch
+ *    confirmation flow exist server-side.
  *
  * Because availability requires `hasEngine()` as well, a premature flip cannot
  * make the product claim a capability it does not have.
