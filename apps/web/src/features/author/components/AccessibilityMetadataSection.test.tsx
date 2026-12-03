@@ -93,6 +93,7 @@ describe('MetadataModal accessibility metadata', () => {
     );
 
     const languageInput = screen.getByLabelText(/language/i);
+    expect(languageInput).toHaveAttribute('maxlength', '255');
     await user.clear(languageInput);
     await user.type(languageInput, 'en-u-ca-gregory');
 
