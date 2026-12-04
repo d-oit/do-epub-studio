@@ -71,6 +71,13 @@ export interface AccessibilityContentContext {
   contentSample?: Readonly<Record<string, string>>;
 }
 
+/** Rule-evaluation context: `AccessibilityContentContext` plus the time budget. */
+export interface AccessibilityRuleContext extends AccessibilityContentContext {
+  deadline: number;
+  timeoutMs: number;
+  traceId?: string;
+}
+
 export interface AccessibilityAssessmentInput {
   opfXml: string;
   context?: AccessibilityContentContext;

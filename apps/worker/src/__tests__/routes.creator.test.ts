@@ -24,10 +24,7 @@ const mockAssertBookAccess = assertBookAccess as Mock;
 const CREATOR_AUTH = () => makeAuthContext({ email: 'creator@example.com' });
 
 function seedAssignment(hasRow = true) {
-  mockQueryFirst.mockResolvedValueOnce(hasRow ? { id: 'assign-1' } : null);
-  if (hasRow) {
-    mockQueryFirst.mockResolvedValueOnce({ id: 'user-creator' });
-  }
+  mockQueryFirst.mockResolvedValueOnce(hasRow ? { userId: 'user-creator' } : null);
 }
 
 const FEEDBACK_ROW = {
