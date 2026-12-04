@@ -140,3 +140,41 @@ book content.
 Cloudflare references: [Pages configuration and preview overrides](https://developers.cloudflare.com/pages/functions/wrangler-configuration/),
 [Functions directory placement](https://developers.cloudflare.com/pages/functions/get-started/),
 and [D1 parameterized REST queries](https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/query/).
+
+## Standalone demo Worker for the Render origin
+
+The public demo surface `https://do-epub-studio.onrender.com` is a static
+Render site: it cannot run Pages Functions, and its default SPA fallback is
+exactly the incident #1014 failure mode (HTML at `/api/*`). The demo there is
+served by the dedicated standalone Worker declared under `[env.demo]` in
+`apps/worker/wrangler.jsonc` — bound to the SAME isolated preview D1/R2 this
+runbook provisions, never production storage. ADR-1014 holds: the Worker runs
+`ENVIRONMENT=preview` with the demo gates on; production resources and
+production demo rejection are untouched.
+
+Deploy it (wrangler OAuth or an API token with Workers/D1/KV write):
+
+```bash
+pnpm --filter @do-epub-studio/worker exec wrangler deploy --env demo
+printf '<random-hex>' | pnpm --filter @do-epub-studio/worker exec wrangler secret put SESSION_SIGNING_SECRET --env demo
+printf '<random-hex>' | pnpm --filter @do-epub-studio/worker exec wrangler secret put INVITE_TOKEN_SECRET --env demo
+```
+
+Seed the demo data it serves with the same provisioning flow as above
+(`--local` when only wrangler OAuth is available, then replay the rows into
+`do-epub-studio-preview` with `wrangler d1 execute --remote` and put the
+generated EPUB into `do-epub-studio-books-preview`).
+
+Then route the Render origin's `/api/*` to the Worker with ONE rewrite rule
+(Render Dashboard → the static site → Redirects/Rewrites, or
+`POST /v1/services/{serviceId}/routes` with a Render API key):
+
+| Field       | Value                                                               |
+| ----------- | ------------------------------------------------------------------- |
+| Type        | Rewrite                                                             |
+| Source      | `/api/*`                                                            |
+| Destination | `https://do-epub-studio-worker-demo.<subdomain>.workers.dev/:splat` |
+
+Verify before declaring success: `curl -s https://do-epub-studio.onrender.com/api/health`
+must return the health JSON envelope (never HTML — incident #1014), and the
+standing post-merge demo login check must pass in a real browser.
