@@ -149,6 +149,64 @@
         ],
       },
     },
+    // Public demo surface for the Render-hosted SPA (ADR-1014): a standalone
+    // Worker bound to the ISOLATED preview D1/R2 — never production storage.
+    // The Render site rewrites /api/* to this Worker (see
+    // docs/runbooks/demo-preview.md § "Standalone demo Worker"). No queue
+    // bindings (EPUB_VALIDATION_QUEUE is optional in Env) and no cron
+    // triggers; secrets (SESSION_SIGNING_SECRET, INVITE_TOKEN_SECRET) are
+    // Worker secrets, never config values.
+    "demo": {
+      "name": "do-epub-studio-worker-demo",
+      "vars": {
+        "APP_BASE_URL": "https://do-epub-studio.onrender.com",
+        "TURSO_DATABASE_URL": "file::memory:",
+        "TURSO_AUTH_TOKEN": "",
+        "SENTRY_DSN": "",
+        "ENVIRONMENT": "preview",
+        "DEMO_LOGIN_ENABLED": "1",
+        "DEMO_BOOK_SLUG": "demo",
+        "DEMO_ACCOUNTS_PROD_ALLOWLIST": "demo-preview",
+        "WEBAUTHN_RP_ID": "do-epub-studio.onrender.com",
+        "WEBAUTHN_RP_NAME": "d.o.EPUB Studio",
+        "WEBAUTHN_ORIGIN": "https://do-epub-studio.onrender.com",
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "do-epub-studio-preview",
+          "database_id": "0211de6a-1eb5-422c-9fb0-27360a25bb6a",
+          "migrations_dir": "../../packages/schema/migrations",
+        },
+      ],
+      "r2_buckets": [
+        {
+          "binding": "BOOKS_BUCKET",
+          "bucket_name": "do-epub-studio-books-preview",
+        },
+      ],
+      "kv_namespaces": [
+        {
+          "binding": "CACHE_KV",
+          "id": "5328daf8b5de4c0da83ac97ee4cc9ea4",
+        },
+      ],
+      "durable_objects": {
+        "bindings": [
+          {
+            "name": "RATE_LIMITER",
+            "class_name": "RateLimiterDO",
+          },
+        ],
+      },
+      "queues": {
+        "producers": [],
+        "consumers": [],
+      },
+      "triggers": {
+        "crons": [],
+      },
+    },
   },
   "migrations": [
     {
