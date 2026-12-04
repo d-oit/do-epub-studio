@@ -85,13 +85,13 @@ runs from the root. Pages preview requests derive signed-file links and
 WebAuthn origins from their own deployment URL, so they never fetch sample
 content from the production site.
 
-For the required Render demo, configure a Render Static Site rewrite from
-`/api/*` to `https://demo-preview.do-epub-studio.pages.dev/api/*`, ordered
+For the required Render demo, the `/api/*` rewrite target is the standalone
+demo Worker (see "Standalone demo Worker for the Render origin" below):
+`https://do-epub-studio-worker-demo.<subdomain>.workers.dev/api/*`, priority 0,
 ahead of the SPA fallback. Do not set `VITE_API_BASE_URL`: API calls remain
-same-origin on Render. The browser fetches each returned signed file URL
-directly from the Pages preview origin, where only the preview's exact
-`CORS_ALLOWED_ORIGIN` permits the Render origin. Leave production CORS
-unchanged.
+same-origin on Render. Signed file URLs resolve against the Worker's
+`APP_BASE_URL` (the Render origin), so the browser fetches them same-origin
+through the same rewrite. Leave production CORS unchanged.
 
 ## Verify the deployed demo
 
@@ -156,8 +156,8 @@ Deploy it (wrangler OAuth or an API token with Workers/D1/KV write):
 
 ```bash
 pnpm --filter @do-epub-studio/worker exec wrangler deploy --env demo
-printf '<random-hex>' | pnpm --filter @do-epub-studio/worker exec wrangler secret put SESSION_SIGNING_SECRET --env demo
-printf '<random-hex>' | pnpm --filter @do-epub-studio/worker exec wrangler secret put INVITE_TOKEN_SECRET --env demo
+openssl rand -hex 32 | pnpm --filter @do-epub-studio/worker exec wrangler secret put SESSION_SIGNING_SECRET --env demo
+openssl rand -hex 32 | pnpm --filter @do-epub-studio/worker exec wrangler secret put INVITE_TOKEN_SECRET --env demo
 ```
 
 Seed the demo data it serves with the same provisioning flow as above
