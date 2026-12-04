@@ -167,13 +167,18 @@ generated EPUB into `do-epub-studio-books-preview`).
 
 Then route the Render origin's `/api/*` to the Worker with ONE rewrite rule
 (Render Dashboard → the static site → Redirects/Rewrites, or
-`POST /v1/services/{serviceId}/routes` with a Render API key):
+`POST /v1/services/{serviceId}/routes` with a Render API key). The destination
+must repeat the `/api` prefix — Render substitutes the wildcard capture, so a
+bare `/*` destination would drop it — and must not sit behind the SPA-fallback
+redirect (`/* → /index.html`); both rules live at priority 0, with the rewrite
+applied first (verified live):
 
-| Field       | Value                                                               |
-| ----------- | ------------------------------------------------------------------- |
-| Type        | Rewrite                                                             |
-| Source      | `/api/*`                                                            |
-| Destination | `https://do-epub-studio-worker-demo.<subdomain>.workers.dev/:splat` |
+| Field       | Value                                                              |
+| ----------- | ------------------------------------------------------------------ |
+| Type        | Rewrite                                                            |
+| Source      | `/api/*`                                                           |
+| Destination | `https://do-epub-studio-worker-demo.<subdomain>.workers.dev/api/*` |
+| Priority    | `0`                                                                |
 
 Verify before declaring success: `curl -s https://do-epub-studio.onrender.com/api/health`
 must return the health JSON envelope (never HTML — incident #1014), and the
