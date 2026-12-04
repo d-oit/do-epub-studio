@@ -123,3 +123,24 @@ The zero-size measurement had a second, independent cause: `sanitizeEpubDocument
 `analysis/triz-core-1432.md` identifies the fidelity/memory, locator/safety, validator availability, and offline/API contradictions. `analysis/triz-resolution-1432.md` resolves them through explicit caps, additive packaging, verified internal navigation with unresolved fallback, fail-closed synchronous validation, and separate local/server paths. See `plans/1432-adr-epub-annotation-reexport.md` for accepted limits and tradeoffs.
 
 **Status:** Architecture resolved; implementation and verification in progress.
+
+## GOAP-314 — Render demo API origin
+
+### Component contracts
+
+- **Render Static Site:** Keep `https://do-epub-studio.onrender.com` as the browser origin. Rewrite `/api/*` to the stable `demo-preview` Pages API alias; keep the frontend API base same-origin so health, catalog, and login requests stay on the Render URL.
+- **Pages preview API:** Bind only the isolated preview D1/R2 resources, retain `DEMO_LOGIN_ENABLED=1`, and allow exactly `https://do-epub-studio.onrender.com` through `CORS_ALLOWED_ORIGIN`. This CORS exception is required for signed EPUB file responses fetched directly from Pages; production does not receive it.
+- **Provisioning:** Run the mandatory Cloudflare preflight before preview deploy or seed. Seed only the preview reader, grant, book, and EPUB object.
+- **Verification:** Require onrender health/catalog JSON, a real **Try the demo** click reaching the reader, and readable EPUB content fetched from preview R2. Keep the plan open until each live criterion passes.
+
+### TRIZ resolution
+
+**IFR:** The demo works on the required Render origin without wildcard CORS, production demo access, or production data.
+
+**Separation:** Condition separation — the exact Render origin is allowed only in the isolated Pages preview environment; production keeps the default same-origin allowlist and demo gate.
+
+**Solution:** A Render rewrite proxies `/api/*` to the stable Pages preview alias. Preview CORS adds one exact origin for the signed-file fetch; all other origins continue to receive the Pages origin and fail browser CORS checks.
+
+**Why better:** The browser retains the user-required origin while the Worker and demo content remain on the supported Cloudflare runtime and isolated preview resources.
+
+**New contradictions:** NONE identified in the design. The live browser journey must still verify proxy method/header forwarding and cross-origin signed-file retrieval before GOAP-314 closes.

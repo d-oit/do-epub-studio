@@ -23,14 +23,14 @@ This is deployment evidence, not evidence of invalid credentials or a login-code
 - Keep production demo guards, production data, and the isolated preview-demo policy unchanged.
 - Do not add a client-side login fallback, hide the failed request, or count a static route manifest as API evidence.
 - Do not claim production deployment or live login success without observing the actual target origin.
-- The current work records the blocker; an operator with the target hosting configuration must provision the API-capable route. No deployment credentials or production changes are part of this PR.
+- **Deployment authorization:** The user explicitly authorized production routing/configuration changes for this task. Preserve the exact Render origin, isolated Pages preview data, and fail-closed production demo/auth policy. **External prerequisites:** `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are unavailable, so mandatory Cloudflare preflight/deploy/seed cannot run. `RENDER_API_KEY` is absent, the Render CLI has no route-config command, and the Dashboard session is unauthenticated; the rewrite requires authenticated Render Dashboard/API access.
 
 ## Work packages
 
 1. **Record the live blocker — DONE.** Reopen #1014 with the exact browser and HTTP observations; retain the original issue history.
-2. **Provide an API-capable route at the required origin — OPEN.** The deployment owner must configure a runtime/proxy that serves `/api/*` for the exact `.onrender.com` origin, including any required API origin/CORS configuration. Keep the user-facing origin unchanged.
-3. **Verify the isolated demo runtime — OPEN.** Confirm the demo account, grant, and readable demo book are available only in the approved isolated environment; do not seed production data or relax auth gates.
-4. **Prove the live journey — OPEN.** From the exact origin, verify health and catalog JSON, click **Try the demo** in a real browser, and confirm navigation to the demo reader/book with no login error.
+2. **Provide an API-capable route at the required origin — OPEN.** Configure the Render Static Site to rewrite `/api/*` to `https://demo-preview.do-epub-studio.pages.dev/api/*` (rewrite, not redirect). Keep the frontend API base same-origin. Add a preview-only exact CORS allowlist for `https://do-epub-studio.onrender.com` so signed EPUB file URLs returned by Pages can be fetched from the Render origin.
+3. **Verify the isolated demo runtime — OPEN.** After the mandatory Cloudflare preflight passes, deploy the demo-preview Pages branch using isolated D1/R2 bindings and seed the demo account, grant, book, and EPUB file. Do not seed or enable demo in production.
+4. **Prove the live journey — OPEN.** From the exact origin, verify health and catalog JSON, click **Try the demo** in a real browser, and confirm the demo reader loads readable EPUB content from preview R2 without a login or CORS error.
 
 ## Acceptance criteria
 

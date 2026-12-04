@@ -36,6 +36,32 @@ describe('CORS', () => {
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe('https://app.example.com');
   });
 
+  it('allows only the exact configured additional origin', async () => {
+    env.CORS_ALLOWED_ORIGIN = 'https://do-epub-studio.onrender.com';
+
+    const allowedResponse = await worker.fetch(
+      new Request('https://api.example.com/api/books', {
+        method: 'OPTIONS',
+        headers: { Origin: 'https://do-epub-studio.onrender.com' },
+      }),
+      env,
+      makePassThroughContext(),
+    );
+    expect(allowedResponse.headers.get('Access-Control-Allow-Origin')).toBe(
+      'https://do-epub-studio.onrender.com',
+    );
+
+    const lookalikeResponse = await worker.fetch(
+      new Request('https://api.example.com/api/books', {
+        method: 'OPTIONS',
+        headers: { Origin: 'https://do-epub-studio.onrender.com.attacker.example' },
+      }),
+      env,
+      makePassThroughContext(),
+    );
+    expect(lookalikeResponse.headers.get('Access-Control-Allow-Origin')).toBe(env.APP_BASE_URL);
+  });
+
   it('includes telemetry headers in Access-Control-Allow-Headers', async () => {
     const request = new Request('https://api.example.com/api/books', {
       method: 'OPTIONS',

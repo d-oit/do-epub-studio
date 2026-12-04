@@ -25,7 +25,10 @@ command refuses shared or missing bindings before it applies migrations.
 Configure separate preview `SESSION_SIGNING_SECRET` and `INVITE_TOKEN_SECRET`
 secrets in the Pages dashboard. Keep server secrets out of `VITE_*` variables.
 The checked-in preview configuration supplies `ENVIRONMENT=preview`,
-`DEMO_LOGIN_ENABLED=1` and `DEMO_ACCOUNTS_PROD_ALLOWLIST=demo-preview`.
+`DEMO_LOGIN_ENABLED=1`, `DEMO_ACCOUNTS_PROD_ALLOWLIST=demo-preview`, and
+`CORS_ALLOWED_ORIGIN=https://do-epub-studio.onrender.com`. This exact CORS
+exception is preview-only and allows the demo reader to fetch signed EPUB files
+from the Render origin.
 
 ## Seed accounts and a readable EPUB
 
@@ -82,6 +85,14 @@ runs from the root. Pages preview requests derive signed-file links and
 WebAuthn origins from their own deployment URL, so they never fetch sample
 content from the production site.
 
+For the required Render demo, configure a Render Static Site rewrite from
+`/api/*` to `https://demo-preview.do-epub-studio.pages.dev/api/*`, ordered
+ahead of the SPA fallback. Do not set `VITE_API_BASE_URL`: API calls remain
+same-origin on Render. The browser fetches each returned signed file URL
+directly from the Pages preview origin, where only the preview's exact
+`CORS_ALLOWED_ORIGIN` permits the Render origin. Leave production CORS
+unchanged.
+
 ## Verify the deployed demo
 
 Run against the preview URL printed by Wrangler, using the default demo slug
@@ -96,6 +107,11 @@ This dedicated lane calls the real API. It checks the reader demo button,
 autofill followed by ordinary credential sign-in, actual chapter text from the
 R2 EPUB, same-origin file retrieval and admin entry. It starts no local web
 server and is excluded from the mocked test projects.
+
+This dedicated lane uses the Pages preview URL and does not prove the Render
+rewrite. The GOAP-314 live check must run from
+`https://do-epub-studio.onrender.com` and include the actual demo-reader EPUB
+fetch.
 
 For a disposable local provisioning check:
 
