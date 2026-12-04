@@ -7,7 +7,10 @@ import { TRACE_HEADER, SPAN_HEADER } from '@do-epub-studio/shared';
  */
 export const corsMiddleware: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
   const origin = c.req.header('Origin');
-  const allowedOrigin = origin === c.env.APP_BASE_URL ? origin : c.env.APP_BASE_URL;
+  const allowedOrigin =
+    origin !== undefined && (origin === c.env.APP_BASE_URL || origin === c.env.CORS_ALLOWED_ORIGIN)
+      ? origin
+      : c.env.APP_BASE_URL;
 
   c.header('Access-Control-Allow-Origin', allowedOrigin);
   c.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');

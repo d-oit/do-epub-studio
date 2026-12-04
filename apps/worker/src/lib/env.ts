@@ -10,11 +10,13 @@
  * Generate it with no `.dev.vars` present, otherwise local secrets leak into
  * the committed artifact and the file stops being machine-independent.
  *
- * Two deliberate relaxations of the generated shape:
+ * Three deliberate relaxations of the generated shape:
  *
  * - `EMAIL_SEND` is optional. `wrangler.jsonc` binds it for the Worker, but a
  *   Pages Function cannot bind Email Sending, so the Pages deployment of this
  *   same app has no such binding and falls back to `LoggingEmailTransport`.
+ * - `CORS_ALLOWED_ORIGIN` is optional because the exact Render-origin exception
+ *   is configured only for Pages preview deployments.
  * - The `DEMO_*` / `SENTRY_DSN` / `ENVIRONMENT` vars stay optional because unit
  *   tests and the Pages runtime construct `Env` without them.
  *
@@ -28,6 +30,7 @@ type RelaxedKeys =
   | 'EMAIL_SENDER'
   | 'SENTRY_DSN'
   | 'ENVIRONMENT'
+  | 'CORS_ALLOWED_ORIGIN'
   | 'DEMO_LOGIN_ENABLED'
   | 'DEMO_BOOK_SLUG'
   | 'DEMO_ACCOUNTS_PROD_ALLOWLIST'
@@ -41,6 +44,7 @@ export type Env = Omit<CloudflareEnv, RelaxedKeys> & {
   SENTRY_DSN?: string;
   ENVIRONMENT?: string;
   DEMO_LOGIN_ENABLED?: string;
+  CORS_ALLOWED_ORIGIN?: string;
   DEMO_BOOK_SLUG?: string;
   DEMO_ACCOUNTS_PROD_ALLOWLIST?: string;
   WEBAUTHN_RP_NAME?: string;

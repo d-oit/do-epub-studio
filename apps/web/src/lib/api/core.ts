@@ -6,8 +6,9 @@ import { resolveApiBaseUrl } from '../../config/api-origin';
 
 /**
  * API base URL (issue #1482). Production builds must reach the Worker via a
- * configured `VITE_API_BASE_URL` or the same-origin `/api/*` route served by
- * Cloudflare Pages Functions — never a hardcoded localhost (banned in
+ * configured `VITE_API_BASE_URL` or a same-origin `/api/*` route provided by
+ * the hosting layer (Cloudflare Pages in production; Render's explicit demo
+ * rewrite to Pages preview) — never a hardcoded localhost (banned in
  * docs/banned-patterns.md). `VITE_API_BASE_URL` is validated at build time
  * in `vite.config.ts` (https, no placeholders, no SPA-only host); an invalid
  * production value fails the build. Dev builds fall back to the local

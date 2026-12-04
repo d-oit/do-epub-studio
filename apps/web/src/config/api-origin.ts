@@ -3,13 +3,14 @@
  *
  * The frontend reaches the API through exactly one origin:
  *  - `VITE_API_BASE_URL` when set and valid, or
- *  - the same-origin `/api/*` route served by Cloudflare Pages Functions —
- *    the only canonical production API host.
+ *  - the same-origin `/api/*` route provided by the hosting layer. Cloudflare
+ *    Pages Functions serve it in production; the demo Render site uses an
+ *    explicit rewrite to the isolated Pages preview API.
  *
- * The same-origin fallback is only sound because Pages co-hosts the API and
- * the SPA (the `apps/web/functions/api/[[path]].ts` catch-all). On any other
- * host, `/api/*` is not guaranteed and an unset variable is a
- * misconfiguration that must fail the deployment gate (incident #1014:
+ * The same-origin fallback is only sound when hosting configuration provides
+ * `/api/*` on that origin: Pages co-hosts the Function and SPA, while Render
+ * needs its explicit static-site rewrite. On any other host, an unset variable
+ * is a misconfiguration that must fail the deployment gate (incident #1014:
  * Render served the SPA's HTML at `/api/*` with status 200).
  *
  * This module is intentionally free of `import.meta` so the exact same

@@ -71,6 +71,8 @@
 - **CSP reports use `application/csp-report`**: Hono's JSON validator rejects that media type; parse the raw request body and validate the result with the schema.
 - **Pages preview configuration inherits `pages_build_output_dir`**: redeclare non-inheritable D1/KV bindings and vars under `[env.preview]`, but keep the build directory top-level.
 - **Zod v4 JIT config must precede schema construction**: `Function('')` runs when schemas initialize, before a consumer entrypoint's call can take effect; import `z.config({ jitless: true })` from the shared schema barrel before its schema exports, so browser and Worker consumers share the configured Zod instance.
+- **Optional CORS origin must not match an absent request origin:** `undefined === undefined`; guard for a present `Origin` before exact comparison and retain a no-Origin regression test when adding an optional CORS binding.
+- **Worker targeted Vitest invocation:** `pnpm --filter @do-epub-studio/worker test:unit -- <file>` did not filter this workspace script; use `pnpm --filter @do-epub-studio/worker exec vitest run <file>` to verify one file.
 
 ### CI / Tooling
 
