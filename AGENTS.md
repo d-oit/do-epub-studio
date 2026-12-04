@@ -29,6 +29,15 @@ readonly MAX_PR_TITLE_LENGTH=72
 - **MUST resolve ALL review threads before merging.** The repo enforces `required_review_thread_resolution: true`. After every push, check with `gh api graphql` for unresolved threads (`isResolved: false`). Fix real issues in code; for false-positive bot findings (e.g. OwlWatch flagging plan documents as live code), resolve via `resolveReviewThread` mutation with a comment explaining why it is a false positive.
 - **NEVER commit to `main` directly.** Always use feature branches + PRs.
 - **NEVER leak secrets, tokens, or credentials in code.** Use `.dev.vars` for local only.
+- **MUST distinguish CLI authentication from operation capability.** Before
+  declaring deployment access blocked, verify CLI identity (`render whoami`,
+  `wrangler whoami`) and inspect installed help for the exact operation. An
+  authenticated CLI may lack the operation (for example, route management);
+  use an authenticated Dashboard or documented API path instead. A missing
+  API-key environment variable does not prove the CLI is logged out; request
+  a key only if the chosen path requires it. Follow repo-specific preflight
+  gates: Wrangler OAuth does not replace Cloudflare's explicit token and
+  account-ID requirement. Never request secrets in chat.
 - **NEVER expose R2 file URLs to clients.** Use signed URLs via Workers.
 - **NEVER skip tests for core permission, sync, or auth flows.**
 - **MUST use Argon2id for password hashing.** Never use bcrypt/scrypt.
@@ -123,6 +132,7 @@ Run this before finalizing ANY response:
 - [ ] Did I fetch and merge latest main branch before starting work?
 - [ ] Did I check Named Constants for any values I used?
 - [ ] Did I verify no secrets/tokens in my output?
+- [ ] Did I verify CLI identity and operation support before declaring deployment access blocked?
 - [ ] Did I load `goap-agent` skill for analysis/planning tasks?
 - [ ] Did I document all warnings/issues as GOAP plans + ADRs (not direct KNOWN-ISSUES.md edits)?
 - [ ] Did I fix every failure and warning in the gate output, pre-existing included (rule 6) — deferring only genuinely unfixable findings as GOAP plans (rule 9)?
