@@ -3,36 +3,6 @@ import { APP_NAME } from '../config/app-identity';
 
 export const ar: Record<TranslationKeys, TranslationValue> = {
   ...en,
-  'author.metadata.accessibility.section': 'إمكانية الوصول (بيانات اكتشاف EPUB Accessibility 1.1)',
-  'author.metadata.accessibility.hint':
-    'صرّح بكيفية إدراك القراء لهذا الكتاب واستخدامه. لا تصرّح إلا بالقيم التي تحققت منها؛ بيانات الاكتشاف ادعاء وليست حكمًا آليًا.',
-  'author.metadata.accessibility.accessModes': 'أنماط الوصول',
-  'author.metadata.accessibility.hazards': 'المخاطر المحتملة',
-  'author.metadata.accessibility.features': 'ميزات إمكانية الوصول',
-  'author.metadata.accessibility.summary': 'ملخص إمكانية الوصول',
-  'author.metadata.accessibility.conformance': 'بيان المطابقة (اختياري)',
-  'author.metadata.accessibility.conformanceHint':
-    'لا تصرّح بالمطابقة إلا إذا ساندها فحص موثّق. هذا إثبات لإقرار ذاتي وليس شهادة.',
-  'author.metadata.accessibility.claim': 'بيان المطابقة',
-  'author.metadata.accessibility.claimPlaceholder': 'EPUB Accessibility 1.1 - WCAG 2.1 مستوى AA',
-  'author.metadata.accessibility.certifiedBy': 'شهده',
-  'author.metadata.accessibility.evidence': 'ملاحظة الإثبات',
-  'author.metadata.accessibility.evidenceHint':
-    'سجّل ما تمت مراجعته وكيف (الأدوات، المحتوى المُعايَن، التاريخ). الإقرارات دون إثبات لا يجوز نشرها (ADR-1017).',
-  'author.advisory.missingAlt': 'صورة بلا نص بديل.',
-  'author.advisory.headingSkip': 'تتخطى مستويات العناوين مستوى في فصل ما.',
-  'author.advisory.missingAccessModes':
-    'لم تُصرَّح أنماط وصول (مطلوب لاكتشاف EPUB Accessibility 1.1).',
-  'author.advisory.missingFeatures':
-    'لم تُصرَّح ميزات إمكانية وصول (مطلوب لاكتشاف EPUB Accessibility 1.1).',
-  'author.advisory.missingHazards': 'لم تُصرَّح قيم المخاطر (مطلوب لاكتشاف EPUB Accessibility 1.1).',
-  'author.advisory.missingSummary': 'لم يُصرَّح بملخص إمكانية الوصول (مستحسن).',
-  'author.advisory.unbackedConformance': 'بيان مطابقة مُصرَّح به دون إثبات موثّق.',
-  'author.publish.advisoryTitle': 'تنبيه إمكانية الوصول',
-  'author.publish.advisoryClear': 'لم تكتشف فحوص التنبيه أي مشاكل في إمكانية الوصول.',
-  'author.publish.advisoryUnavailable': 'تعذّر تحميل تنبيه إمكانية الوصول.',
-  'author.publish.advisoryDisclaimer':
-    'فحوص تنبيهية فقط. هذا ليس شهادة إمكانية وصول؛ انظر سياسة الإثبات في ADR-1017.',
   'app.title': APP_NAME,
   'app.versionLabel': 'الإصدار',
   'ui.showPassword': 'إظهار كلمة المرور',
@@ -1008,4 +978,31 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
   'portability.helpLink': 'Data portability help',
   'portability.skippedBooks': 'كتب تم تخطيها',
   'portability.skippedBookBadge': 'غير موجود في مكتبتك',
+  'author.metadata.a11y.heading': 'بيانات اكتشاف EPUB Accessibility 1.1',
+  'author.metadata.a11y.disclaimer':
+    'يصرّح ببيانات schema.org لإمكانية الوصول داخل حزمة OPF. تُستبعد الادعاءات غير المتحقَّق منها عند التصدير، وتظل المراجعة اليدوية مطلوبة.',
+  'author.metadata.a11y.accessModes': 'أوضاع الوصول',
+  'author.metadata.a11y.mode.textual': 'نصي',
+  'author.metadata.a11y.mode.visual': 'بصري',
+  'author.metadata.a11y.mode.auditory': 'سمعي',
+  'author.metadata.a11y.mode.tactile': 'لمسي',
+  'author.metadata.a11y.accessModeSufficient': 'وضع الوصول الكافي',
+  'author.metadata.a11y.features': 'ميزات إمكانية الوصول',
+  'author.metadata.a11y.hazards': 'مخاطر إمكانية الوصول',
+  'author.metadata.a11y.summary': 'ملخص إمكانية الوصول',
+  'author.metadata.a11y.summaryPlaceholder': 'صف التنقل البنيوي أو أوصاف الصور أو أي قيود معروفة.',
+  'author.metadata.a11y.pageBreakSource': 'مصدر فواصل الصفحات المطبوعة (dc:source)',
+  'author.metadata.a11y.pageBreakSourcePlaceholder': 'مثال: ISBN 978-0-00-000000-0',
+  'author.publish.a11y.heading': 'تنبيهات إمكانية الوصول قبل النشر',
+  'author.publish.a11y.notCertification':
+    'فحوصات آلية فقط — ليست شهادة لإمكانية الوصول. المراجعة اليدوية مطلوبة.',
+  'author.publish.a11y.clean': 'لم يتم العثور على تنبيهات آلية لإمكانية الوصول.',
+  'author.publish.a11y.warningSummary': {
+    zero: 'لا توجد تحذيرات تتطلب المراجعة قبل النشر.',
+    one: 'يُوصى بمراجعة تحذير واحد ({count}) قبل النشر.',
+    two: 'يُوصى بمراجعة تحذيرين ({count}) قبل النشر.',
+    few: 'يُوصى بمراجعة {count} تحذيرات قبل النشر.',
+    many: 'يُوصى بمراجعة {count} تحذيراً قبل النشر.',
+    other: 'يُوصى بمراجعة {count} تحذير قبل النشر.',
+  },
 };

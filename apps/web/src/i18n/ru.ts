@@ -3,39 +3,6 @@ import { APP_NAME } from '../config/app-identity';
 
 export const ru: Record<TranslationKeys, TranslationValue> = {
   ...en,
-  'author.metadata.accessibility.section':
-    'Доступность (метаданные обнаружения EPUB Accessibility 1.1)',
-  'author.metadata.accessibility.hint':
-    'Укажите, как читатели могут воспринимать и использовать эту книгу. Указывайте только проверенные значения; метаданные обнаружения — это заявление, а не автоматический вердикт.',
-  'author.metadata.accessibility.accessModes': 'Режимы доступа',
-  'author.metadata.accessibility.hazards': 'Потенциальные опасности',
-  'author.metadata.accessibility.features': 'Функции доступности',
-  'author.metadata.accessibility.summary': 'Сводка доступности',
-  'author.metadata.accessibility.conformance': 'Заявление о соответствии (необязательно)',
-  'author.metadata.accessibility.conformanceHint':
-    'Заявляйте о соответствии только при наличии документированной проверки. Это подтверждение самодекларации, а не сертификация.',
-  'author.metadata.accessibility.claim': 'Заявление о соответствии',
-  'author.metadata.accessibility.claimPlaceholder': 'EPUB Accessibility 1.1 - WCAG 2.1 Уровень AA',
-  'author.metadata.accessibility.certifiedBy': 'Сертифицировано',
-  'author.metadata.accessibility.evidence': 'Примечание с подтверждением',
-  'author.metadata.accessibility.evidenceHint':
-    'Зафиксируйте, что и как проверялось (инструменты, выборка содержимого, дата). Заявления без подтверждений публиковать нельзя (ADR-1017).',
-  'author.advisory.missingAlt': 'У изображения нет альтернативного текста.',
-  'author.advisory.headingSkip': 'Уровни заголовков пропускают уровень в главе.',
-  'author.advisory.missingAccessModes':
-    'Не указаны режимы доступа (требуется для обнаружения EPUB Accessibility 1.1).',
-  'author.advisory.missingFeatures':
-    'Не указаны функции доступности (требуется для обнаружения EPUB Accessibility 1.1).',
-  'author.advisory.missingHazards':
-    'Не указаны значения опасностей (требуется для обнаружения EPUB Accessibility 1.1).',
-  'author.advisory.missingSummary': 'Не указана сводка доступности (рекомендуется).',
-  'author.advisory.unbackedConformance':
-    'Заявление о соответствии объявлено без зафиксированного подтверждения.',
-  'author.publish.advisoryTitle': 'Замечание о доступности',
-  'author.publish.advisoryClear': 'Проверки-замечания не выявили проблем доступности.',
-  'author.publish.advisoryUnavailable': 'Не удалось загрузить замечание о доступности.',
-  'author.publish.advisoryDisclaimer':
-    'Только проверочные замечания. Это не сертификация доступности; см. политику подтверждений в ADR-1017.',
   'app.title': APP_NAME,
   'app.versionLabel': 'Версия',
   'ui.showPassword': 'Показать пароль',
@@ -1019,4 +986,30 @@ export const ru: Record<TranslationKeys, TranslationValue> = {
   'portability.helpLink': 'Data portability help',
   'portability.skippedBooks': 'Пропущенные книги',
   'portability.skippedBookBadge': 'Нет в вашей библиотеке',
+  'author.metadata.a11y.heading': 'Метаданные EPUB Accessibility 1.1',
+  'author.metadata.a11y.disclaimer':
+    'Объявляет метаданные доступности schema.org в пакете OPF. Неподтверждённые заявления исключаются при экспорте; ручная проверка остаётся обязательной.',
+  'author.metadata.a11y.accessModes': 'Режимы доступа',
+  'author.metadata.a11y.mode.textual': 'Текстовый',
+  'author.metadata.a11y.mode.visual': 'Визуальный',
+  'author.metadata.a11y.mode.auditory': 'Аудиальный',
+  'author.metadata.a11y.mode.tactile': 'Тактильный',
+  'author.metadata.a11y.accessModeSufficient': 'Достаточный режим доступа',
+  'author.metadata.a11y.features': 'Функции доступности',
+  'author.metadata.a11y.hazards': 'Риски доступности',
+  'author.metadata.a11y.summary': 'Сводка по доступности',
+  'author.metadata.a11y.summaryPlaceholder':
+    'Опишите структурную навигацию, описания изображений или известные ограничения.',
+  'author.metadata.a11y.pageBreakSource': 'Источник печатных разрывов страниц (dc:source)',
+  'author.metadata.a11y.pageBreakSourcePlaceholder': 'напр., ISBN 978-0-00-000000-0',
+  'author.publish.a11y.heading': 'Рекомендации по доступности перед публикацией',
+  'author.publish.a11y.notCertification':
+    'Только автоматические проверки — не сертификация доступности. Требуется ручная проверка.',
+  'author.publish.a11y.clean': 'Автоматических замечаний по доступности не обнаружено.',
+  'author.publish.a11y.warningSummary': {
+    one: 'Перед публикацией следует проверить {count} предупреждение.',
+    few: 'Перед публикацией следует проверить {count} предупреждения.',
+    many: 'Перед публикацией следует проверить {count} предупреждений.',
+    other: 'Перед публикацией следует проверить {count} предупреждений.',
+  },
 };

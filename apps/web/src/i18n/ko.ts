@@ -3,37 +3,6 @@ import { APP_NAME } from '../config/app-identity';
 
 export const ko: Record<TranslationKeys, TranslationValue> = {
   ...en,
-  'author.metadata.accessibility.section': '접근성 (EPUB Accessibility 1.1 발견 메타데이터)',
-  'author.metadata.accessibility.hint':
-    '독자가 이 책을 어떻게 인식하고 사용할 수 있는지 선언하세요. 검증된 값만 선언하세요. 발견 메타데이터는 자동 판정이 아니라 선언입니다.',
-  'author.metadata.accessibility.accessModes': '접근 모드',
-  'author.metadata.accessibility.hazards': '잠재적 위험',
-  'author.metadata.accessibility.features': '접근성 기능',
-  'author.metadata.accessibility.summary': '접근성 요약',
-  'author.metadata.accessibility.conformance': '적합성 선언 (선택)',
-  'author.metadata.accessibility.conformanceHint':
-    '기록된 검토가 뒷받침할 때만 적합성을 선언하세요. 이는 자기 선언의 증거이지 인증이 아닙니다.',
-  'author.metadata.accessibility.claim': '적합성 선언',
-  'author.metadata.accessibility.claimPlaceholder': 'EPUB Accessibility 1.1 - WCAG 2.1 레벨 AA',
-  'author.metadata.accessibility.certifiedBy': '인증 주체',
-  'author.metadata.accessibility.evidence': '증적 메모',
-  'author.metadata.accessibility.evidenceHint':
-    '무엇을 어떻게 검토했는지(도구, 샘플 콘텐츠, 날짜)를 기록하세요. 증적 없는 선언은 게시해서는 안 됩니다(ADR-1017).',
-  'author.advisory.missingAlt': '대체 텍스트가 없는 이미지가 있습니다.',
-  'author.advisory.headingSkip': '한 챕터에서 제목 수준을 건너뜁니다.',
-  'author.advisory.missingAccessModes':
-    '접근 모드가 선언되지 않았습니다(EPUB Accessibility 1.1 발견에 필수).',
-  'author.advisory.missingFeatures':
-    '접근성 기능이 선언되지 않았습니다(EPUB Accessibility 1.1 발견에 필수).',
-  'author.advisory.missingHazards':
-    '위험 값이 선언되지 않았습니다(EPUB Accessibility 1.1 발견에 필수).',
-  'author.advisory.missingSummary': '접근성 요약이 선언되지 않았습니다(권장).',
-  'author.advisory.unbackedConformance': '기록된 증적 없이 적합성 선언이 존재합니다.',
-  'author.publish.advisoryTitle': '접근성 권고',
-  'author.publish.advisoryClear': '권고 검사에서 접근성 문제가 발견되지 않았습니다.',
-  'author.publish.advisoryUnavailable': '접근성 권고를 불러올 수 없습니다.',
-  'author.publish.advisoryDisclaimer':
-    '권고 검사에 한함. 이는 접근성 인증이 아닙니다. ADR-1017의 증적 정책을 참조하세요.',
   'app.title': APP_NAME,
   'app.versionLabel': '버전',
   'ui.showPassword': '비밀번호 표시',
@@ -985,4 +954,27 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'portability.helpLink': 'Data portability help',
   'portability.skippedBooks': '건너뛴 책',
   'portability.skippedBookBadge': '내 라이브러리에 없음',
+  'author.metadata.a11y.heading': 'EPUB Accessibility 1.1 검색 메타데이터',
+  'author.metadata.a11y.disclaimer':
+    'OPF 패키지에 schema.org 접근성 메타데이터를 선언합니다. 검증되지 않은 항목은 내보내기 시 제외되며 수동 검토가 필요합니다.',
+  'author.metadata.a11y.accessModes': '접근 모드',
+  'author.metadata.a11y.mode.textual': '텍스트',
+  'author.metadata.a11y.mode.visual': '시각',
+  'author.metadata.a11y.mode.auditory': '청각',
+  'author.metadata.a11y.mode.tactile': '촉각',
+  'author.metadata.a11y.accessModeSufficient': '충분 접근 모드',
+  'author.metadata.a11y.features': '접근성 기능',
+  'author.metadata.a11y.hazards': '접근성 위험 요소',
+  'author.metadata.a11y.summary': '접근성 요약',
+  'author.metadata.a11y.summaryPlaceholder':
+    '구조적 탐색, 이미지 설명 또는 알려진 제한 사항을 설명하세요.',
+  'author.metadata.a11y.pageBreakSource': '인쇄본 페이지 구분 출처 (dc:source)',
+  'author.metadata.a11y.pageBreakSourcePlaceholder': '예: ISBN 978-0-00-000000-0',
+  'author.publish.a11y.heading': '게시 전 접근성 권고 사항',
+  'author.publish.a11y.notCertification':
+    '자동 검사 결과일 뿐이며 접근성 인증이 아닙니다. 수동 검토가 필요합니다.',
+  'author.publish.a11y.clean': '자동 접근성 권고 사항이 없습니다.',
+  'author.publish.a11y.warningSummary': {
+    other: '게시 전에 검토해야 할 경고가 {count}건 있습니다.',
+  },
 };

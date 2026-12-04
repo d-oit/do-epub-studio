@@ -75,6 +75,7 @@ type ParsedChild = DefaultTreeAdapterMap['childNode'];
 type AuthorContentTag = keyof typeof ALLOWED_TAGS;
 type AuthorContentAttributeName =
   | 'alt'
+  | 'aria-label'
   | 'class'
   | 'colspan'
   | 'dir'
@@ -82,6 +83,7 @@ type AuthorContentAttributeName =
   | 'href'
   | 'id'
   | 'lang'
+  | 'role'
   | 'rowspan'
   | 'scope'
   | 'src'
@@ -164,6 +166,20 @@ function getSafeAttributes(
         safe.push({ name: 'alt', value: attr.value });
       } else if (attr.name === 'src' && isSafeContentUrl(attr.value, 'src')) {
         safe.push({ name: 'src', value: attr.value });
+      } else if (attr.name === 'role' && (attr.value === 'presentation' || attr.value === 'none')) {
+        safe.push({ name: 'role', value: attr.value });
+      }
+      continue;
+    }
+
+    if (tag === 'span') {
+      if (attr.name === 'role' && attr.value === 'doc-pagebreak') {
+        safe.push({ name: 'role', value: attr.value });
+      } else if (
+        attr.name === 'aria-label' &&
+        attrs.some((candidate) => candidate.name === 'role' && candidate.value === 'doc-pagebreak')
+      ) {
+        safe.push({ name: 'aria-label', value: attr.value });
       }
       continue;
     }

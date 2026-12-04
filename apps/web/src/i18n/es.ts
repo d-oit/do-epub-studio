@@ -3,39 +3,6 @@ import { APP_NAME } from '../config/app-identity';
 
 export const es: Record<TranslationKeys, TranslationValue> = {
   ...en,
-  'author.metadata.accessibility.section':
-    'Accesibilidad (metadatos de descubrimiento EPUB Accessibility 1.1)',
-  'author.metadata.accessibility.hint':
-    'Declare cómo los lectores pueden percibir y usar este libro. Solo declare valores verificados; los metadatos de descubrimiento son una afirmación, no un veredicto automático.',
-  'author.metadata.accessibility.accessModes': 'Modos de acceso',
-  'author.metadata.accessibility.hazards': 'Riesgos potenciales',
-  'author.metadata.accessibility.features': 'Características de accesibilidad',
-  'author.metadata.accessibility.summary': 'Resumen de accesibilidad',
-  'author.metadata.accessibility.conformance': 'Declaración de conformidad (opcional)',
-  'author.metadata.accessibility.conformanceHint':
-    'Solo declare una conformidad cuando una revisión documentada la respalde. Esto es evidencia de una autodeclaración, no una certificación.',
-  'author.metadata.accessibility.claim': 'Declaración de conformidad',
-  'author.metadata.accessibility.claimPlaceholder': 'EPUB Accessibility 1.1 - WCAG 2.1 Nivel AA',
-  'author.metadata.accessibility.certifiedBy': 'Certificado por',
-  'author.metadata.accessibility.evidence': 'Nota de evidencia',
-  'author.metadata.accessibility.evidenceHint':
-    'Registre qué se revisó y cómo (herramientas, contenido muestreado, fecha). Las declaraciones sin evidencia no deben publicarse (ADR-1017).',
-  'author.advisory.missingAlt': 'Una imagen no tiene texto alternativo.',
-  'author.advisory.headingSkip': 'Los niveles de encabezado saltan un nivel en un capítulo.',
-  'author.advisory.missingAccessModes':
-    'No hay modos de acceso declarados (requisito de descubrimiento de EPUB Accessibility 1.1).',
-  'author.advisory.missingFeatures':
-    'No hay características de accesibilidad declaradas (requisito de descubrimiento de EPUB Accessibility 1.1).',
-  'author.advisory.missingHazards':
-    'No hay valores de riesgo declarados (requisito de descubrimiento de EPUB Accessibility 1.1).',
-  'author.advisory.missingSummary': 'No hay resumen de accesibilidad declarado (recomendado).',
-  'author.advisory.unbackedConformance': 'Se declara una conformidad sin evidencia registrada.',
-  'author.publish.advisoryTitle': 'Aviso de accesibilidad',
-  'author.publish.advisoryClear':
-    'Las comprobaciones de aviso no detectaron problemas de accesibilidad.',
-  'author.publish.advisoryUnavailable': 'No se pudo cargar el aviso de accesibilidad.',
-  'author.publish.advisoryDisclaimer':
-    'Solo comprobaciones de aviso. Esto no es una certificación de accesibilidad; vea la política de evidencia en ADR-1017.',
   'app.title': APP_NAME,
   'app.versionLabel': 'Versi\u00f3n',
   'ui.showPassword': 'Mostrar contraseña',
@@ -1007,4 +974,28 @@ export const es: Record<TranslationKeys, TranslationValue> = {
   'portability.helpLink': 'Data portability help',
   'portability.skippedBooks': 'Libros omitidos',
   'portability.skippedBookBadge': 'No está en tu biblioteca',
+  'author.metadata.a11y.heading': 'Metadatos de EPUB Accessibility 1.1',
+  'author.metadata.a11y.disclaimer':
+    'Declara metadatos schema.org en el paquete OPF. Las afirmaciones no verificadas se omiten al exportar; sigue siendo necesaria una revisión manual.',
+  'author.metadata.a11y.accessModes': 'Modos de acceso',
+  'author.metadata.a11y.mode.textual': 'Textual',
+  'author.metadata.a11y.mode.visual': 'Visual',
+  'author.metadata.a11y.mode.auditory': 'Auditivo',
+  'author.metadata.a11y.mode.tactile': 'Táctil',
+  'author.metadata.a11y.accessModeSufficient': 'Modo de acceso suficiente',
+  'author.metadata.a11y.features': 'Funciones de accesibilidad',
+  'author.metadata.a11y.hazards': 'Riesgos de accesibilidad',
+  'author.metadata.a11y.summary': 'Resumen de accesibilidad',
+  'author.metadata.a11y.summaryPlaceholder':
+    'Describe la navegación estructural, las descripciones de imágenes o cualquier limitación conocida.',
+  'author.metadata.a11y.pageBreakSource': 'Fuente de saltos de página impresos (dc:source)',
+  'author.metadata.a11y.pageBreakSourcePlaceholder': 'p. ej. ISBN 978-0-00-000000-0',
+  'author.publish.a11y.heading': 'Avisos de accesibilidad previos a la publicación',
+  'author.publish.a11y.notCertification':
+    'Solo comprobaciones automatizadas — no es una certificación de accesibilidad. Se requiere revisión manual.',
+  'author.publish.a11y.clean': 'No se encontraron avisos automatizados de accesibilidad.',
+  'author.publish.a11y.warningSummary': {
+    one: 'Conviene revisar {count} advertencia antes de publicar.',
+    other: 'Conviene revisar {count} advertencias antes de publicar.',
+  },
 };
