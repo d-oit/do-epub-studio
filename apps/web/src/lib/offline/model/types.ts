@@ -123,3 +123,19 @@ export type RemoteAction =
   | { kind: 'createBookmark'; body: Record<string, unknown> }
   | { kind: 'deleteBookmark'; id: string }
   | { kind: 'putProgress'; body: Record<string, unknown> };
+
+export interface ApplyRequest {
+  method: string;
+  path: string;
+  body: Record<string, unknown> | null;
+}
+
+export interface ApplyResult {
+  status: number;
+  body: Record<string, unknown>;
+  /** The server applied a mutation (vs. error / replay / no-op). */
+  committed: boolean;
+  /** Request was recognized as a replay of a previously applied mutation. */
+  replay: boolean;
+  errorCode?: string;
+}

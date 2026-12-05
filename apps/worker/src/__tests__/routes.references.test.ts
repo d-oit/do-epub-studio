@@ -39,12 +39,15 @@ const REF_ROW = {
 const CREATOR_AUTH = () => makeAuthContext({ email: 'creator@example.com' });
 
 function seedAssignment() {
-  mockQueryFirst.mockResolvedValueOnce({ id: 'assign-1' });
-  mockQueryFirst.mockResolvedValueOnce({ id: 'user-creator' });
+  mockQueryFirst.mockResolvedValueOnce({ userId: 'user-creator' });
 }
 
 describe('References & style (Wave 3, COL-03)', () => {
   beforeEach(() => {
+    // Queued once-mocks outlive clearAllMocks; hard-reset so a stale query
+    // from a rejected-validation test can never satisfy this suite's gates.
+    mockQueryFirst.mockReset();
+    mockQueryFirst.mockResolvedValue(null);
     vi.clearAllMocks();
     mockAssertBookAccess.mockResolvedValue(null);
   });
@@ -152,6 +155,7 @@ describe('References & style (Wave 3, COL-03)', () => {
     mockRequireAuth.mockResolvedValue(CREATOR_AUTH());
     seedAssignment();
     mockQueryFirst.mockResolvedValueOnce({ ...REF_ROW, kind: 'glossary_term', origin: 'book' });
+    mockQueryFirst.mockResolvedValueOnce({ ...REF_ROW, kind: 'glossary_term', origin: 'book' }); // re-read after update
 
     const res = await app.fetch(
       new Request('http://localhost/api/creator/books/book-1/references/ref-1', {
@@ -194,6 +198,7 @@ describe('References & style (Wave 3, COL-03)', () => {
     mockRequireAuth.mockResolvedValue(CREATOR_AUTH());
     seedAssignment();
     mockQueryFirst.mockResolvedValueOnce({ ...REF_ROW });
+    mockQueryFirst.mockResolvedValueOnce({ ...REF_ROW }); // re-read after update
 
     const res = await app.fetch(
       new Request('http://localhost/api/creator/books/book-1/references/ref-1/verify', {

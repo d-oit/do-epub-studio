@@ -15,15 +15,14 @@ export type AuthApp = Hono<{
  * per-route context (middleware variables + zValidator Input) from the
  * `router.*(...)` call, so a concrete route handler is declared against a
  * representative env (only the variables these handlers inject) and a loose
- * `json` input. The request body is runtime-validated by zValidator + Zod
- * before the handler runs, so loosening the input shape here doesn't weaken
- * validation and keeps extracted handlers typecheckable without tying each to
- * one schema.
+ * `json` input (parameterized per handler so a handler that reads the body
+ * can pass its parsed schema type). The request body is runtime-validated by
+ * zValidator + Zod before the handler runs, so loosening the input shape here
+ * doesn't weaken validation and keeps extracted handlers typecheckable without
+ * tying each to one schema.
  */
-export type RouteContext = Context<
+export type RouteContext<TJson = unknown> = Context<
   { Bindings: Env; Variables: { adminUser: { email: string; id: string; role: string } } },
   string,
-  /* Intentional: loose input body; runtime-validated by zValidator + Zod. */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  { in: { json: any }; out: { json: any } }
+  { in: { json: TJson }; out: { json: TJson } }
 >;

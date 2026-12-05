@@ -1,4 +1,3 @@
-import ePub from '@intity/epub-js';
 import type { Book, Rendition, Location, Contents } from '@intity/epub-js';
 import type {
   TocItem,
@@ -8,18 +7,22 @@ import type {
   MediaOverlayManifest,
   RenditionItem,
 } from './epub-types';
-import type { BookContainerHost } from './rendition-container';
 import { createTraceId, createSpanId, serializeError, withTimeout } from '@do-epub-studio/shared';
 import { parseLoadedEpubMetadata } from './epub-loader-metadata';
-import { markLoaderPhase, measureLoaderPhase } from './epub-loader-performance';
-import { parseEpubInWorker, terminateParserWorker } from './epub-parser-worker';
+import { terminateParserWorker } from './epub-parser-worker';
 import {
   createEpubSanitizerHook,
   createExternalUrlGuardHook,
   type ExternalUrlPolicy,
 } from './sanitizer';
+import { EpubLoadError } from './epub-loader-error';
+import { LoaderEventRegistry, type EventCallback } from './epub-loader-events';
+import { runLoadPipeline, type LoadPipelineState } from './epub-loader-load';
 
-type EventCallback = (data: unknown) => void;
+// Re-export the loader error class so epub-loader.ts keeps its public API
+// unchanged (index.ts does `export * from './epub-loader'`).
+export { EpubLoadError } from './epub-loader-error';
+
 export interface EpubRenditionHandle {
   display(target?: string): Promise<void>;
   prev(): Promise<void>;
@@ -39,21 +42,6 @@ export interface EpubRenditionHandle {
    * matching the existing "Rendition not initialized" behavior.
    */
   readonly themes: Rendition['themes'];
-}
-
-/**
- * Error thrown by the reader loader when an import is rejected by the ingest
- * budget policy. `code` is the stable archive-rejection code from the shared
- * taxonomy (e.g. `unsafe-path`, `ratio`, `expanded-size`, `timeout`).
- */
-export class EpubLoadError extends Error {
-  constructor(
-    message: string,
-    readonly code?: string,
-  ) {
-    super(message);
-    this.name = 'EpubLoadError';
-  }
 }
 
 export interface EpubLoader {
@@ -91,15 +79,25 @@ interface EpubLoaderOptions {
   loadTimeoutMs?: number;
   /**
    * External (absolute `http(s)`) URL policy for EPUB content. Defaults to
-    rendition: null as { destroy: () => void } | null,
-   * to permit specific trusted hosts (see `ExternalUrlPolicy`).
+   * `block-all`; set `mode: 'allowlist'` with `hosts` in a deployment that
+   * needs to permit specific trusted hosts (see `ExternalUrlPolicy`).
    */
   externalUrlPolicy?: ExternalUrlPolicy;
   rootfile?: string;
 }
 
 export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
-  let book: Book | null = null;
+  // Mutable state resolved by the load pipeline (`epub-loader-load`); the
+  // loader's getters and the parsed-metadata cache read from it.
+  const state: LoadPipelineState = {
+    book: null,
+    renditions: [],
+    activeRendition: null,
+    rawNav: null,
+    rawMeta: null,
+    rawSpine: null,
+  };
+  const events = new LoaderEventRegistry(options?.onEvent);
   let rendition: Rendition | null = null;
   let renditionHandle: EpubRenditionHandle | null = null;
   let toc: TocItem[] = [];
@@ -107,29 +105,11 @@ export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
   let metadata: BookMetadata = { title: '' };
   let currentProgress: ProgressPosition | null = null;
   let mediaOverlayManifest: MediaOverlayManifest | null = null;
-  const eventListeners = new Map<string, Set<EventCallback>>();
   let destroyed = false;
   let previousPageHideHandler: Window['onpagehide'] = null;
   let renditionPageHideHandler: Window['onpagehide'] = null;
   let pageHideCaptureComplete = false;
-  // Raw nav/meta/spine captured during load; parsed lazily on first getter use
-  let renditions: RenditionItem[] = [];
-  let activeRendition: RenditionItem | null = null;
-  // so the production path (which only calls getBook) skips the duplicate work.
-  let rawNav: { toc?: unknown } | null = null;
-  let rawMeta: Map<string, string> | null = null;
-  let rawSpine: unknown = null;
   let parsed = false;
-
-  function emit(event: string, data: unknown): void {
-    options?.onEvent?.(event, data);
-    const listeners = eventListeners.get(event);
-    if (listeners) {
-      for (const cb of listeners) {
-        cb(data);
-      }
-    }
-  }
 
   const perf =
     typeof globalThis !== 'undefined' && typeof globalThis.performance !== 'undefined'
@@ -137,9 +117,14 @@ export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
       : undefined;
 
   function ensureParsed(): void {
-    if (parsed || !book) return;
+    if (parsed || !state.book) return;
     parsed = true;
-    const loaded = parseLoadedEpubMetadata({ book, rawNav, rawMeta, rawSpine });
+    const loaded = parseLoadedEpubMetadata({
+      book: state.book,
+      rawNav: state.rawNav,
+      rawMeta: state.rawMeta,
+      rawSpine: state.rawSpine,
+    });
     if (loaded.toc) toc = loaded.toc;
     if (loaded.spineItems) spineItems = loaded.spineItems;
     if (loaded.metadata) metadata = loaded.metadata;
@@ -187,84 +172,21 @@ export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
     signal?: AbortSignal,
     loadOptions?: { rootfile?: string },
   ): Promise<void> {
-    markLoaderPhase(perf, 'epub-fetch-start');
-    const result = await parseEpubInWorker(url);
-    // GOAP-224 A7: destroy() may have run while we were awaiting the worker
-    // (e.g. reader unmount). Bail before touching any instance state so a
-    // destroyed loader cannot keep mutating `book`/raws after teardown.
-    if (destroyed) return;
-    if (!result.valid || !result.data) {
-      throw new EpubLoadError(result.error ?? 'Failed to parse EPUB', result.code);
-    }
-    markLoaderPhase(perf, 'epub-fetch-end');
-    measureLoaderPhase(perf, 'epub-fetch', 'epub-fetch-start', 'epub-fetch-end');
-
-    if (signal?.aborted) {
-      throw new DOMException('Aborted', 'AbortError');
-    }
-
-    markLoaderPhase(perf, 'epub-unzip-start');
-    const requestedRootfile = loadOptions?.rootfile ?? options?.rootfile;
-    if (requestedRootfile) {
-      book = ePub();
-      const { openBookWithRootfile } = await import('./rendition-container');
-      await openBookWithRootfile(
-        book as unknown as BookContainerHost,
-        result.data,
-        requestedRootfile,
-      );
-    } else {
-      book = ePub(result.data);
-    }
-    await book.opened;
-    if (destroyed) return;
-    markLoaderPhase(perf, 'epub-unzip-end');
-    measureLoaderPhase(perf, 'epub-unzip', 'epub-unzip-start', 'epub-unzip-end');
-
-    const readArchiveText = async (p: string): Promise<string | null> => {
-      const normalized = p.startsWith('/') ? p : `/${p}`;
-      const res = await book?.archive?.getText(normalized);
-      if (res != null) return res;
-      return book?.archive?.getText(p.replace(/^\//, '')) ?? null;
-    };
-
-    try {
-      const containerXml = await readArchiveText('META-INF/container.xml');
-      if (containerXml) {
-        const { resolveRenditions } = await import('./rendition-container');
-        renditions = await resolveRenditions(containerXml, { getText: readArchiveText });
-      }
-    } catch {
-      renditions = [];
-    }
-
-    if (requestedRootfile) {
-      activeRendition =
-        renditions.find((r) => r.fullPath === requestedRootfile || r.id === requestedRootfile) ??
-        renditions[0] ??
-        null;
-    } else if (renditions.length > 0) {
-      activeRendition = renditions[0] ?? null;
-    }
-
-    // Fetch navigation, spine, and metadata in parallel — they are
-    // independent and already-resolved by the time `opened` fires.
-    // Sequential awaits add 20-60ms each on large EPUBs (per plan 065).
-    const loaded = book.loaded as typeof book.loaded & { sections?: Promise<unknown> };
-    const [nav, meta, spine] = await Promise.all([
-      loaded.navigation,
-      loaded.metadata,
-      loaded.spine ?? loaded.sections ?? Promise.resolve(null),
-    ]);
-    if (destroyed) return;
-
-    rawNav = nav ?? null;
-    rawMeta = meta ?? book.packaging?.metadata ?? null;
-    rawSpine = book.sections ?? spine ?? null;
+    await runLoadPipeline(
+      url,
+      state,
+      {
+        perf,
+        rootfile: options?.rootfile,
+        isDestroyed: () => destroyed,
+      },
+      signal,
+      loadOptions,
+    );
   }
 
   function createRenditionHandle(container: HTMLElement): EpubRenditionHandle {
-    if (!book) {
+    if (!state.book) {
       throw new Error('Book not loaded. Call load() first.');
     }
     if (rendition) {
@@ -272,7 +194,7 @@ export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
       return renditionHandle as EpubRenditionHandle;
     }
 
-    rendition = book.renderTo(container, {
+    rendition = state.book.renderTo(container, {
       width: '100%',
       height: '100%',
       spread: 'auto',
@@ -300,19 +222,19 @@ export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
         },
       };
       currentProgress = progress;
-      emit('relocated', progress);
+      events.emit('relocated', progress);
     });
 
     rendition.on('displayed', () => {
-      emit('displayed', null);
+      events.emit('displayed', null);
     });
 
     rendition.on('attached', (data: unknown) => {
-      emit('attached', data);
+      events.emit('attached', data);
     });
 
     rendition.on('started', () => {
-      emit('started', null);
+      events.emit('started', null);
     });
 
     renditionHandle = {
@@ -355,16 +277,13 @@ export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
         rendition.clear();
         rendition.resize(width, height);
       },
-
       on(event: string, callback: EventCallback): void {
         if (!rendition) return;
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- epubjs event callbacks have varying signatures
-        rendition.on(event, callback as any);
+        rendition.on(event, callback);
       },
       off(event: string, callback: EventCallback): void {
         if (!rendition) return;
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- epubjs event callbacks have varying signatures
-        rendition.off(event, callback as any);
+        rendition.off(event, callback);
       },
       getContents(): Contents[] {
         if (!rendition) return [];
@@ -411,28 +330,28 @@ export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
       renditionPageHideHandler = null;
       previousPageHideHandler = null;
       try {
-        book?.destroy();
+        state.book?.destroy();
       } catch {
         // Best-effort cleanup; book may already be destroyed
       }
       rendition = null;
       renditionHandle = null;
-      book = null;
-      eventListeners.clear();
+      state.book = null;
+      events.clear();
       // GOAP-224 A6: the shared parser worker pool must not outlive this
       // loader. terminateParserWorker() is idempotent (guards on the pool) and
       // resets the module-level pool so the next loader gets a fresh worker.
       terminateParserWorker();
       mediaOverlayManifest = null;
-      renditions = [];
-      activeRendition = null;
+      state.renditions = [];
+      state.activeRendition = null;
     },
     getMetadata(): BookMetadata {
       ensureParsed();
       return { ...metadata };
     },
     getBook(): Book | null {
-      return book;
+      return state.book;
     },
     getToc(): TocItem[] {
       ensureParsed();
@@ -452,28 +371,23 @@ export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
       await rendition.display(cfi);
     },
     on(event: string, callback: EventCallback): void {
-      let listeners = eventListeners.get(event);
-      if (!listeners) {
-        listeners = new Set();
-        eventListeners.set(event, listeners);
-      }
-      listeners.add(callback);
+      events.on(event, callback);
     },
     off(event: string, callback: EventCallback): void {
-      eventListeners.get(event)?.delete(callback);
+      events.off(event, callback);
     },
     async getMediaOverlays(): Promise<MediaOverlayManifest> {
       if (mediaOverlayManifest) return mediaOverlayManifest;
-      if (!book) return { sequencesByChapter: {}, totalDuration: 0, hasMediaOverlays: false };
+      if (!state.book) return { sequencesByChapter: {}, totalDuration: 0, hasMediaOverlays: false };
       const { extractMediaOverlays } = await import('./media-overlay');
-      mediaOverlayManifest = await extractMediaOverlays(book);
+      mediaOverlayManifest = await extractMediaOverlays(state.book);
       return mediaOverlayManifest;
     },
     getRenditions(): Promise<RenditionItem[]> {
-      return Promise.resolve([...renditions]);
+      return Promise.resolve([...state.renditions]);
     },
     getActiveRendition(): RenditionItem | null {
-      return activeRendition;
+      return state.activeRendition;
     },
     get rendition(): EpubRenditionHandle | null {
       return renditionHandle;

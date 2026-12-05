@@ -18,10 +18,9 @@ vi.mock('../lib/tenant-isolation', () => ({
 const mockAssertBookAccess = assertBookAccess as Mock;
 const env = makeEnv();
 
-/** Creator assignment gate: assignment row, then the user lookup. */
+/** Creator assignment gate: the join selects the creator's user id. */
 function seedAssignment() {
-  mockQueryFirst.mockResolvedValueOnce({ id: 'assign-1' });
-  mockQueryFirst.mockResolvedValueOnce({ id: 'user-creator' });
+  mockQueryFirst.mockResolvedValueOnce({ userId: 'user-creator' });
 }
 
 const CREATOR_AUTH = () => makeAuthContext({ email: 'creator@example.com' });

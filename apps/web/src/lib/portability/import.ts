@@ -1,6 +1,5 @@
 import {
   PortabilityEnvelopeSchema,
-  type PortabilityEnvelope,
   type PortabilityItem,
   type PortabilityPublicationItem,
 } from '@do-epub-studio/schema';
@@ -8,84 +7,32 @@ import {
   interchangeDocumentToState,
   type InterchangeState,
 } from '../../features/reader/lib/annotation-interchange';
-import { anchorIdentityKey, importMutationId } from './identity';
+import { anchorIdentityKey } from './identity';
+import type {
+  AnchorQuality,
+  PortabilityPreview,
+  PreviewAnnotation,
+  PreviewPublication,
+  ReadinessBookState,
+  ReanchorReport,
+} from './preview-types';
+export { planImport, type ImportPlan } from './plan';
+export type {
+  AnchorQuality,
+  PortabilityPreview,
+  PreviewAnnotation,
+  ReadinessBookState,
+  ReanchorReport,
+};
 
 /**
- * Import analysis and planning for data portability.
+ * Import analysis for data portability.
  *
  * `analyzeImport` is pure and non-mutating: it validates the envelope (Zod),
  * compares it against the current reader state, and produces a conflict
- * preview. `planImport` turns a confirmed preview into explicit entity
- * operations with stable remapped ids and idempotency mutation ids — nothing
- * touches the server or stores until the caller executes the plan.
+ * preview. Planning (`planImport`, `ImportPlan`, `ImportEntityOperation`)
+ * lives in `./plan` and is re-exported from this module.
  */
-
-export type AnchorQuality = 'exact' | 'weak' | 'unanchored';
-
-export interface PreviewAnnotation {
-  kind: 'highlight' | 'bookmark' | 'comment';
-  sourceId: string;
-  targetId: string;
-  anchorQuality: AnchorQuality;
-  status: 'new' | 'duplicate' | 'conflict';
-}
-
-export interface ReanchorReport {
-  exact: number;
-  weak: number;
-  unanchored: number;
-}
-
-export interface PreviewPublication {
-  bookId: string;
-  title: string;
-  progressStatus: 'new' | 'update' | 'identical' | 'skip';
-  /** Current server revision of the book's progress (0 when there is none). */
-  currentProgressRevision: number;
-  annotations: PreviewAnnotation[];
-  reanchorReport: ReanchorReport;
-}
-
-export interface ReadinessBookState extends InterchangeState {
-  progress: {
-    locator: { cfi?: string } | null;
-    progressPercent: number;
-    updatedAt: string | null;
-    revision: number;
-  } | null;
-}
-
-export interface PortabilityPreview {
-  envelope: PortabilityEnvelope;
-  scope: 'book' | 'account';
-  publications: PreviewPublication[];
-  /** Books in the archive that are absent from the current library (skipped). */
-  missingBooks: Array<{ bookId: string; title: string }>;
-  preferences: { present: boolean; identical: boolean } | null;
-  summary: {
-    totalAnnotations: number;
-    newAnnotations: number;
-    duplicateAnnotations: number;
-    conflictAnnotations: number;
-    books: number;
-    skippedBooks: number;
-  };
-}
-
-export interface ImportEntityOperation {
-  kind: 'highlight' | 'bookmark' | 'comment' | 'progress';
-  bookId: string;
-  sourceId: string;
-  targetId: string;
-  mutationId: string;
-  /** API payload (create endpoints accept `mutationId` for idempotency). */
-  payload: Record<string, unknown>;
-}
-
-export interface ImportPlan {
-  operations: ImportEntityOperation[];
-  perBook: Record<string, { annotations: number; progress: boolean }>;
-}
 
 /** Quick locator validity check matching what `tryReanchor` accepts as input. */
 function cfiOk(cfi: string | null | undefined): boolean {
@@ -364,128 +311,4 @@ export function analyzeImport(
       skippedBooks,
     },
   };
-}
-
-/**
- * Build the explicit operation plan for a confirmed preview. IDs are remapped
- * to deterministic v5 UUIDs derived from the envelope id + source id, so
- * re-importing the same archive replays identical ids (idempotent).
- */
-export async function planImport(preview: PortabilityPreview): Promise<ImportPlan> {
-  const operations: ImportEntityOperation[] = [];
-  const perBook: ImportPlan['perBook'] = {};
-  const envelopeId = preview.envelope.id;
-
-  for (const publication of preview.publications) {
-    const bookOps: { annotations: number; progress: boolean } = { annotations: 0, progress: false };
-    const item = preview.envelope.items.find(
-      (i): i is PortabilityPublicationItem =>
-        i.type === 'publication' && i.bookId === publication.bookId,
-    );
-    if (!item) continue;
-    const state = interchangeDocumentToState(item.annotations);
-
-    for (const annotation of publication.annotations) {
-      if (annotation.status !== 'new') continue;
-      const mutationId = await importMutationId(
-        envelopeId,
-        `${publication.bookId}:${annotation.sourceId}`,
-      );
-      const targetId = await importMutationId(
-        envelopeId,
-        `entity:${publication.bookId}:${annotation.sourceId}`,
-      );
-      annotation.targetId = targetId;
-      const source =
-        state.highlights.find((h) => h.id === annotation.sourceId) ??
-        state.comments.find((c) => c.id === annotation.sourceId) ??
-        state.bookmarks.find((b) => b.id === annotation.sourceId);
-      if (!source) continue;
-
-      // Locator-less orphans cannot be created through the API (create
-      // endpoints require a full multi-signal locator); they are reported
-      // as unanchored and left for the reader's re-anchor flow.
-      const hasCfi =
-        annotation.kind === 'bookmark'
-          ? Boolean((source as (typeof state.bookmarks)[number]).locator?.cfi)
-          : Boolean((source as (typeof state.highlights)[number]).cfiRange);
-      if (!hasCfi) continue;
-      let payload: Record<string, unknown>;
-      if (annotation.kind === 'highlight') {
-        const h = source as (typeof state.highlights)[number];
-        payload = {
-          mutationId,
-          locator: {
-            chapterRef: h.chapterRef,
-            cfi: h.cfiRange,
-            selectedText: h.selectedText,
-          },
-          note: h.note ?? undefined,
-          color: h.color,
-        };
-      } else if (annotation.kind === 'comment') {
-        const c = source as (typeof state.comments)[number];
-        payload = {
-          mutationId,
-          locator: {
-            chapterRef: c.chapterRef,
-            cfi: c.cfiRange,
-            selectedText: c.selectedText,
-          },
-          body: c.body,
-          visibility: c.visibility === 'resolved' ? 'shared' : c.visibility,
-          parentCommentId: c.parentCommentId ?? undefined,
-        };
-      } else {
-        const b = source as (typeof state.bookmarks)[number];
-        payload = {
-          mutationId,
-          locator: {
-            cfi: b.locator.cfi,
-            chapterRef: b.locator.chapterRef,
-            selectedText: b.locator.selectedText,
-          },
-          label: b.label ?? undefined,
-        };
-      }
-      operations.push({
-        kind: annotation.kind,
-        bookId: publication.bookId,
-        sourceId: annotation.sourceId,
-        targetId,
-        mutationId,
-        payload,
-      });
-      bookOps.annotations += 1;
-    }
-
-    if (
-      item.progress &&
-      publication.progressStatus !== 'skip' &&
-      publication.progressStatus !== 'identical'
-    ) {
-      const mutationId = await importMutationId(envelopeId, `progress:${publication.bookId}`);
-      operations.push({
-        kind: 'progress',
-        bookId: publication.bookId,
-        sourceId: 'progress',
-        targetId: '',
-        mutationId,
-        payload: {
-          mutationId,
-          // The worker's progress endpoint rejects writes whose baseRevision is
-          // stale; use the revision observed at analysis time (0 when the book
-          // has no progress yet) so updates don't 409 mid-import.
-          baseRevision: publication.currentProgressRevision,
-          locator: item.progress.locator ?? {},
-          progressPercent: item.progress.progressPercent,
-        },
-      });
-      bookOps.progress = true;
-    }
-
-    perBook[publication.bookId] = bookOps;
-  }
-
-  return { operations, perBook };
 }
