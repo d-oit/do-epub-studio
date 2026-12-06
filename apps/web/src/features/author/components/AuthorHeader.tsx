@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Button } from '../../../components/ui';
 import { useTranslation } from '../../../hooks/useTranslation';
 
@@ -10,6 +11,7 @@ interface AuthorHeaderProps {
   onOpenPublish: () => void;
   onBack: () => void;
   backLabel?: string;
+  actionButton?: ReactNode;
 }
 
 export function AuthorHeader({
@@ -21,6 +23,7 @@ export function AuthorHeader({
   onOpenPublish,
   onBack,
   backLabel,
+  actionButton,
 }: AuthorHeaderProps) {
   const { t } = useTranslation();
 
@@ -87,6 +90,8 @@ export function AuthorHeader({
             {t('author.tabs.preview')}
           </button>
         </div>
+
+        {actionButton}
 
         <Button
           type="button"

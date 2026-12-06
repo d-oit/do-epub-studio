@@ -27,6 +27,7 @@ import {
   demoRouter,
   authorRouter,
   authorAssetsRouter,
+  authorRoundTripRouter,
 } from './routes';
 import { validationErrorFormatter } from './middleware/validation';
 import { apiError } from './lib/api-error';
@@ -98,6 +99,7 @@ app.route('/api/demo', demoRouter);
 app.route('/api', exportRouter);
 app.route('/api/author', authorRouter);
 app.route('/api/author', authorAssetsRouter);
+app.route('/api/author', authorRoundTripRouter);
 
 // Unknown paths return the standard JSON error envelope (with traceId) instead
 // of Hono's plain-text fallback, so every API response is machine-readable.

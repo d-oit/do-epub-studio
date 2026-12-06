@@ -275,6 +275,8 @@ describe('Admin Routes', () => {
       mockAdminAuth();
       mockStepUpAssured();
 
+      mockTransaction.mockResolvedValue([]);
+
       mockExecute.mockResolvedValue({ rows: [] });
 
       const res = await app.fetch(

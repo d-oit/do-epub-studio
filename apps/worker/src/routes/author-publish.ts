@@ -184,6 +184,7 @@ export async function handlePublishManuscript(c: AuthorContext): Promise<Respons
     sha256,
     epubVersion: '3.0',
     chapters: searchChapters,
+    feedbackProvenance: publication.feedbackProvenance,
     createdAt: now,
   });
   const revisionCountRow = await queryFirst<{ count: number }>(

@@ -151,3 +151,7 @@ pipe` after `grep` exits on the first match. Use `find -print -quit`.
 - `scripts/tests/create-release-tag.bats` copies `create-release-tag.sh` into an isolated temp directory with a stubbed `git`; any helper invoked by `create-release-tag.sh` (such as `check-version-monotonicity.sh`) must also be copied into `prepare_tag_layout()` and supported by the `git` stub (`-C`, `rev-parse -q --verify`, `tag --merged`).
 - `scripts/check-app-identity.mjs` enforces `VERSION >= latest reachable v* tag` (allowing post-release `main` to hold `VERSION == latest tag`), whereas `scripts/release/check-version-monotonicity.sh` enforces strict `target > latest reachable v* tag` and no local/remote tag collision at release-tagging time.
 - Any BATS test that runs `git init`/`git commit` inside a temp repo must `unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR` and pass `--no-verify` on fixture commits, because `quality_gate.sh` invokes `bats` inside a `pre-commit` hook where git exports `GIT_DIR` into child processes.
+
+### Author round-trip integration fixtures (#1544)
+
+- The seed provisions only local SQLite identities and draft state. The real-stack spec creates the immutable revision through the Worker’s step-up upload and upload-complete routes, using local R2.

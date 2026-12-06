@@ -396,7 +396,25 @@ describe('Author API routes (/api/author/*)', () => {
     });
 
     it('saves draft and increments version atomically when expectedVersion matches', async () => {
-      mockQueryFirst.mockResolvedValueOnce({ id: 'book-1', slug: 'book-1-slug' });
+      mockQueryFirst
+        .mockResolvedValueOnce({ id: 'book-1', slug: 'book-1-slug' })
+        .mockResolvedValueOnce({
+          draft_version: 3,
+          publication_json: JSON.stringify({
+            title: 'Current Title',
+            creators: ['Ada'],
+            language: 'en',
+            chapters: [{ id: 'ch-1', title: 'Ch 1', order: 0, contentHtml: '<p>Current</p>' }],
+            feedbackProvenance: [
+              {
+                feedbackId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+                chapterId: 'ch-1',
+                appliedAt: '2026-11-07T10:00:00Z',
+                kind: 'suggestion',
+              },
+            ],
+          }),
+        });
       mockTransaction.mockResolvedValueOnce([
         {
           results: [{ draft_version: 4, updated_at: '2026-11-08T10:00:00Z' }],
@@ -415,6 +433,14 @@ describe('Author API routes (/api/author/*)', () => {
               creators: ['Ada'],
               language: 'en',
               chapters: [{ id: 'ch-1', title: 'Ch 1', order: 0, contentHtml: '<p>Updated</p>' }],
+              feedbackProvenance: [
+                {
+                  feedbackId: 'f47ac10b-58cc-4372-a567-0e02b2c3d480',
+                  chapterId: 'forged',
+                  appliedAt: '2026-11-08T10:00:00Z',
+                  kind: 'comment',
+                },
+              ],
             },
           }),
         }),
@@ -428,13 +454,24 @@ describe('Author API routes (/api/author/*)', () => {
         data: {
           bookSlug: string;
           draftVersion: number;
-          publication: { title: string };
+          publication: {
+            title: string;
+            feedbackProvenance: { feedbackId: string; chapterId: string; kind: string }[];
+          };
         };
       }>();
       expect(json.ok).toBe(true);
       expect(json.data.bookSlug).toBe('book-1-slug');
       expect(json.data.draftVersion).toBe(4);
       expect(json.data.publication.title).toBe('Updated Title');
+      expect(json.data.publication.feedbackProvenance).toEqual([
+        {
+          feedbackId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+          chapterId: 'ch-1',
+          appliedAt: '2026-11-07T10:00:00Z',
+          kind: 'suggestion',
+        },
+      ]);
       expect(mockTransaction).toHaveBeenCalledOnce();
       const statements = mockTransaction.mock.calls[0]?.[1] as Array<{
         sql: string;
@@ -446,6 +483,9 @@ describe('Author API routes (/api/author/*)', () => {
       expect(statements[1]?.sql).toContain('draft_version = ? AND publication_json = ?');
       expect(statements[1]?.args.slice(5, 8)).toEqual(['book-1', 'book-1', 4]);
       expect(statements[1]?.args[8]).toBe(statements[0]?.args[0]);
+      expect(JSON.parse(String(statements[0]?.args[0])).feedbackProvenance).toEqual(
+        json.data.publication.feedbackProvenance,
+      );
       expect(mockExecute).not.toHaveBeenCalled();
     });
     it('rejects a save without an expected draft version', async () => {
@@ -481,6 +521,15 @@ describe('Author API routes (/api/author/*)', () => {
             language: 'en',
             chapters: [{ id: 'ch-1', title: 'Chapter 1', order: 0, contentHtml: '<p>Text.</p>' }],
           }),
+        })
+        .mockResolvedValueOnce({
+          publication_json: JSON.stringify({
+            title: 'Current',
+            creators: ['Ada'],
+            language: 'en',
+            chapters: [{ id: 'ch-1', title: 'Chapter 1', order: 0, contentHtml: '<p>Text.</p>' }],
+          }),
+          draft_version: 3,
         });
       const res = await app.fetch(
         new Request('http://localhost/api/author/books/book-1/manuscript', {
@@ -535,12 +584,23 @@ describe('Author API routes (/api/author/*)', () => {
                 contentHtml: '<p>First paragraph of the published book.</p>',
               },
             ],
+            feedbackProvenance: [
+              {
+                feedbackId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+                chapterId: 'ch-1',
+                appliedAt: '2026-11-07T10:00:00Z',
+                kind: 'suggestion',
+              },
+            ],
           }),
         })
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({ id: 'revision-uuid' })
-        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(null) // no prior immutable revision
+        .mockResolvedValueOnce(null) // no validation report
         .mockResolvedValueOnce({ count: 2 });
+      mockTransaction.mockResolvedValueOnce([
+        { results: [{ id: 'revision-uuid' }] },
+        { results: [] },
+      ]);
 
       const sendValidation = vi.fn().mockResolvedValue(undefined);
       const unexpectedQueueCall = vi.fn(() =>
@@ -585,6 +645,19 @@ describe('Author API routes (/api/author/*)', () => {
         bookId: 'book-1',
         revisionId: json.data.fileId,
       });
+      const revisionStatements = mockTransaction.mock.calls[0]?.[1] as {
+        sql: string;
+        args: unknown[];
+      }[];
+      expect(revisionStatements[1]?.sql).toContain('INSERT INTO book_revision_feedback');
+      expect(JSON.parse(String(revisionStatements[1]?.args[2]))).toEqual([
+        {
+          feedbackId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+          chapterId: 'ch-1',
+          appliedAt: '2026-11-07T10:00:00Z',
+          kind: 'suggestion',
+        },
+      ]);
 
       // Verify file was put into R2 BOOKS_BUCKET
       expect(putSpy).toHaveBeenCalledWith(

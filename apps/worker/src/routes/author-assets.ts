@@ -1,68 +1,29 @@
 import { Hono } from 'hono';
 import {
   AuthorAssetMetadataSchema,
-  MAX_AUTHOR_ASSET_COUNT,
-  MAX_AUTHOR_ASSETS_TOTAL_BYTES,
   MAX_AUTHOR_IMAGE_BYTES,
   MAX_AUTHOR_STYLESHEET_BYTES,
   type AuthorAssetMetadata,
 } from '@do-epub-studio/shared';
-import type { Env, JsonRow } from '../lib/env';
+import type { Env } from '../lib/env';
 import { execute, queryAll, queryFirst } from '../db/client';
 import { authorAuth } from '../middleware/auth';
 import { AppError, ConflictError, NotFoundError, ValidationError } from '../lib/http-errors';
 import { MaxBodySizeError, withByteCap } from '../lib/stream-body';
-import { sanitizeAuthorStylesheet } from '@do-epub-studio/reader-core/author-styles';
-import { isValidAuthorAssetId } from '../lib/author-publication-assets';
-
-interface AssetRow extends JsonRow {
-  id: string;
-  book_id: string;
-  name: string;
-  media_type: AuthorAssetMetadata['mediaType'];
-  sha256: string;
-  size_bytes: number;
-  storage_key: string;
-  created_at: string;
-}
-
-function matchesImageSignature(type: AssetRow['media_type'], bytes: Uint8Array): boolean {
-  switch (type) {
-    case 'image/jpeg':
-      return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-    case 'image/png':
-      return (
-        bytes.length >= 8 &&
-        bytes[0] === 0x89 &&
-        bytes[1] === 0x50 &&
-        bytes[2] === 0x4e &&
-        bytes[3] === 0x47 &&
-        bytes[4] === 0x0d &&
-        bytes[5] === 0x0a &&
-        bytes[6] === 0x1a &&
-        bytes[7] === 0x0a
-      );
-    case 'image/gif':
-      return (
-        bytes.length >= 6 &&
-        bytes[0] === 0x47 &&
-        bytes[1] === 0x49 &&
-        bytes[2] === 0x46 &&
-        bytes[3] === 0x38 &&
-        (bytes[4] === 0x37 || bytes[4] === 0x39) &&
-        bytes[5] === 0x61
-      );
-    default:
-      return false;
-  }
-}
+import {
+  type AuthorAssetMediaType,
+  type AuthorAssetRow,
+  isValidAuthorAssetId,
+  storeAuthorAsset,
+  validateAuthorAssetBytes,
+} from '../lib/author-publication-assets';
 
 export const authorAssetsRouter = new Hono<{
   Bindings: Env;
   Variables: { authorUser: { email: string; id: string; role: string } };
 }>();
 
-function toMetadata(row: AssetRow): AuthorAssetMetadata {
+function toMetadata(row: AuthorAssetRow): AuthorAssetMetadata {
   return AuthorAssetMetadataSchema.parse({
     id: row.id,
     name: row.name,
@@ -108,7 +69,7 @@ async function readBoundedRequestBody(
   return bytes;
 }
 
-function parseAssetType(request: Request): AssetRow['media_type'] {
+function parseAssetType(request: Request): AuthorAssetMediaType {
   const type = (request.headers.get('Content-Type') ?? '').split(';', 1)[0]?.trim().toLowerCase();
   if (
     type === 'text/css' ||
@@ -141,29 +102,12 @@ function parseAssetName(request: Request): string {
   return name;
 }
 
-function validateAssetBytes(type: AssetRow['media_type'], bytes: Uint8Array): void {
-  if (type === 'text/css') {
-    try {
-      const css = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-      sanitizeAuthorStylesheet(css);
-    } catch (error) {
-      throw new ValidationError(
-        error instanceof Error ? error.message : 'Stylesheet is invalid or unsafe',
-      );
-    }
-    return;
-  }
-  if (!matchesImageSignature(type, bytes)) {
-    throw new ValidationError('Image bytes do not match the declared media type');
-  }
-}
-
-function assetLimit(type: AssetRow['media_type']): number {
+function assetLimit(type: AuthorAssetMediaType): number {
   return type === 'text/css' ? MAX_AUTHOR_STYLESHEET_BYTES : MAX_AUTHOR_IMAGE_BYTES;
 }
 
-async function getBookAsset(env: Env, bookId: string, assetId: string): Promise<AssetRow> {
-  const row = await queryFirst<AssetRow>(
+async function getBookAsset(env: Env, bookId: string, assetId: string): Promise<AuthorAssetRow> {
+  const row = await queryFirst<AuthorAssetRow>(
     env,
     `SELECT id, book_id, name, media_type, sha256, size_bytes, storage_key, created_at
      FROM author_assets WHERE book_id = ? AND id = ?`,
@@ -174,7 +118,7 @@ async function getBookAsset(env: Env, bookId: string, assetId: string): Promise<
 }
 
 authorAssetsRouter.get('/books/:id/assets', authorAuth, async (c) => {
-  const rows = await queryAll<AssetRow>(
+  const rows = await queryAll<AuthorAssetRow>(
     c.env,
     `SELECT id, book_id, name, media_type, sha256, size_bytes, storage_key, created_at
      FROM author_assets WHERE book_id = ? ORDER BY created_at, id`,
@@ -191,12 +135,12 @@ authorAssetsRouter.put('/books/:id/assets/:assetId', authorAuth, async (c) => {
   const mediaType = parseAssetType(c.req.raw);
   const name = parseAssetName(c.req.raw);
   const bytes = await readBoundedRequestBody(c.req.raw, assetLimit(mediaType));
-  validateAssetBytes(mediaType, bytes);
+  validateAuthorAssetBytes(mediaType, bytes);
 
   const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (byte) =>
     byte.toString(16).padStart(2, '0'),
   ).join('');
-  const existing = await queryFirst<AssetRow>(
+  const existing = await queryFirst<AuthorAssetRow>(
     c.env,
     `SELECT id, book_id, name, media_type, sha256, size_bytes, storage_key, created_at
      FROM author_assets WHERE book_id = ? AND id = ?`,
@@ -214,76 +158,17 @@ authorAssetsRouter.put('/books/:id/assets/:assetId', authorAuth, async (c) => {
     return c.json({ ok: true, data: { asset: toMetadata({ ...existing, name }) } });
   }
 
-  const storageKey = `books/${bookId}/author-assets/${assetId}/${sha256}`;
-  const createdAt = new Date().toISOString();
-  await c.env.BOOKS_BUCKET.put(storageKey, bytes, {
-    httpMetadata: { contentType: mediaType, cacheControl: 'private, no-store' },
-    customMetadata: { bookId, assetId, sha256 },
+  const stored = await storeAuthorAsset(c.env, bookId, {
+    id: assetId,
+    name,
+    mediaType,
+    bytes,
+    sha256,
   });
-
-  let storedKeyIsReferenced = false;
-  try {
-    const inserted = await queryFirst<{ id: string }>(
-      c.env,
-      `INSERT OR IGNORE INTO author_assets
-        (id, book_id, name, media_type, sha256, size_bytes, storage_key, created_at)
-       SELECT ?, ?, ?, ?, ?, ?, ?, ?
-       WHERE (SELECT COUNT(*) FROM author_assets WHERE book_id = ?) < ?
-         AND COALESCE((SELECT SUM(size_bytes) FROM author_assets WHERE book_id = ?), 0) + ? <= ?
-       RETURNING id`,
-      [
-        assetId,
-        bookId,
-        name,
-        mediaType,
-        sha256,
-        bytes.byteLength,
-        storageKey,
-        createdAt,
-        bookId,
-        MAX_AUTHOR_ASSET_COUNT,
-        bookId,
-        bytes.byteLength,
-        MAX_AUTHOR_ASSETS_TOTAL_BYTES,
-      ],
-    );
-    if (inserted) {
-      storedKeyIsReferenced = true;
-      return c.json(
-        {
-          ok: true,
-          data: {
-            asset: toMetadata({
-              id: assetId,
-              book_id: bookId,
-              name,
-              media_type: mediaType,
-              sha256,
-              size_bytes: bytes.byteLength,
-              storage_key: storageKey,
-              created_at: createdAt,
-            }),
-          },
-        },
-        201,
-      );
-    }
-
-    const current = await queryFirst<AssetRow>(
-      c.env,
-      `SELECT id, book_id, name, media_type, sha256, size_bytes, storage_key, created_at
-       FROM author_assets WHERE book_id = ? AND id = ?`,
-      [bookId, assetId],
-    );
-    if (current && current.sha256 === sha256 && current.media_type === mediaType) {
-      storedKeyIsReferenced = current.storage_key === storageKey;
-      return c.json({ ok: true, data: { asset: toMetadata(current) } });
-    }
-    if (current) throw new ConflictError('Asset ID already exists with different content');
-    throw new AppError('The book author-asset quota has been reached', 'AUTHOR_ASSET_QUOTA', 413);
-  } finally {
-    if (!storedKeyIsReferenced) await c.env.BOOKS_BUCKET.delete(storageKey);
+  if (stored.status === 'created') {
+    return c.json({ ok: true, data: { asset: toMetadata(stored.row) } }, 201);
   }
+  return c.json({ ok: true, data: { asset: toMetadata(stored.row) } });
 });
 
 authorAssetsRouter.get('/books/:id/assets/:assetId', authorAuth, async (c) => {

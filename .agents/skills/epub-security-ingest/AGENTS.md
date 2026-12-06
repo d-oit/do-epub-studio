@@ -9,3 +9,4 @@ Repo-specific invariants:
 - Bounded regex is non-negotiable: `matchBounded`/`testBounded` from `@do-epub-studio/shared` everywhere untrusted text is matched.
 - Run `node scripts/check-untrusted-ingest-sinks.mjs` after touching any skill/script/workflow that consumes untrusted text.
 - Vitest under `flock -w 900 /tmp/vitest.global.lock` — one vitest at a time.
+- ZIP entries may use data descriptors and omit the local uncompressed-size field; derive output size from bounded decompression and enforce the expanded-byte cap on actual bytes rather than rejecting or trusting that field.

@@ -155,6 +155,23 @@ describe('Creator Review Routes', () => {
     expect(writes.some((sql) => sql.includes('UPDATE editorial_feedback'))).toBe(true);
     expect(writes.some((sql) => sql.includes('UPDATE book_files'))).toBe(false);
   });
+  it('does not let creator disposition resolve an accepted suggestion', async () => {
+    mockRequireAuth.mockResolvedValue(CREATOR_AUTH());
+    seedAssignment(true);
+    mockQueryFirst.mockResolvedValueOnce({ ...FEEDBACK_ROW, status: 'accepted' });
+
+    const res = await app.fetch(
+      new Request('http://localhost/api/creator/books/book-1/feedback/fb-1/disposition', {
+        method: 'POST',
+        body: JSON.stringify({ disposition: 'resolved' }),
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer valid' },
+      }),
+      env,
+      makePassThroughContext(),
+    );
+    expect(res.status).toBe(422);
+    expect(mockExecute).not.toHaveBeenCalled();
+  });
 
   it('rejects accepting a comment as a suggestion (422 illegal transition)', async () => {
     mockRequireAuth.mockResolvedValue(CREATOR_AUTH());

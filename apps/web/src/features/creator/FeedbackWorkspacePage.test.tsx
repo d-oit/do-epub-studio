@@ -9,9 +9,14 @@ vi.mock('../../hooks/useTranslation', () => ({
   useTranslation: () => ({ t: (k: string) => k, locale: 'en' }),
 }));
 
+const authState = vi.hoisted(() => ({
+  sessionToken: 'token',
+  isAdmin: false,
+  capabilities: { canAuthor: true },
+}));
+
 vi.mock('../../stores/auth', () => ({
-  useAuthStore: (selector: (s: { sessionToken: string }) => unknown) =>
-    selector({ sessionToken: 'token' }),
+  useAuthStore: (selector: (state: typeof authState) => unknown) => selector(authState),
 }));
 
 vi.mock('../../lib/api/creator', async () => {
@@ -30,8 +35,22 @@ vi.mock('../../lib/api/creator', async () => {
   };
 });
 
-import { fetchCreatorFeedback, fetchCreatorFeedbackDetail } from '../../lib/api/creator';
+vi.mock('../../lib/api/core', () => ({
+  apiRequest: vi.fn().mockResolvedValue({ draftVersion: 5 }),
+}));
 
+vi.mock('../../lib/api/author', async () => {
+  const actual = await import('../../lib/api/author');
+  return {
+    ...actual,
+    previewApplyFeedback: vi.fn(),
+    applyFeedback: vi.fn(),
+  };
+});
+
+import { fetchCreatorFeedback, fetchCreatorFeedbackDetail } from '../../lib/api/creator';
+import { applyFeedback, previewApplyFeedback } from '../../lib/api/author';
+import { apiRequest } from '../../lib/api/core';
 vi.mock('./hooks/useCreatorBooks', () => ({
   useCreatorBooks: () => ({
     books: [{ id: 'b1', slug: 'demo', title: 'Demo Book' }],
@@ -141,5 +160,91 @@ describe('FeedbackWorkspacePage provenance', () => {
     });
     expect(screen.queryByText('ref.revisionDrifted')).not.toBeInTheDocument();
     expect(screen.queryByText('ref.anchorSourceChanged')).not.toBeInTheDocument();
+  });
+});
+
+describe('FeedbackWorkspacePage apply to draft', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useCreatorStore.setState({
+      books: [{ id: 'b1', slug: 'demo', title: 'Demo Book' }],
+      items: [],
+      selectedId: null,
+      isLoading: false,
+      error: null,
+    });
+    authState.capabilities.canAuthor = true;
+    vi.mocked(apiRequest).mockResolvedValue({ draftVersion: 5 });
+    vi.mocked(previewApplyFeedback).mockResolvedValue({
+      draftVersion: 5,
+      items: [
+        {
+          feedbackId: 'f1',
+          kind: 'suggestion',
+          status: 'exact',
+          chapterId: 'c1',
+          chapterTitle: 'Chapter 1',
+          beforeText: 'The lamplighter w',
+          afterText: 'The lamplighter walked',
+          note: null,
+        },
+      ],
+    });
+    vi.mocked(applyFeedback).mockResolvedValue({
+      draftVersion: 6,
+      publication: {
+        title: 'Demo Book',
+        creators: ['Ada'],
+        language: 'en',
+        stylesheetAssetIds: [],
+        chapters: [{ id: 'c1', title: 'Chapter 1', order: 0, contentHtml: '<p>x</p>' }],
+      },
+      applied: [{ feedbackId: 'f1', status: 'exact', chapterId: 'c1' }],
+      skipped: [],
+    });
+  });
+  it('hides the apply action when the session lacks author capability', async () => {
+    authState.capabilities.canAuthor = false;
+    vi.mocked(fetchCreatorFeedback).mockResolvedValue([
+      item({ status: 'accepted', anchorState: 'resolved' }),
+    ]);
+    vi.mocked(fetchCreatorFeedbackDetail).mockResolvedValue(
+      item({ status: 'accepted', anchorState: 'resolved' }),
+    );
+
+    await renderWorkspace();
+    fireEvent.click(screen.getByText('The passage drops the subject.'));
+    await waitFor(() => expect(screen.getByText('ref.anchorResolved')).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'creator.applyToDraft' })).not.toBeInTheDocument();
+  });
+
+  it('opens the preview from an accepted item and marks it resolved after applying', async () => {
+    vi.mocked(fetchCreatorFeedback).mockResolvedValue([item({ status: 'accepted' })]);
+    vi.mocked(fetchCreatorFeedbackDetail).mockResolvedValue(item({ status: 'accepted' }));
+
+    await renderWorkspace();
+    fireEvent.click(screen.getByText('The passage drops the subject.'));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'creator.applyToDraft' })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'creator.applyToDraft' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', { name: 'creator.applyPreviewTitle' })).toBeVisible();
+    });
+    expect(screen.getByText('The lamplighter walked')).toBeInTheDocument();
+    expect(screen.getByText('creator.applyStatusExact')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'creator.applyConfirm' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('creator.applySuccessTitle')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'creator.applyDone' }));
+    await waitFor(() => {
+      expect(useCreatorStore.getState().items.find((f) => f.id === 'f1')?.status).toBe('resolved');
+    });
+    expect(applyFeedback).toHaveBeenCalledWith('b1', ['f1'], 5, 'token');
   });
 });

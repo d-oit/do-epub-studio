@@ -11,6 +11,7 @@ export const ChapterDraftSchema = z.object({
   title: z.string().min(1).max(255),
   order: z.number().int().min(0),
   contentHtml: z.string().max(500_000),
+  sourceRef: z.string().max(2048).optional(),
 });
 
 export type ChapterDraft = z.infer<typeof ChapterDraftSchema>;
@@ -82,6 +83,17 @@ export const AuthorPublicationSchema = z
     coverImageAssetId: z.string().uuid().nullable().optional(),
     stylesheetAssetIds: z.array(z.string().uuid()).max(20).default([]),
     chapters: z.array(ChapterDraftSchema).min(1).max(100),
+    feedbackProvenance: z
+      .array(
+        z.object({
+          feedbackId: z.string().uuid(),
+          chapterId: z.string(),
+          appliedAt: z.string(),
+          kind: z.enum(['suggestion', 'comment']),
+        }),
+      )
+      .max(500)
+      .optional(),
   })
   .superRefine((publication, ctx) => {
     const chapterIds = new Set<string>();
@@ -115,6 +127,21 @@ export const AuthorPublicationSchema = z
   });
 
 export type AuthorPublication = z.infer<typeof AuthorPublicationSchema>;
+
+export const ImportEpubBodySchema = z.object({
+  expectedVersion: z.number().int().min(1),
+});
+export type ImportEpubBody = z.infer<typeof ImportEpubBodySchema>;
+
+export const ApplyFeedbackBodySchema = z.object({
+  feedbackIds: z
+    .array(z.string().uuid())
+    .min(1)
+    .max(50)
+    .refine((ids) => new Set(ids).size === ids.length, 'Feedback IDs must be unique'),
+  expectedVersion: z.number().int().min(1),
+});
+export type ApplyFeedbackBody = z.infer<typeof ApplyFeedbackBodySchema>;
 
 export const SaveManuscriptDraftSchema = z.object({
   publication: AuthorPublicationSchema,
