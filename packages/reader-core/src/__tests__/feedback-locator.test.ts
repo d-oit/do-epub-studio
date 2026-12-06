@@ -4,7 +4,7 @@ import { applySuggestion, resolveFeedbackTarget } from '../feedback-locator';
 const CHAPTER_HTML =
   '<p>The quick brown fox jumps over the lazy dog.</p>' + '<p>Hello <em>cruel</em> world!</p>';
 
-const PLAIN = CHAPTER_HTML.replace(/<[^>]*>/g, '');
+const PLAIN = 'The quick brown fox jumps over the lazy dog.Hello cruel world!';
 
 describe('resolveFeedbackTarget', () => {
   it('matches selected text exactly', () => {
