@@ -12,7 +12,7 @@ import { useTranslation } from '../../hooks/useTranslation';
 import { Button } from '../../components/ui';
 import { Spinner } from '@do-epub-studio/ui';
 import { useAuthStore } from '../../stores/auth';
-import { AuthorHeader, MetadataModal, PublishModal } from './components';
+import { AuthorHeader, ImportEpubAction, MetadataModal, PublishModal } from './components';
 import { AuthorWorkspaceContent } from './AuthorWorkspaceContent';
 import { escapeHtml } from './author-html';
 
@@ -333,6 +333,30 @@ export function AuthorWorkspacePage() {
         backLabel={isAdmin ? t('author.backToBooks') : t('author.backToLibrary')}
         onOpenMetadata={() => setIsMetadataOpen(true)}
         onOpenPublish={() => setIsPublishModalOpen(true)}
+        actionButton={
+          <ImportEpubAction
+            bookId={bookId}
+            sessionToken={sessionToken}
+            flushDraft={flushDraft}
+            getDraftVersion={() => draftVersionRef.current}
+            onImported={(publication, draftVersion) => {
+              draftVersionRef.current = draftVersion;
+              savedPublicationRef.current = JSON.stringify(publication);
+              latestPublicationRef.current = publication;
+              setPublication(publication);
+              setUpdatedAt(new Date().toISOString());
+              setSelectedChapterId(publication.chapters[0]?.id ?? '');
+              setSaveStatus('saved');
+              setConflictError(null);
+              saveBlockedRef.current = false;
+            }}
+            onConflict={() => {
+              saveBlockedRef.current = true;
+              setSaveStatus('conflict');
+              setConflictError(t('author.conflict.message'));
+            }}
+          />
+        }
         onBack={() => void navigate(backRoute)}
       />
 

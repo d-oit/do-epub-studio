@@ -13,6 +13,7 @@
   "devDependencies": {
     "@do-epub-studio/shared": "workspace:*",
     "typescript": "^6.0.3",
-    "@do-epub-studio/testkit": "workspace:*"
+    "@do-epub-studio/testkit": "workspace:*",
+    "fflate": "^0.8.3"
   }
 }

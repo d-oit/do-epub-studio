@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-02T13:39:42.822Z",
+  "generatedAt": "2026-12-05T18:46:16.482Z",
   "routes": [
     {
       "path": "/api/admin/account/mfa/passkey/:id",
@@ -5212,6 +5212,115 @@
       "responseSchemaShape": null
     },
     {
+      "path": "/api/author/books/:id/apply-feedback",
+      "method": "POST",
+      "auth": "author",
+      "statusCodes": [
+        200,
+        409
+      ],
+      "responseKind": "json",
+      "requestSchemaShape": {
+        "query": null,
+        "body": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "feedbackIds": {
+              "minItems": 1,
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            },
+            "expectedVersion": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "feedbackIds",
+            "expectedVersion"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "responseSchemaShape": null
+    },
+    {
+      "path": "/api/author/books/:id/apply-feedback/preview",
+      "method": "POST",
+      "auth": "author",
+      "statusCodes": [
+        200,
+        409
+      ],
+      "responseKind": "json",
+      "requestSchemaShape": {
+        "query": null,
+        "body": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "feedbackIds": {
+              "minItems": 1,
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            },
+            "expectedVersion": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "feedbackIds",
+            "expectedVersion"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "responseSchemaShape": null
+    },
+    {
+      "path": "/api/author/books/:id/import-epub",
+      "method": "POST",
+      "auth": "author",
+      "statusCodes": [
+        200,
+        409
+      ],
+      "responseKind": "json",
+      "requestSchemaShape": {
+        "query": null,
+        "body": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "expectedVersion": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "expectedVersion"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "responseSchemaShape": null
+    },
+    {
       "path": "/api/author/books/:id/publish",
       "method": "POST",
       "auth": "author",
@@ -6804,6 +6913,10 @@
                       "contentHtml": {
                         "type": "string",
                         "maxLength": 500000
+                      },
+                      "sourceRef": {
+                        "type": "string",
+                        "maxLength": 2048
                       }
                     },
                     "required": [
@@ -6811,6 +6924,40 @@
                       "title",
                       "order",
                       "contentHtml"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "feedbackProvenance": {
+                  "maxItems": 500,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "feedbackId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "chapterId": {
+                        "type": "string"
+                      },
+                      "appliedAt": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "suggestion",
+                          "comment"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "feedbackId",
+                      "chapterId",
+                      "appliedAt",
+                      "kind"
                     ],
                     "additionalProperties": false
                   }

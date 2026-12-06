@@ -43,6 +43,7 @@ async function mockAuthoringApi(page: Page) {
   let publishedPublication: AuthorPublication | null = null;
   let draftSaveCount = 0;
   let conflictNextSave = false;
+  let conflictNextImport = false;
   let assetFetchCount = 0;
 
   await page.route('**/api/admin/login', async (route: Route) => {
@@ -253,6 +254,50 @@ async function mockAuthoringApi(page: Page) {
     });
   });
 
+  await page.route('**/api/author/books/*/import-epub', async (route: Route) => {
+    if (conflictNextImport) {
+      conflictNextImport = false;
+      await route.fulfill({
+        status: 409,
+        json: {
+          ok: false,
+          error: {
+            code: 'CONCURRENCY_CONFLICT',
+            message:
+              'The manuscript was updated by another session. Please reload to review the latest changes.',
+          },
+        },
+      });
+      return;
+    }
+    draftVersion += 1;
+    publication = {
+      ...publication,
+      chapters: [
+        ...publication.chapters,
+        {
+          id: 'chapter-imported',
+          title: 'Imported Chapter',
+          order: publication.chapters.length,
+          contentHtml: '<p>Imported EPUB content.</p>',
+        },
+      ],
+    };
+    await route.fulfill({
+      json: {
+        ok: true,
+        data: {
+          bookId: BOOK_ID,
+          draftVersion,
+          publication,
+          assetsCreated: 1,
+          assetsSkipped: 0,
+          chaptersImported: 1,
+          warnings: [],
+        },
+      },
+    });
+  });
   return {
     getAssetId: (name: string) => assetIds.get(name),
     getPublishedPublication: () => publishedPublication,
@@ -261,6 +306,9 @@ async function mockAuthoringApi(page: Page) {
     getAssetFetchCount: () => assetFetchCount,
     triggerConflictOnNextSave: () => {
       conflictNextSave = true;
+    },
+    triggerConflictOnNextImport: () => {
+      conflictNextImport = true;
     },
   };
 }
@@ -609,5 +657,45 @@ test.describe('EPUB authoring workspace and publishing pipeline', () => {
     await page.getByRole('button', { name: 'Move Chapter 2 up' }).click();
     await expect(preview).not.toContainText('Live text');
     await expect(preview).toContainText('Start writing this chapter here.');
+  });
+
+  test('imports a published EPUB into the draft with replacement confirmation and conflict recovery', async ({
+    page,
+  }) => {
+    const mock = await mockAuthoringApi(page);
+    await loginAsAdmin(page);
+
+    await page.getByRole('button', { name: /Create.*Book/i }).click();
+    const createDialog = page.getByRole('dialog', { name: 'Create New Book' });
+    await expect(createDialog).toBeVisible();
+    await createDialog.getByRole('button', { name: 'Author from scratch' }).click();
+    await createDialog.getByLabel('Book Title').fill('Import E2E Book');
+    await createDialog.getByLabel('Author Name').fill('Ada Lovelace');
+    await createDialog.getByLabel('Manuscript template').selectOption('blank');
+    await createDialog.getByRole('button', { name: 'Create manuscript' }).click();
+    await expect(page).toHaveURL(new RegExp(`/admin/books/${BOOK_ID}/author`), {
+      timeout: 15000,
+    });
+
+    await page.getByRole('button', { name: 'Import from published EPUB' }).click();
+    const importDialog = page.getByRole('dialog', { name: 'Import from published EPUB' });
+    await expect(importDialog).toBeVisible();
+    await expect(importDialog).toContainText(/Current draft version 1 will be replaced\./);
+    await importDialog.getByRole('button', { name: 'Replace draft' }).click();
+
+    await expect(page.getByText('Draft imported')).toBeVisible({ timeout: 15000 });
+    await expect(importDialog).toContainText(/1 chapters imported · 1 assets created · 0 skipped/);
+    await importDialog.getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByRole('heading', { name: 'Manuscript chapters (2)' })).toBeVisible();
+
+    // Importing again over an out-of-date draft surfaces the conflict banner.
+    mock.triggerConflictOnNextImport();
+    await page.getByRole('button', { name: 'Import from published EPUB' }).click();
+    await importDialog.getByRole('button', { name: 'Replace draft' }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      'This manuscript changed in another session.',
+    );
+    await page.getByRole('button', { name: 'Reload latest draft' }).click();
+    await expect(page.getByRole('heading', { name: 'Manuscript chapters (2)' })).toBeVisible();
   });
 });

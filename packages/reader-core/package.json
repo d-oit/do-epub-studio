@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./author-content": "./src/author-content.ts",
     "./author-styles": "./src/author-styles.ts",
+    "./epub-draft": "./src/epub-draft.ts",
     "./packager": "./src/packager/index.ts",
     "./media-overlay": "./src/media-overlay.ts",
     "./accessibility": "./src/epub-accessibility.ts",

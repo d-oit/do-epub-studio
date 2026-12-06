@@ -20,6 +20,7 @@ import { readerAuth } from '../middleware/auth';
 import { NotFoundError, AppError } from '../lib/http-errors';
 import type { JsonRow } from '../lib/env';
 import { requireCreator, bookAccessGuard } from './creator-shared';
+import { assertLegalFeedbackTransition } from '../lib/feedback-transitions';
 
 export const feedbackRouter = new Hono<{ Bindings: Env; Variables: { auth: AuthContext } }>();
 
@@ -155,16 +156,7 @@ async function threadFor(
   return { replies, events };
 }
 
-const LEGAL_TRANSITIONS: Record<string, string[]> = {
-  // Suggestion lifecycle
-  'open|suggestion': ['accepted', 'declined'],
-  // Comment lifecycle
-  'open|comment': ['resolved'],
-  // Reopen paths (withdrawn is terminal)
-  'accepted|suggestion': ['open'],
-  'declined|suggestion': ['open'],
-  'resolved|comment': ['open'],
-};
+// Disposition legality is shared with the author-side apply flow.
 
 feedbackRouter.get(
   '/creator/books/:bookId/feedback',
@@ -315,14 +307,10 @@ feedbackRouter.post(
     }
 
     const body = c.req.valid('json');
-    const allowed = LEGAL_TRANSITIONS[`${row.status}|${row.kind}`] ?? [];
-    if (!allowed.includes(body.disposition)) {
-      throw new AppError(
-        `Illegal disposition ${body.disposition} for ${row.kind} in status ${row.status}`,
-        'ILLEGAL_DISPOSITION',
-        422,
-      );
+    if (row.kind !== 'suggestion' && row.kind !== 'comment') {
+      throw new AppError('Unknown feedback kind', 'ILLEGAL_DISPOSITION', 422);
     }
+    assertLegalFeedbackTransition(row.kind, row.status, body.disposition);
 
     const now = new Date().toISOString();
     const event = body.disposition === 'open' ? 'reopened' : body.disposition;

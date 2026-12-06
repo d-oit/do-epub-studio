@@ -247,7 +247,42 @@ authorRouter.put(
       throw new NotFoundError('Book');
     }
 
-    const requirements = [...publicationAssetRequirements(publication)];
+    const currentDraft = await queryFirst<{
+      publication_json: string;
+      draft_version: number;
+    }>(
+      c.env,
+      'SELECT publication_json, draft_version FROM book_manuscript_drafts WHERE book_id = ? LIMIT 1',
+      [bookId],
+    );
+    if (!currentDraft) throw new NotFoundError('Manuscript draft');
+    const currentPublication = AuthorPublicationSchema.parse(
+      JSON.parse(currentDraft.publication_json),
+    );
+    if (currentDraft.draft_version !== expectedVersion) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'CONCURRENCY_CONFLICT',
+            message:
+              'The manuscript was updated by another session. Please reload to review the latest changes.',
+            currentVersion: currentDraft.draft_version,
+            currentDraft: currentPublication,
+          },
+        },
+        409,
+      );
+    }
+
+    // Feedback provenance is server-owned; ordinary manuscript saves cannot
+    // forge or erase the history recorded by accepted feedback application.
+    const savedPublication = AuthorPublicationSchema.parse({
+      ...publication,
+      feedbackProvenance: currentPublication.feedbackProvenance,
+    });
+
+    const requirements = [...publicationAssetRequirements(savedPublication)];
     const assetChecks = requirements
       .map(([, kind]) => {
         const mediaTypes =
@@ -263,7 +298,7 @@ authorRouter.put(
       id,
       ...(kind === 'image' ? ['image/jpeg', 'image/png', 'image/gif'] : ['text/css']),
     ]);
-    const serializedPublication = JSON.stringify(publication);
+    const serializedPublication = JSON.stringify(savedPublication);
     const now = new Date().toISOString();
     const newVersion = expectedVersion + 1;
     const batchResults = await transaction<{ draft_version: number; updated_at: string }>(c.env, [
@@ -282,10 +317,10 @@ authorRouter.put(
                  WHERE book_id = ? AND draft_version = ? AND publication_json = ?
                )`,
         args: [
-          publication.title,
-          publication.creators[0] ?? 'Anonymous',
-          publication.description ?? null,
-          publication.language || 'en',
+          savedPublication.title,
+          savedPublication.creators[0] ?? 'Anonymous',
+          savedPublication.description ?? null,
+          savedPublication.language || 'en',
           now,
           bookId,
           bookId,
@@ -329,7 +364,7 @@ authorRouter.put(
       data: {
         bookId,
         bookSlug: book.slug,
-        publication,
+        publication: savedPublication,
         draftVersion: updatedDraft.draft_version,
         updatedAt: updatedDraft.updated_at,
       },
