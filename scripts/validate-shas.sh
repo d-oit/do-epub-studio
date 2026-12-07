@@ -168,6 +168,8 @@ ALLOWED_SHAS=(
     "actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec"
 # Appended 2026-12-07 by scripts/allowlist-dependabot-shas.sh — verified against upstream annotated tags (ADR-247)
     "chromaui/action@2f0d984e54aea2fabf88b41e3e0da424af44ede6"
+    # v3.0.5 verified against the upstream annotated tag (ADR-247)
+    "softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60"
 )
 
 # Function to check if an action@sha is allowed
