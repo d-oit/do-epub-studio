@@ -166,6 +166,8 @@ ALLOWED_SHAS=(
     "chromaui/action@0a7067e5ffc663a631b14db505d8a94b26e1bf2f"
 # Appended 2026-11-28 — actions/dependency-review-action v5.0.1, SHA verified against the upstream v5.0.1 tag via the GitHub API (ADR-247)
     "actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec"
+# Appended 2026-12-07 by scripts/allowlist-dependabot-shas.sh — verified against upstream annotated tags (ADR-247)
+    "chromaui/action@2f0d984e54aea2fabf88b41e3e0da424af44ede6"
 )
 
 # Function to check if an action@sha is allowed
