@@ -12,6 +12,27 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT" || exit 1
 
+# Keep every gate subprocess on the repository-pinned harness. Git hooks may
+# supply a PATH that resolves a newer global binary instead.
+if [[ -r "$REPO_ROOT/.do-harness-version" ]]; then
+    HARNESS_VERSION="$(<"$REPO_ROOT/.do-harness-version")"
+    HARNESS_DATA_HOMES=()
+    if [[ -n "${XDG_DATA_HOME:-}" ]]; then
+        HARNESS_DATA_HOMES+=("$XDG_DATA_HOME")
+    fi
+    if [[ -n "${HOME:-}" ]]; then
+        HARNESS_DATA_HOMES+=("$HOME/.local/share")
+    fi
+    for HARNESS_DATA_HOME in "${HARNESS_DATA_HOMES[@]}"; do
+        PINNED_DO_HARNESS_DIR="$HARNESS_DATA_HOME/do-harness/$HARNESS_VERSION"
+        if [[ -x "$PINNED_DO_HARNESS_DIR/do-harness" ]]; then
+            PATH="$PINNED_DO_HARNESS_DIR:$PATH"
+            export PATH
+            break
+        fi
+    done
+fi
+
 # Serialize gate runs: concurrent instances share <pkg>/coverage/.tmp and
 # corrupt each other (vitest ENOENT on coverage-*.json; sibling tasks killed
 # with SIGTERM / exit 143 — failures that read as lint/test errors). flock(1)
@@ -236,19 +257,19 @@ if [[ " ${DETECTED_LANGUAGES[*]} " =~ " typescript " ]]; then
                 printf '%s  ⟳ smoke skipped (QUALITY_GATE_NO_SMOKE=1 — CI e2e jobs cover it)%s\n' "${YELLOW}" "${NC}"
             elif [ "${SKIP_SMOKE:-false}" != "true" ]; then
                 # Ensure Playwright browsers are installed (chromium + firefox + webkit required)
-                MISSING_BROWSERS=""
+                MISSING_BROWSERS=()
                 if ! ls ~/.cache/ms-playwright/chromium-*/chrome-linux/chrome >/dev/null 2>&1; then
-                    MISSING_BROWSERS="chromium $MISSING_BROWSERS"
+                    MISSING_BROWSERS+=(chromium)
                 fi
                 if ! ls ~/.cache/ms-playwright/firefox-*/firefox/firefox >/dev/null 2>&1; then
-                    MISSING_BROWSERS="firefox $MISSING_BROWSERS"
+                    MISSING_BROWSERS+=(firefox)
                 fi
                 if ! ls ~/.cache/ms-playwright/webkit-*/pw_run.sh >/dev/null 2>&1; then
-                    MISSING_BROWSERS="webkit $MISSING_BROWSERS"
+                    MISSING_BROWSERS+=(webkit)
                 fi
-                if [ -n "$MISSING_BROWSERS" ]; then
-                    printf '%s  ⟳ Installing Playwright browsers (%s)...%s\n' "${YELLOW}" "$MISSING_BROWSERS" "${NC}"
-                    if ! OUTPUT=$(npx playwright install $MISSING_BROWSERS 2>&1); then
+                if (( ${#MISSING_BROWSERS[@]} > 0 )); then
+                    printf '%s  ⟳ Installing Playwright browsers (%s)...%s\n' "${YELLOW}" "${MISSING_BROWSERS[*]}" "${NC}"
+                    if ! OUTPUT=$(npx playwright install "${MISSING_BROWSERS[@]}" 2>&1); then
                         printf '%s  ✗ Playwright browser installation failed%s\n' "${RED}" "${NC}"
                         echo "$OUTPUT" >&2
                         FAILED=1

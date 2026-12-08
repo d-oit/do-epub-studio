@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs';
+import { accessSync, constants, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
 
 const root = process.cwd();
 const pinPath = resolve(root, '.do-harness-version');
@@ -24,7 +25,22 @@ if (!/^v\d+\.\d+\.\d+$/.test(pin)) {
 }
 
 const expected = pin.slice(1);
-const result = spawnSync('do-harness', ['version', '--format', 'json'], {
+// Git hooks can use a different PATH than the shell where the pinned CLI was installed.
+const dataHomes = [
+  process.env.XDG_DATA_HOME,
+  join(process.env.HOME || homedir(), '.local', 'share'),
+].filter(Boolean);
+const pinnedExecutable = dataHomes
+  .map((dataHome) => resolve(dataHome, 'do-harness', pin, 'do-harness'))
+  .find((candidate) => {
+    try {
+      accessSync(candidate, constants.X_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+const result = spawnSync(pinnedExecutable || 'do-harness', ['version', '--format', 'json'], {
   cwd: root,
   encoding: 'utf8',
   env: { ...process.env, DO_HARNESS_AUTO_REPORT: 'off' },

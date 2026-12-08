@@ -4,7 +4,7 @@ name: code-quality
 description: >
   Review and refactor inline code smells, DRY violations, and complexity in active files. Not for PR-wide merge review (use pr-review-fix).
 category: quality
-allowed-tools: Read Grep Glob
+allowed-tools: Read Grep Glob Edit Bash
 license: MIT
 ---
 
@@ -100,6 +100,15 @@ Use named constants instead of bare numbers like `30000`.
 - Run `pnpm --filter <one-package> lint` as the final lint check after touching `eslint.config.js` — always run `pnpm lint` (via Turborepo, all packages) since root config changes affect every package
 - Use `Record<string, string>` + bracket access in test translation mocks — triggers both `security/detect-object-injection` (ESLint) and `useQwikValidLexicalScope` (Biome). Use `Map<string, string>` with `.get(key)` and wrap `t` with `vi.fn()` instead.
 - Leave module-scope `const fn = () => ...` unwrapped in test files — triggers Biome `useQwikValidLexicalScope`. Wrap with `vi.fn()`.
+
+## Issue Closure
+
+Fix every actionable issue or warning this review surfaces, including
+pre-existing findings and findings in adjacent files. Trace to the root cause,
+make the smallest behavior-preserving correction, and rerun the failing sensor
+plus affected callers. Never skip, suppress, weaken, or defer a finding to a
+plan or follow-up issue. If an external dependency or environment makes a fix
+impossible, capture exact evidence and leave the task incomplete/uncommitted.
 
 ## Impeccable (UI files only)
 

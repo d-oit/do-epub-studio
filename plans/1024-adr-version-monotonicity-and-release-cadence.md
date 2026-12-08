@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-11-30
 **Deciders:** Project maintainer
-**Related:** [GOAP-1023](1023-goap-codebase-workflow-skills-release-audit.md), [ADR-1023](1023-adr-codebase-workflow-skills-release-audit.md), [ADR-104](archive/104-adr-product-identity-and-version-governance.md), [ADR-035](archive/035-adr-release-governance.md), Issue #1540
+**Related:** [GOAP-1023](1023-goap-codebase-workflow-skills-release-audit.md), [ADR-1023](1023-adr-codebase-workflow-skills-release-audit.md), [GOAP-316](316-goap-harness-release-governance.md), [ADR-104](archive/104-adr-product-identity-and-version-governance.md), [ADR-035](archive/035-adr-release-governance.md), Issue #1540
 
 ## Context
 
@@ -31,3 +31,36 @@ After annotated tag `v0.2.0` (`340406bf`, 2026-07-12) was published on `main`, t
 - `VERSION` can never silently regress below a reachable release tag again.
 - Release notes generation is repeatable, fast, and aligned with `check-release-notes.sh` and `release-management` skill rules.
 - Maintainers receive an automated weekly reminder before unreleased work drifts for months.
+
+## Automated release governance (GOAP-316)
+
+Release proposals are automated but release authorization remains human.
+`auto-release.yml` requires exact current-main push CI, derives SemVer from
+release-worthy commits, and prepares/pushes a release branch with
+`GITHUB_TOKEN`. A maintainer opens or reopens its PR to trigger normal PR
+checks; open branches are never updated by the bot. After merge, green CI on
+that exact main SHA dispatches `release.yml`.
+
+The batch threshold is three release-worthy commits. `force` bypasses only
+that threshold. Breaking changes map to minor before 1.0.0; in `0.0.x`, all
+release-worthy changes map to patch. Unknown non-conventional subjects are
+release-worthy patch changes; recognized maintenance types alone do not
+trigger a release.
+
+`release.yml` is the only tag writer. Candidate tags are created only after
+readiness, application-specific gates, artifact construction, signing,
+attestation, and checksum generation pass. Existing tags are immutable;
+recovery runs the current workflow from `main` against the original tag.
+
+A version on `main` without its tag is pending. A latest reachable tag without
+a completion receipt blocks later releases. The receipt is the exact five
+expected release assets plus a successful release workflow run, recorded as
+`release/verified/vX.Y.Z` only after production smoke, checksum/provenance
+verification, and exact asset-set verification.
+
+The auto-release workflow uses `GITHUB_TOKEN` to prepare/push the release
+branch but does not create the PR. A maintainer opens or reopens the PR so
+normal `pull_request` checks run. It does not update a branch with an open PR,
+because bot pushes would not retrigger those checks; close, rerun auto-release
+after green current-main CI, and reopen to refresh safely. No separate release
+token is required.

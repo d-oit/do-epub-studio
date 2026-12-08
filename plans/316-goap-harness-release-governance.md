@@ -1,51 +1,113 @@
-# GOAP-316: Adopt do-harness release governance and artifact publishing logic (issue #1525)
+# GOAP-316: Adapt do-harness release governance for d.o.EPUB Studio (issue #1525)
 
 ## Goal
 
-Align `do-epub-studio`'s release lifecycle with the proven release governance
-and publishing flow in [d-o-hub/do-harness](https://github.com/d-o-hub/do-harness),
-without weakening d.o.EPUB Studio's existing application-specific gates.
+Adopt do-harness's reviewable release proposal, green-main validation,
+candidate/recovery identity, and release-completion receipt while preserving
+this repository's application-specific gates and artifact set.
 
-## Audit: harness release behavior → d.o.EPUB Studio mapping
+## Selected policy
 
-Source inspected: `d-o-hub/do-harness` `main` (`.github/workflows/release.yml`,
-`auto-release.yml`, `semver.yml`) at implementation time.
+- A release proposal is derived from Conventional Commits since the highest
+  reachable `vX.Y.Z` tag. `feat` → minor; `fix`/`perf` → patch; breaking →
+  major, mapped to minor before 1.0.0; all release-worthy changes in `0.0.x`
+  → patch. Non-conventional subjects are release-worthy patch changes; other
+  recognized Conventional Commit types do not cause a release alone.
+- Require three release-worthy commits per batch. Manual `force` bypasses only
+  this threshold, never green CI, review, release gates, monotonicity, or prior
+  release completion.
+- An exact successful push-CI run on the current `main` SHA is required for
+  derivation and shipping. Release PRs are opened/refreshed automatically but
+  are never auto-merged.
+- A release version on `main` without its tag is `pending`; a latest reachable
+  tag without a completion receipt is `pending-release`. Recover the incomplete
+  tag before proposing or shipping a later version.
+- The candidate workflow creates an annotated tag only after required gates,
+  artifact build/signing/attestation/checksum generation succeed. Existing tags
+  are immutable; recovery dispatches the current workflow from `main` against
+  the original tag payload.
+- Completion means the exact five expected GitHub Release assets exist and the
+  release workflow has completed successfully. Only then is
+  `release/verified/vX.Y.Z` recorded as the receipt.
+- No npm/crates or other registry publishing is applicable.
 
-| Harness behavior                                                                                                                                                      | d.o.EPUB Studio equivalent today                                                                                                                        | Gap                                                                                                       | Adoption decision                                                                                                                      |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Single canonical release entry point; tags trigger `release.yml` (`push: tags: v*` + recovery dispatch)                                                               | `scripts/release/create-release-tag.sh` is the only supported tag path; pre-push hook blocks direct `v*` tag pushes; `release.yml` triggers on tag push | Parity                                                                                                    | Keep as-is.                                                                                                                            |
-| Strict SemVer + workspace version parity asserted in preflight                                                                                                        | `scripts/check-app-identity.mjs` fails the gate on `VERSION` / package.json / CHANGELOG drift; tag script validates parity                              | Parity                                                                                                    | Keep as-is.                                                                                                                            |
-| Release verification evidence must be green and current immediately before tagging; fail closed                                                                       | Tag script re-runs the quality gate and checks recorded green `release` evidence                                                                        | Parity                                                                                                    | Keep as-is.                                                                                                                            |
-| Concurrency keyed by effective release tag, `queue: max`, `cancel-in-progress: false` — a recovery dispatch must wait behind a pending tag-push run, not supersede it | `group: ${{ github.workflow }}-${{ github.ref_name }}`, `cancel-in-progress: false`                                                                     | `queue: max` key is rejected by the actionlint version pinned in `scripts/validate-workflows.sh` (1.6.26) | Tag-keyed group + no-cancel adopted; `queue: max` deferred until actionlint is upgraded (comment records the reason in `release.yml`). |
-| Protected environments for publish/deploy steps (`sdk-pypi`, `sdk-npm`)                                                                                               | `environment: production` on the publish job                                                                                                            | Parity                                                                                                    | Keep as-is.                                                                                                                            |
-| Deterministic checksum manifest for every distributable artifact; uploader self-checks against it                                                                     | `SHA256SUMS` generated for web zip + SBOM, published as a release asset                                                                                 | No post-download verification of the published assets                                                     | **Adopted**: post-publish step downloads the release assets into a clean dir and runs `sha256sum --check --strict`.                    |
-| Post-publish provenance verification against repo + tag                                                                                                               | SLSA provenance generated via `actions/attest-build-provenance`, but never verified                                                                     | No attestation verification                                                                               | **Adopted**: `gh attestation verify` for the web artifact against the repository.                                                      |
-| Idempotent asset reconciliation on rerun (`gh release upload --clobber`)                                                                                              | `softprops/action-gh-release` overwrites same-named assets on rerun                                                                                     | Parity                                                                                                    | Keep as-is.                                                                                                                            |
-| Recovery dispatch (`workflow_dispatch` with tag input) for re-running a failed release without retagging                                                              | `release.yml` has `workflow_dispatch` (dry-run semantics documented in-workflow)                                                                        | Parity                                                                                                    | Keep as-is; now safe with `queue: max`.                                                                                                |
-| Language-specific SDK publishing (crates.io / npm) with registry idempotency                                                                                          | Not applicable — web artifact + Pages deployment                                                                                                        | N/A                                                                                                       | Explicitly not adopted.                                                                                                                |
-| Rust API (semver-checks) and cargo-deny/audit gates                                                                                                                   | Equivalent gates live in CI (CodeQL, dep scan, EPUBCheck) rather than in the release workflow                                                           | N/A                                                                                                       | Explicitly not adopted; app-specific quality gates stay in CI.                                                                         |
+## Lifecycle
 
-## Integrity vs provenance (documented distinction)
+### Proposal
 
-- `SHA256SUMS` answers "is this file the same bytes the release built?" —
-  corruption detection only, no trust guarantee.
-- Cosign signatures + SLSA provenance answer "was this artifact built by this
-  repository, from this commit/tag, by this workflow?" — the trust guarantee.
-- Both are verified post-publish now; neither embeds secret values.
+`.github/workflows/auto-release.yml` runs after successful `CI` completion on
+`main` and can be manually re-run. It checks that `main` still equals the CI
+SHA, verifies the prior receipt, derives the bump, and prepares
+`release/vX.Y.Z` using `scripts/release/release-manager.mjs`. It updates
+`VERSION`, root/immediate workspace manifests, and `CHANGELOG.md`, then pushes
+the release branch. The workflow does not create a PR; its Actions summary
+provides a compare link. A maintainer opens/reopens the PR and includes the
+`<!-- do-epub-studio-auto-release -->` marker so normal PR checks run and stale
+proposals can be retired.
+
+The workflow uses `GITHUB_TOKEN`; no dedicated release token is needed. It
+does not update a branch while its PR is open, because bot pushes would not
+retrigger PR CI. If main advances, close the PR, rerun auto-release after
+current-main CI succeeds, then reopen the refreshed PR to rerun checks.
+Maintainers review and merge only after all checks are green. The workflow
+never auto-merges.
+
+### Candidate publish
+
+After the merged version's exact main SHA has a successful push-CI run,
+auto-release dispatches `.github/workflows/release.yml` with `tag` and
+`candidate_sha`.
+
+`release.yml` accepts workflow dispatches from `main` only:
+
+- candidate mode, requiring the candidate SHA to equal the current `main` head
+  and refusing any existing remote tag;
+- existing-tag recovery mode, requiring the tag to exist and omitting
+  `candidate_sha`.
+
+Direct tag pushes do not trigger the workflow. The release job is the only tag
+writer and creates a candidate tag only after its gates and artifact build.
+
+The readiness gate verifies tag/version, current-main ancestry, successful
+main CI, every required release-time check, and rejects any completed
+non-green optional check. It also requires the prior release receipt. The
+verified candidate SHA is passed to every build/test job; recovery uses the
+original tag's commit as payload and the current `main` workflow as control
+plane.
+
+The existing application gates remain: Node verification, lint/typecheck/test/
+build, bundle budgets, coverage parity, CodeQL alerts, cross-browser E2E,
+Lighthouse, Cloudflare Pages preview deployment and API smoke, production
+smoke, SBOM, Cosign signatures, SLSA provenance, strict checksums, and
+post-publish verification.
+
+### Receipt and recovery
+
+The `release` job publishes exactly:
+
+1. `do-epub-studio-web.zip`
+2. `do-epub-studio-web.zip.sig`
+3. `sbom.cyclonedx.json`
+4. `sbom.cyclonedx.json.sig`
+5. `SHA256SUMS`
+
+After production smoke, checksum/provenance checks, and exact asset-set
+verification succeed, the workflow writes `release/verified/vX.Y.Z` against
+the release commit, targeting its own run. `scripts/release/release-identity.mjs`
+requires this status to come from `github-actions[bot]` and reference a
+successful `release.yml` run. For pre-receipt releases, exact assets plus a
+successful legacy tag-triggered `release.yml` run are accepted.
+
+Recovery is dispatched against `main` with the existing `tag` and no
+`candidate_sha`; tags are never deleted or moved. A failed/incomplete latest
+release blocks all later releases until its receipt is valid.
 
 ## Verification
 
-- `actionlint` + `zizmor` on `.github/workflows/release.yml`.
-- Release asset list unchanged: web zip, signature, SBOM, signature,
-  `SHA256SUMS` — plus post-download verification before the run is declared
-  green.
-
-## Operator flow (unchanged entry point)
-
-1. Preflight: `./scripts/quality_gate.sh`
-2. Release PR + version bump via the `release-management` skill.
-3. Tag: `scripts/release/create-release-tag.sh <version>`
-4. Monitor: `gh run watch` on the tag's `release.yml` run; publication ends
-   with the post-publish verification step. A failed job reruns
-   idempotently — the tag and release survive; assets reconcile via the
-   release action's overwrite semantics.
+- Unit tests cover bump classification, version states, changelog generation,
+  receipt identity, exact assets, and fail-closed API facts.
+- Bats quality-gate integration runs the release automation unit tests.
+- `scripts/validate-workflows.sh` validates both release workflows with
+  actionlint and zizmor.
+- Full `./scripts/quality_gate.sh` and strict recorded `do-harness` release
+  verification remain required before commit.

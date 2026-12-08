@@ -1,0 +1,362 @@
+name: Auto Release
+
+# Derive release branches from green main commits. A maintainer opens the PR
+# manually so its normal pull_request checks run; this workflow never creates
+# or merges a PR. After merge, ship dispatches release.yml with the exact main SHA.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Bypass the three-commit batch threshold only; green main CI remains required
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Prepare release proposal
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository) ||
+      github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+      statuses: read
+    steps:
+      - name: Checkout the verified main commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+          token: ${{ github.token }}
+          persist-credentials: false
+
+      - name: Assert current main and successful push CI
+        env:
+          EXPECTED_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_REF: ${{ github.ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = workflow_dispatch ] && [ "$EVENT_REF" != refs/heads/main ]; then
+            echo "auto-release must be dispatched on refs/heads/main" >&2
+            exit 1
+          fi
+          actual="$(git ls-remote origin refs/heads/main | awk '{print $1}')"
+          test -n "$actual"
+          test "$actual" = "$EXPECTED_SHA" || {
+            echo "main advanced after CI; the newer main run will decide the release" >&2
+            exit 1
+          }
+          green="$(gh run list --workflow ci.yml --commit "$EXPECTED_SHA" --event push --limit 20 \
+            --json event,headBranch,conclusion \
+            --jq 'any(.[]; .event == "push" and .headBranch == "main" and .conclusion == "success")')"
+          test "$green" = true || {
+            echo "no successful CI push run exists for main commit $EXPECTED_SHA" >&2
+            exit 1
+          }
+
+      - name: Derive version and release eligibility
+        id: derive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+          FORCE_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.force || false }}
+        run: |
+          set -euo pipefail
+          base="$(node scripts/release/release-manager.mjs next --format json)"
+          basis="$(printf '%s' "$base" | jq -r '.basis')"
+          published=""
+          if [ "$basis" != none ]; then
+            status=0
+            settled="$(node scripts/release/release-identity.mjs receipt \
+              --repo "$GITHUB_REPOSITORY" --tag "$basis")" || status=$?
+            if [ "$status" -ne 0 ]; then
+              echo "cannot prove completion of $basis (release-identity exit $status); refusing to guess" >&2
+              exit 1
+            fi
+            published="$settled"
+          fi
+          report="$(node scripts/release/release-manager.mjs next --format json --published "$published")"
+          printf '%s\n' "$report"
+          for field in basis bump current commits release_worthy breaking feature fix next; do
+            printf '%s=%s\n' "$field" "$(printf '%s' "$report" | jq -r --arg key "$field" '.[$key]')" \
+              >> "$GITHUB_OUTPUT"
+          done
+          bump="$(printf '%s' "$report" | jq -r '.bump')"
+          count="$(printf '%s' "$report" | jq -r '.release_worthy')"
+          eligible=false
+          case "$bump" in
+            major|minor|patch)
+              if [ "$FORCE_RELEASE" = true ]; then
+                eligible="$(node scripts/release/release-manager.mjs eligible "$count" "$bump" --force)"
+              else
+                eligible="$(node scripts/release/release-manager.mjs eligible "$count" "$bump")"
+              fi
+              ;;
+            none|pending|pending-release) ;;
+            *) echo "unknown release-manager bump: $bump" >&2; exit 1 ;;
+          esac
+          printf 'eligible=%s\n' "$eligible" >> "$GITHUB_OUTPUT"
+          printf 'release eligibility: %s (bump=%s, release-worthy=%s, force=%s)\n' \
+            "$eligible" "$bump" "$count" "$FORCE_RELEASE"
+
+      - name: Prepare release branch for manual pull request
+        if: steps.derive.outputs.eligible == 'true'
+        env:
+          EXPECTED_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          VERSION: ${{ steps.derive.outputs.next }}
+          BUMP: ${{ steps.derive.outputs.bump }}
+          RELEASE_WORTHY: ${{ steps.derive.outputs.release_worthy }}
+          TOTAL_COMMITS: ${{ steps.derive.outputs.commits }}
+          BASIS: ${{ steps.derive.outputs.basis }}
+          BREAKING: ${{ steps.derive.outputs.breaking }}
+          GH_TOKEN: ${{ github.token }}
+          PUSH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch="release/v${VERSION}"
+          existing="$(gh pr list --head "$branch" --base main --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            {
+              echo "## Release PR left unchanged"
+              echo
+              echo "Open PR #${existing} already uses \`${branch}\`."
+              echo "The workflow will not update an open release branch: a push made with \`GITHUB_TOKEN\` would not start the normal PR workflows."
+              echo "Current main SHA: \`${EXPECTED_SHA}\`."
+              echo
+              printf '%s\n' \
+                "If main advanced and the PR is stale, close it and rerun" \
+                "\`gh workflow run auto-release.yml --ref main\` after current-main CI succeeds." \
+                "Then reopen the refreshed PR to trigger checks."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::Open release PR #${existing} retained; no branch update performed."
+            exit 0
+          fi
+          git checkout -B "$branch" "$EXPECTED_SHA"
+          node scripts/release/release-manager.mjs prepare "$VERSION" --published "$BASIS"
+          git add VERSION CHANGELOG.md package.json apps/*/package.json packages/*/package.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "chore(release): v${VERSION}" \
+            -m "Derived from ${RELEASE_WORTHY} release-worthy commits (${TOTAL_COMMITS} total)." \
+            -m "Release-Base: ${EXPECTED_SHA}"
+          auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 | tr -d '\n')"
+          remote_ref="$(GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0='http.https://github.com/.extraheader' \
+            GIT_CONFIG_VALUE_0="$auth_header" \
+            git ls-remote --heads origin "refs/heads/${branch}")"
+          if [ -n "$remote_ref" ]; then
+            GIT_CONFIG_COUNT=1 \
+              GIT_CONFIG_KEY_0='http.https://github.com/.extraheader' \
+              GIT_CONFIG_VALUE_0="$auth_header" \
+              git fetch origin "+refs/heads/${branch}:refs/remotes/origin/${branch}"
+          fi
+          GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0='http.https://github.com/.extraheader' \
+            GIT_CONFIG_VALUE_0="$auth_header" \
+            git push --force-with-lease origin "HEAD:refs/heads/${branch}"
+          unset auth_header
+          compare_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/main...${branch}?expand=1"
+          {
+            echo "## Release proposal branch ready"
+            echo
+            echo "- Version: \`v${VERSION}\` (\`${BUMP}\` bump)"
+            echo "- Derived from \`${RELEASE_WORTHY}\` release-worthy commits (\`${TOTAL_COMMITS}\` total) since \`${BASIS}\`."
+            echo "- Main SHA: \`${EXPECTED_SHA}\`"
+            echo "- [Open a PR manually from \`${branch}\`](${compare_url}) to start the normal pull_request checks."
+            echo
+            echo "Include this marker in the PR body so a later superseding proposal can retire it:"
+            echo
+            echo '```html'
+            echo '<!-- do-epub-studio-auto-release -->'
+            echo '```'
+            if [ "$BREAKING" = true ]; then
+              echo
+              echo "The commit range declares breaking changes; review migration guidance in the generated notes."
+            fi
+            echo
+            echo "The workflow does not update a branch while its PR is open. If main advances, close the PR, rerun auto-release, and reopen the refreshed branch to rerun CI."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Retire superseded release proposals
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ELIGIBLE: ${{ steps.derive.outputs.eligible }}
+          BUMP: ${{ steps.derive.outputs.bump }}
+          NEXT_VERSION: ${{ steps.derive.outputs.next }}
+          BASIS: ${{ steps.derive.outputs.basis }}
+          CURRENT_VERSION: ${{ steps.derive.outputs.current }}
+        run: |
+          set -euo pipefail
+          winner=""
+          if [ "$ELIGIBLE" = true ] && [[ "$BUMP" =~ ^(major|minor|patch)$ ]]; then
+            winner="release/v${NEXT_VERSION}"
+          fi
+          owned="$(gh pr list --state open --limit 100 --json number,headRefName,body \
+            --jq '
+              .[]
+              | select(.headRefName | test("^release/v[0-9]+[.][0-9]+[.][0-9]+$"))
+              | select((.body // "") | contains("<!-- do-epub-studio-auto-release -->"))
+              | [.number, .headRefName] | @tsv
+            ')"
+          while IFS=$'\t' read -r number head; do
+            [ -n "$number" ] || continue
+            if [ -n "$winner" ] && [ "$head" = "$winner" ]; then
+              continue
+            fi
+            if [ "$BUMP" = pending-release ]; then
+              reason="${BASIS} is not complete; recover that release before proposing another version"
+            elif [ "$BUMP" = pending ]; then
+              reason="v${CURRENT_VERSION} is already on main and is waiting for its candidate release"
+            else
+              reason="the current main history no longer derives a release proposal for this version"
+            fi
+            comment="This automation-owned proposal is stale: ${reason}."
+            comment="${comment} The next successful main CI run will recreate a proposal"
+            comment="${comment} if the current history warrants one."
+            gh pr close "$number" --delete-branch --comment "$comment"
+          done <<< "$owned"
+
+  ship:
+    name: Dispatch verified candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository) ||
+      github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      actions: write
+      statuses: read
+    steps:
+      - name: Checkout the verified main commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Assert current main and successful push CI
+        env:
+          EXPECTED_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_REF: ${{ github.ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = workflow_dispatch ] && [ "$EVENT_REF" != refs/heads/main ]; then
+            echo "auto-release must be dispatched on refs/heads/main" >&2
+            exit 1
+          fi
+          actual="$(git ls-remote origin refs/heads/main | awk '{print $1}')"
+          test -n "$actual"
+          test "$actual" = "$EXPECTED_SHA" || {
+            echo "main advanced after CI; the newer main run will decide the release" >&2
+            exit 1
+          }
+          green="$(gh run list --workflow ci.yml --commit "$EXPECTED_SHA" --event push --limit 20 \
+            --json event,headBranch,conclusion \
+            --jq 'any(.[]; .event == "push" and .headBranch == "main" and .conclusion == "success")')"
+          test "$green" = true || {
+            echo "no successful CI push run exists for main commit $EXPECTED_SHA" >&2
+            exit 1
+          }
+
+      - name: Dispatch only a completed, untagged version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+          EXPECTED_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --force --tags origin
+          base="$(node scripts/release/release-manager.mjs next --format json)"
+          basis="$(printf '%s' "$base" | jq -r '.basis')"
+          published=""
+          if [ "$basis" != none ]; then
+            status=0
+            settled="$(node scripts/release/release-identity.mjs receipt \
+              --repo "$GITHUB_REPOSITORY" --tag "$basis")" || status=$?
+            if [ "$status" -ne 0 ]; then
+              echo "cannot prove completion of $basis (release-identity exit $status); refusing to dispatch" >&2
+              exit 1
+            fi
+            published="$settled"
+          fi
+          report="$(node scripts/release/release-manager.mjs next --format json --published "$published")"
+          bump="$(printf '%s' "$report" | jq -r '.bump')"
+          version="$(printf '%s' "$report" | jq -r '.current')"
+          basis="$(printf '%s' "$report" | jq -r '.basis')"
+          case "$bump" in
+            pending) ;;
+            pending-release)
+              echo "held: ${basis} has no verified completion receipt; recover it before releasing a later version"
+              echo "operator recovery: gh workflow run release.yml --ref main -f tag=${basis}"
+              exit 0
+              ;;
+            *) echo "no pending candidate (bump=$bump); nothing to ship"; exit 0 ;;
+          esac
+          tag="v${version}"
+          if [ "$EXPECTED_SHA" != "$(git rev-parse HEAD)" ]; then
+            echo "checked-out main SHA changed unexpectedly" >&2
+            exit 1
+          fi
+          runs="$(gh run list --workflow release.yml --event workflow_dispatch --commit "$EXPECTED_SHA" --limit 20 \
+            --json name,status,conclusion)"
+          runs="$(printf '%s' "$runs" | jq --arg name "Release $tag" '[.[] | select(.name == $name)]')"
+          active="$(printf '%s' "$runs" | jq '[.[] | select(.status != "completed")] | length')"
+          if [ "$active" -gt 0 ]; then
+            echo "release candidate $tag already has an active release.yml run"
+            exit 0
+          fi
+          failed="$(printf '%s' "$runs" | jq '[.[] | select(.status == "completed" and .conclusion != "success")] | length')"
+          if [ "$failed" -gt 0 ]; then
+            remote_status=0
+            git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1 || remote_status=$?
+            if [ "$remote_status" -eq 0 ]; then
+              echo "release candidate ${tag} failed after its immutable tag was created; recover that existing tag" >&2
+              echo "operator recovery: gh workflow run release.yml --ref main -f tag=${tag}" >&2
+            elif [ "$remote_status" -eq 2 ]; then
+              echo "release candidate ${tag} failed before tag creation; inspect the run, then retry the exact candidate" >&2
+              echo "operator retry: gh workflow run release.yml --ref main -f tag=${tag} -f candidate_sha=${EXPECTED_SHA}" >&2
+            else
+              echo "could not read remote tag state (git ls-remote exit $remote_status)" >&2
+              exit 1
+            fi
+            exit 0
+          fi
+          remote_status=0
+          git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1 || remote_status=$?
+          if [ "$remote_status" -eq 0 ]; then
+            echo "held: ${tag} already exists; use existing-tag recovery after inspecting its release state"
+            echo "operator recovery: gh workflow run release.yml --ref main -f tag=${tag}"
+            exit 0
+          elif [ "$remote_status" -ne 2 ]; then
+            echo "could not read remote tag state (git ls-remote exit $remote_status)" >&2
+            exit 1
+          fi
+          gh workflow run release.yml --ref main -f "tag=${tag}" -f "candidate_sha=${EXPECTED_SHA}"
+          echo "dispatched candidate $tag for exact green main SHA $EXPECTED_SHA"

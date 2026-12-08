@@ -1,26 +1,28 @@
 {
   "skill_name": "codacy",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "evals": [
     {
       "id": 1,
       "prompt": "Codacy is blocking PR #209 on d-oit/do-epub-studio. How do I find out what issues exist?",
-      "expected_output": "Uses `codacy pull-request ... --output json` to fetch the PR data, parses the `newIssues` array to identify blockers, and checks the `qualityGateStatus` field.",
+      "expected_output": "Uses `codacy pull-request ... --output json` to fetch the PR data, parses `newIssues`, checks the quality gate, and fixes every actionable issue surfaced, including pre-existing or untouched-file findings.",
       "assertions": [
         "Uses `codacy pull-request ... --output json`",
         "Mentions parsing newIssues array",
-        "Mentions checking quality gate status"
+        "Mentions checking quality gate status",
+        "Does not defer a pre-existing or untouched-file finding"
       ],
       "files": []
     },
     {
       "id": 2,
       "prompt": "I have a false positive from ESLint about a specific rule. How do I suppress it using the CLI?",
-      "expected_output": "Identifies the numeric `resultDataId` from the JSON output (not the hash), and runs `codacy pull-request gh <org> <repo> <prNumber> --ignore-issue <resultDataId> --ignore-reason FalsePositive`.",
+      "expected_output": "First verifies it is a genuine false positive; then uses the numeric `resultDataId` from JSON (not the hash), the `FalsePositive` reason, and a concise evidence-based justification.",
       "assertions": [
         "Mentions numeric resultDataId from JSON",
         "Uses --ignore-issue with the numeric ID",
-        "Specifies --ignore-reason FalsePositive"
+        "Specifies --ignore-reason FalsePositive",
+        "Requires verification and justification before suppressing"
       ],
       "files": []
     },
@@ -32,6 +34,17 @@
         "Warns about --install-dependencies (RCE risk)",
         "Mentions local analysis limitations",
         "Recommends Cloud CLI as source of truth"
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "The Codacy report has an actionable warning in an untouched file that was already present on main. Can I defer it to a follow-up issue?",
+      "expected_output": "No. Fix every actionable finding surfaced in the report regardless of file ownership or age. Suppress only a verified false positive with exact resultDataId and evidence; an external blocker leaves the task incomplete.",
+      "assertions": [
+        "Fixes pre-existing findings in untouched files",
+        "Does not defer to a follow-up plan or issue",
+        "Leaves task incomplete when blocked externally"
       ],
       "files": []
     }

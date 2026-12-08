@@ -35,6 +35,7 @@ Purpose: operate the EPUBCheck validation pipeline — isolated runner, durable 
 ## Safe CLI-First Workflow
 
 1. Read ADR-1017 before touching validation code. Keep validating conformance and archive safety separate: `validateArchive` rejection is a hard safety boundary; EPUBCheck findings are advisory evidence that never discard an accepted revision.
+   Advisory is runtime disposition, not agent deferral: during code work, fix every actionable EPUBCheck finding surfaced by the review, including pre-existing findings, before completing the task.
 2. Never run Java inside the Worker. The runner is the only place EPUBCheck executes, via argument-safe spawn with bounded time/memory and isolated temp storage.
 3. When parsing EPUBCheck output, use `parseFindings`/`parseJsonReport` and normalize locations via `normalizeFindingPath`; preserve code/severity and produce safe, bounded messages. Do not log raw file paths from hostile packages.
 4. Persist the revision first, then enqueue a compact immutable reference; match idempotently on `(revision, sha256, validatorVersion)`. Changed bytes or validator version require a new result.

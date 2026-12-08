@@ -20,10 +20,11 @@
     {
       "id": 2,
       "prompt": "The same test has failed 3 consecutive times for the same subtask. What now?",
-      "expected_output": "Apply the fail-fast policy: halt, record the error signature, and surface a diagnostic to the developer.",
+      "expected_output": "After three consecutive failures, stop repeating the same approach, inspect logs and assumptions, change strategy, and keep resolving the issue until green; only a proven external blocker leaves the task incomplete.",
       "files": [],
       "assertions": [
-        "The fail-fast policy halts rather than retrying indefinitely"
+        "Changes diagnostic strategy instead of halting issue remediation",
+        "Does not clear strikes or mark the task complete with an actionable finding"
       ]
     }
   ]

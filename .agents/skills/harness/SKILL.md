@@ -49,11 +49,10 @@ do not infer its sensor list from another language pack.
 - `DO_HARNESS_AUTO_REPORT=off do-harness list` — sensor names.
 - `DO_HARNESS_AUTO_REPORT=off do-harness explain --set verification --since origin/main`
   — preview sensors selected by committed changes on a branch.
-- `DO_HARNESS_AUTO_REPORT=off do-harness verify --set <set> --since origin/main [--changed] --strict --record`
-  — run committed changes plus any working-tree changes; `--changed` alone
-  selects only the current working tree.
-- `DO_HARNESS_AUTO_REPORT=off do-harness status --set <set>` — evidence
-  freshness without re-running.
+- `DO_HARNESS_AUTO_REPORT=off do-harness verify --set <set> --since origin/main --strict --record`
+  — full strict evidence for committed changes plus the working tree.
+- Use `--changed` for path-scoped feedback only. `status` has no path filter;
+  for current green status, record the full strict set without `--changed` first.
 
 The exact version is `.do-harness-version` (`v0.4.6`); CI and
 `scripts/check-harness-version.mjs` compare the binary's JSON identity to it.
@@ -70,46 +69,65 @@ Git hooks are the repo's own `scripts/hooks/*`: `do-harness hook install`
 stays forbidden (ADR-246), and the quality gate plus CI remain the
 merge-blocking source of truth.
 
+## Repository Agent Workflow
+
+`agents-docs/HARNESS-WORKFLOW.md` is canonical. Inspect root/scoped
+instructions, the task plan, and relevant learnings; collect the full changed
+path set. Run `node scripts/harness/select.mjs --changed <path> --explain`,
+read every selected skill before editing, load mandatory task skills the
+profile misses, and reselect as the path set expands.
+
+Run the selected sensors for the same paths. Every actionable error and
+warning they surface—including pre-existing and unrelated findings—is in
+scope. Fix root causes; never skip, suppress, weaken, or defer a finding. Do
+not accept zero exit with diagnostics or empty/unconfigured sensors as green.
+After a fix, rerun the failing sensor and affected callers. After repeated
+failures, change the diagnostic strategy.
+
+After edits, record pinned do-harness v0.4.6 `feedback` evidence with
+`--changed`, then run strict `verification` without `--changed` so every
+configured sensor has current evidence for `status`. Run
+`./scripts/quality_gate.sh` and `./scripts/validate-workflows.sh` after that.
+Capture commands, results, skips, and environment facts; run `learn` before
+completion. If an external blocker prevents a fix or complete verification,
+record exact evidence and leave the task incomplete/uncommitted.
+
 ## Self-Correction Protocol
 
 When a computational sensor fires:
-1. Read the full error message — it includes a fix hint.
-2. Classify the error: lint / typecheck / test / build / schema.
-3. Apply the minimal fix — do not refactor unrelated code.
-4. Re-run the specific sensor.
-5. Only proceed when the sensor is green.
-6. If the fix was non-obvious, capture it with the `learn` skill in
-   `agents-docs/LEARNINGS.md`.
+1. Read the full output, including warnings and diagnostics printed before an exit 0.
+2. Identify the root cause and every actionable finding in the report.
+3. Fix all findings in the current change; pre-existing/unrelated status is not an exemption.
+4. Rerun the sensor and affected callers.
+5. Continue until the sensor and callers are green; a plan or follow-up issue is not closure.
+6. Capture non-obvious fixes with the `learn` skill.
 
-The same protocol closes the loop at CI level, where the sensor is a
-GitHub check rather than a local command: `scripts/atomic-commit/verify.sh`
-exits `1` for a failed check (fix → verify locally → stage explicit paths →
-re-run the flow) and `2` for an inconclusive run (stop and diagnose
-manually — never retry). The canonical procedure, including the
-never-`git add -A` staging rule, is `scripts/AGENTS.md` § "CI self-fix
-loop".
+At CI, `scripts/atomic-commit/verify.sh` exits `1` for failed checks and `2`
+for inconclusive checks. Exit `1` requires diagnosis, root-cause fixes, local
+verification, explicit-path staging, and a new check run. Exit `2` requires
+manual diagnosis; do not claim green or complete until the evidence is current.
+The canonical CI procedure is `scripts/AGENTS.md` § "CI self-fix loop".
 
-## Fail-Fast Policy
+## Repeated Failure Strategy
 
-If the same subtask fails a sensor 3 consecutive times: halt and surface a
-diagnostic to the developer. Strikes and beats only persist when verify
-runs with `--record`, so an unrecorded run leaves nothing to halt on.
-Signatures live in `.do-harness/agent_state.db`: inspect them with
-`DO_HARNESS_AUTO_REPORT=off do-harness errors list`, clear one with
-`DO_HARNESS_AUTO_REPORT=off do-harness errors clear sensor:<name>`.
+After three consecutive failures of the same subtask, stop repeating the same
+approach—not the task. Inspect the error signature and full logs, revisit
+assumptions, change the diagnostic/fix strategy, and continue until the issue
+is fixed. Never clear strikes or mark the task complete to evade a failure.
+If an external cause makes resolution impossible, capture exact evidence and
+leave the task incomplete/uncommitted.
 
 ## Steering Loop
 
-When any sensor fires repeatedly (>2 times in one sprint):
-1. Identify the root cause category (maintainability / architecture / behaviour).
+When a sensor fires repeatedly (>2 times in one sprint):
+1. Identify the root-cause category (maintainability / architecture / behaviour).
 2. Update the corresponding feedforward guide to prevent recurrence.
-3. If no guide exists, create one in `.agents/skills/` with the
-   `skill-creator` skill, or start a skill scaffold from recorded sensor
-   strikes: `DO_HARNESS_AUTO_REPORT=off do-harness distill --from-strikes --skill <name> [--min-strikes N]`
-   uses the default fail-fast strike threshold unless overridden; `--task <ID>`
-   scopes the strike lookup. `--from-trace <ID>` remains the alternative and
-   requires a resolved-fix trace ID. Review the generated skill before use.
-4. The loop closes: sensors fire -> guides update -> sensors fire less.
+3. If no guide exists, create one with `skill-creator`; recorded signatures
+   can scaffold it with `DO_HARNESS_AUTO_REPORT=off do-harness distill
+   --from-strikes --skill <name> [--min-strikes N]`. `--task <ID>` scopes the
+   lookup; `--from-trace <ID>` requires a resolved-fix trace. Review generated
+   content; a strike threshold never stops issue remediation.
+4. Close the loop: sensors fire -> guides improve -> sensors fire less.
 
 ## Swarm Handoff Protocol
 
@@ -135,7 +153,7 @@ Using the harness in another codebase is proven, never assumed:
 
 ## Gotchas
 - Never trust LLM self-assessment over a computational sensor's exit code.
-- Fix the sensor that fired; do not refactor unrelated code in the same pass.
+- Fix every actionable issue or warning surfaced by the sensor and its callers; avoid speculative changes to unreported code.
 - An empty sensor suite passes vacuously; that is not evidence.
 - **Deploy-platform limits are not bundler limits**: vite will happily emit a 25.6 MiB wasm that Cloudflare Pages rejects at upload (>25 MiB/file) *after* every local gate is green — SW `globIgnores` excludes the precache, never the upload. The sensor is `check-bundle-budget.mjs`'s all-files platform-cap walk (quality gate + bundle-size CI); fix at emit time (vite `generateBundle` drop), never by weakening the sensor.
 
@@ -146,13 +164,13 @@ Using the harness in another codebase is proven, never assumed:
 | "The verify pass exited 0, so that's my evidence." | An empty or unconfigured sensor suite passes vacuously (the generic pack ships zero sensors); only a recorded run of real `[[sensors]]` from `do-harness.toml` is evidence. |
 | "I'll paste the sensor list into the doc so nobody has to run the CLI." | `do-harness.toml` is the single source of truth — a copied list drifts; query it with `DO_HARNESS_AUTO_REPORT=off do-harness list` / `explain --set verification`. |
 | "I'll just run `do-harness hook install` to get the hooks." | Forbidden by ADR-246; hooks are the repo's own `scripts/hooks/*`. |
-| "Same subtask failed twice, third try will land." | 3 consecutive sensor failures must halt and surface a diagnostic, and strikes/beats only persist when verify ran with `--record`. |
+| "The same subtask failed twice; third try will land." | After repeated failures, change the diagnostic strategy and keep resolving the issue; do not halt with a known actionable finding. |
 | "Every local gate is green, so the bundle is deployable." | Cloudflare Pages rejects >25 MiB files *after* local gates pass; only `check-bundle-budget.mjs`'s platform-cap walk sees it. |
 
 ## Red Flags
 
 - [ ] A sensor run reported as evidence when no `[[sensors]]` are configured or the run was unrecorded (`--record` absent).
-- [ ] Third consecutive failure of the same subtask with no halt and no diagnostic surfaced.
+- [ ] The same failing approach was repeated, or a surfaced actionable warning/failure was left open or deferred.
 - [ ] A guide edited to quiet a sensor fire while `do-harness.toml` / the sensor itself stays untouched.
 - [ ] Swarm handoff accepted from an empty agent result (treated as success instead of a failed handoff).
 - [ ] Weakening `check-bundle-budget.mjs` or the platform-cap check instead of dropping the artifact at emit time.

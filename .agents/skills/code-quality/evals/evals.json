@@ -4,10 +4,11 @@
     {
       "id": 1,
       "prompt": "Refactor a 480-LOC TypeScript file that triggers check-loc.mjs warn-zone diagnostics and has duplicated error handling.",
-      "expected_output": "Extracts cohesive pure helpers into a sibling module so each file stays well under 450 LOC, removes duplication without introducing any casts, and verifies lint + typecheck + tests.",
+      "expected_output": "Extracts cohesive pure helpers below the 450-LOC warn zone, fixes the reported warning and duplication even if pre-existing, then verifies lint, typecheck, and affected tests.",
       "files": [],
       "assertions": [
         "Splits module below the 450-LOC warn zone",
+        "Treats warnings and pre-existing findings as actionable",
         "Eliminates DRY violation without using any",
         "Runs lint, typecheck, and unit tests"
       ]
