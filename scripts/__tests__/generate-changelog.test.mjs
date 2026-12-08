@@ -75,6 +75,19 @@ describe('generate-changelog.mjs (#1540 / ADR-1024)', () => {
     expect(markdown).toContain('### Performance\n\n- perf(web): replace jszip with fflate (#1556)');
     expect(markdown).not.toContain('chore(deps): bump vitest');
 
+    const maintenance = renderReleaseSection({
+      version: '0.3.1',
+      date: '2026-11-30',
+      includeMaintenance: true,
+      commits: [
+        { subject: 'refresh demo copy', body: '' },
+        { subject: 'docs(reader): clarify keyboard shortcuts', body: '' },
+      ],
+    });
+    expect(maintenance).toContain(
+      '### Maintenance & Documentation\n\n- refresh demo copy\n- docs(reader): clarify keyboard shortcuts',
+    );
+
     const tmpDir = mkdtempSync(join(tmpdir(), 'changelog-gen-'));
     try {
       const filePath = join(tmpDir, 'CHANGELOG.md');

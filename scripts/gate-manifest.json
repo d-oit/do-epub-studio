@@ -79,6 +79,7 @@
     "requiredSteps": [
       "Verify tag matches VERSION file",
       "Verify tag is on main branch",
+      "Verify candidate version monotonicity",
       "Verify CI checks passed"
     ]
   }

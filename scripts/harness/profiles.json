@@ -107,7 +107,18 @@
         "plans/**",
         ".agents/**",
         ".claude/**",
-        "scripts/harness/**"
+        "scripts/AGENTS.md",
+        "scripts/harness/**",
+        ".github/workflows/release*.yml",
+        "scripts/release/**",
+        "scripts/tests/*release*.bats",
+        "scripts/__tests__/release-*.test.mjs",
+        ".github/workflows/auto-release.yml",
+        "do-harness.toml",
+        "pnpm-workspace.yaml",
+        "skills-lock.json",
+        "scripts/gate-manifest.json",
+        "scripts/__tests__/generate-changelog.test.mjs"
       ],
       "sensors": [
         "skills",
@@ -117,12 +128,18 @@
         "llms-drift",
         "compliance-drift",
         "release-notes",
-        "workflows"
+        "workflows",
+        "release-automation"
       ],
       "gateChecks": ["check-loc", "format:check", "llms-drift", "compliance-drift", "gate-parity"],
       "skills": [
-        { "id": "agents-md", "why": "AGENTS.md / quality-gate docs" },
-        { "id": "skill-creator", "why": "skill authoring / structure / format" }
+        { "id": "agents-md", "why": "AGENTS.md and quality-gate policy" },
+        { "id": "skill-creator", "why": "skill authoring / structure / format" },
+        { "id": "harness", "why": "do-harness selection, sensors, and recorded verification" },
+        { "id": "goap-agent", "why": "planning / multi-step change decomposition" },
+        { "id": "code-quality", "why": "fix code smells and surfaced quality findings" },
+        { "id": "codacy", "why": "Codacy reports and static-analysis closure" },
+        { "id": "release-management", "why": "release automation / version governance" }
       ]
     },
     {

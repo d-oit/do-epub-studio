@@ -140,6 +140,7 @@
 | 291 | GOAP-291 web-ui pack corrective slice | `plans/291-goap-web-ui-pack-corrective.md` | DONE (implemented + verified 2026-09-30) |
 | 296 | GOAP-296 insights proof + deployment acceptance record | `plans/296-goap-insights-proof-and-csp-acceptance.md` | DONE (implemented + verified 2026-09-30) |
 | 305 | GOAP-305 telemetry retention that actually runs (A8) | `plans/305-goap-telemetry-retention.md` | DONE (implementation + standalone Worker CI deploy workflow wired via #1542; awaiting operator production run & first live cron firing per ADR-310 §5) |
+| 316 | Adapt do-harness release governance for d.o.EPUB Studio (GOAP-316) | `plans/316-goap-harness-release-governance.md` | IN PROGRESS (automated release proposal, candidate/recovery pipeline, exact asset receipt, and issue-closure guardrails) |
 
 ## Proposed
 

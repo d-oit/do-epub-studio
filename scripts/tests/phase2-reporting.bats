@@ -19,7 +19,7 @@ setup() {
 
 make_harness_checker_fixture() {
     FIXTURE="$BATS_TEST_TMPDIR/$1"
-    mkdir -p "$FIXTURE/bin"
+    mkdir -p "$FIXTURE/bin" "$FIXTURE/home" "$FIXTURE/data"
     printf 'v0.4.6\n' > "$FIXTURE/.do-harness-version"
     cat > "$FIXTURE/bin/do-harness" <<'STUB'
 #!/bin/sh
@@ -28,6 +28,8 @@ make_harness_checker_fixture() {
 printf '%s\n' "${HARNESS_JSON:-}"
 STUB
     chmod +x "$FIXTURE/bin/do-harness"
+    export HOME="$FIXTURE/home"
+    export XDG_DATA_HOME="$FIXTURE/data"
     cd "$FIXTURE"
 }
 
@@ -82,6 +84,25 @@ STUB
     [ "$status" -eq 0 ]
 }
 
+@test "harness version checker prefers its pinned install over a newer PATH binary" {
+    make_harness_checker_fixture "harness-versioned"
+    mkdir -p "$FIXTURE/path" "$FIXTURE/data/do-harness/v0.4.6"
+    cat > "$FIXTURE/path/do-harness" <<'STUB'
+#!/bin/sh
+printf '%s\n' '{"name":"do-harness","version":"0.8.0"}'
+STUB
+    cat > "$FIXTURE/data/do-harness/v0.4.6/do-harness" <<'STUB'
+#!/bin/sh
+[ "${DO_HARNESS_AUTO_REPORT:-}" = "off" ] || exit 31
+printf '%s\n' '{"name":"do-harness","version":"0.4.6"}'
+STUB
+    chmod +x "$FIXTURE/path/do-harness" "$FIXTURE/data/do-harness/v0.4.6/do-harness"
+
+    run env PATH="$FIXTURE/path" "$NODE_BIN" "$VERSION_CHECK"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"do-harness 0.4.6 matches"* ]]
+}
+
 @test "harness version checker rejects a mismatched identity" {
     make_harness_checker_fixture "harness-mismatch"
 
@@ -125,9 +146,12 @@ STUB
     mkdir -p "$FIXTURE/bin"
     printf 'v0.4.6\n' > "$FIXTURE/.do-harness-version"
     cd "$FIXTURE"
+    export HOME="$FIXTURE/home"
+    export XDG_DATA_HOME="$FIXTURE/data"
 
     run env PATH="$FIXTURE/bin" "$NODE_BIN" "$VERSION_CHECK"
     [ "$status" -eq 1 ]
+
 }
 
 
@@ -151,7 +175,9 @@ STUB
     chmod +x "$FIXTURE/bin/do-harness"
     cp "$REPO_ROOT/docs/compliance-mapping.md" "$FIXTURE/original.md"
 
-    run env PATH="$FIXTURE/bin:$PATH" "$COMPLIANCE" --check
+    run env PATH="$FIXTURE/bin:$PATH" HOME="$FIXTURE/home" \
+        XDG_DATA_HOME="$FIXTURE/data" "$COMPLIANCE" --check
+
 
     [ "$status" -eq 1 ]
     cmp -s "$REPO_ROOT/docs/compliance-mapping.md" "$FIXTURE/original.md"
@@ -171,7 +197,8 @@ STUB
     chmod +x "$FIXTURE/bin/do-harness"
     cp "$REPO_ROOT/docs/compliance-mapping.md" "$FIXTURE/original.md"
 
-    run env PATH="$FIXTURE/bin:$PATH" "$COMPLIANCE" --check
+    run env PATH="$FIXTURE/bin:$PATH" HOME="$FIXTURE/home" \
+        XDG_DATA_HOME="$FIXTURE/data" "$COMPLIANCE" --check
 
     [ "$status" -eq 1 ]
     cmp -s "$REPO_ROOT/docs/compliance-mapping.md" "$FIXTURE/original.md"

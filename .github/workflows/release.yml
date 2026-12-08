@@ -1,11 +1,18 @@
 name: Release
 
-run-name: Release ${{ github.ref_name }}
+run-name: Release ${{ inputs.tag || github.ref_name }}
 
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag, or the version tag to create after all gates pass
+        required: true
+        type: string
+      candidate_sha:
+        description: Exact current main SHA for a new candidate; omit only for existing-tag recovery
+        required: false
+        type: string
 
 # Opt into Node.js 24 for GitHub Actions to avoid deprecation warnings
 env:
@@ -14,15 +21,9 @@ env:
   TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
 
 concurrency:
-  # Keyed by tag/ref name (do-harness parity, issue #1525): a v* tag push and
-  # a recovery dispatch for the same tag land in the same group so they can
-  # never race over one GitHub Release. `cancel-in-progress` stays false for
-  # an in-flight release. Harness also sets `queue: max` so a recovery
-  # dispatch waits behind a pending run instead of superseding it; that key is
-  # rejected by the actionlint version pinned in scripts/validate-workflows.sh
-  # (1.6.26), so it is deliberately not adopted here until actionlint is
-  # upgraded — see plans/316-goap-harness-release-governance.md.
-  group: ${{ github.workflow }}-${{ github.ref_name }}
+  # Candidate and recovery dispatches for one version serialize. Never cancel an
+  # in-flight publish or let concurrent attempts mutate release assets.
+  group: ${{ github.workflow }}-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -36,16 +37,88 @@ jobs:
     permissions:
       contents: read
       checks: read
+      actions: read
+      statuses: write
+    outputs:
+      release_tag: ${{ steps.resolve.outputs.tag_name }}
+      release_sha: ${{ steps.resolve.outputs.tag_sha }}
+      release_mode: ${{ steps.resolve.outputs.mode }}
     env:
-      TAG_NAME: ${{ github.ref_name }}
-      TAG_SHA: ${{ github.sha }}
+      EVENT_NAME: ${{ github.event_name }}
+      EVENT_REF: ${{ github.ref }}
+      INPUT_TAG: ${{ inputs.tag || '' }}
+      INPUT_CANDIDATE_SHA: ${{ inputs.candidate_sha || '' }}
       REPO: ${{ github.repository }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false
-          fetch-depth: 0 # Full history for ancestry check
+          persist-credentials: true
+          fetch-depth: 0 # Full history for tag ancestry and existing-tag recovery
+
+      - name: Resolve release identity
+        id: resolve
+        run: |
+          set -euo pipefail
+          git fetch --force --tags origin
+          if [ "$EVENT_NAME" = workflow_dispatch ]; then
+            [ "$EVENT_REF" = refs/heads/main ] || { echo "workflow_dispatch must use refs/heads/main" >&2; exit 1; }
+            tag="$INPUT_TAG"
+            [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || {
+              echo "invalid tag format: $tag (expected vX.Y.Z)" >&2
+              exit 1
+            }
+            if [ -n "$INPUT_CANDIDATE_SHA" ]; then
+              [[ "$INPUT_CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "candidate_sha must be a full lowercase commit SHA" >&2; exit 1; }
+              remote_status=0
+              git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1 || remote_status=$?
+              if [ "$remote_status" -eq 0 ]; then
+                echo "candidate tag ${tag} already exists; use existing-tag recovery without candidate_sha" >&2
+                exit 1
+              elif [ "$remote_status" -ne 2 ]; then
+                echo "could not determine whether candidate tag ${tag} exists (git ls-remote exit $remote_status)" >&2
+                exit 1
+              fi
+              mode=candidate
+              release_sha="$INPUT_CANDIDATE_SHA"
+            else
+              remote_status=0
+              git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1 || remote_status=$?
+              [ "$remote_status" -eq 0 ] || { echo "existing-tag recovery requires remote tag ${tag}" >&2; exit 1; }
+              mode=recovery
+              release_sha="$(git rev-parse --verify "refs/tags/${tag}^{commit}")"
+            fi
+          else
+            echo "unsupported release event: $EVENT_NAME" >&2
+            exit 1
+          fi
+          git fetch --force origin main
+          main_sha="$(git rev-parse FETCH_HEAD)"
+          if [ "$mode" = candidate ]; then
+            [ "$release_sha" = "$main_sha" ] || {
+              echo "candidate SHA must equal current main ($main_sha), got $release_sha" >&2
+              exit 1
+            }
+          elif ! git merge-base --is-ancestor "$release_sha" "$main_sha"; then
+            echo "release commit $release_sha is not reachable from current main $main_sha" >&2
+            exit 1
+          fi
+          version="${tag#v}"
+          file_version="$(git show "${release_sha}:VERSION" | tr -d '[:space:]')"
+          [ "$version" = "$file_version" ] || {
+            echo "tag version $version does not match VERSION $file_version at $release_sha" >&2
+            exit 1
+          }
+          {
+            printf 'tag_name=%s\n' "$tag"
+            printf 'tag_sha=%s\n' "$release_sha"
+            printf 'mode=%s\n' "$mode"
+          } >> "$GITHUB_OUTPUT"
+          {
+            printf 'TAG_NAME=%s\n' "$tag"
+            printf 'TAG_SHA=%s\n' "$release_sha"
+            printf 'RELEASE_MODE=%s\n' "$mode"
+          } >> "$GITHUB_ENV"
 
       - name: Verify tag format
         run: |
@@ -58,22 +131,29 @@ jobs:
       - name: Verify tag matches VERSION file
         run: |
           TAG_VERSION="${TAG_NAME#v}"
-          FILE_VERSION=$(tr -d '[:space:]' < VERSION)
+          FILE_VERSION=$(git show "${TAG_SHA}:VERSION" | tr -d '[:space:]')
           if [[ "$TAG_VERSION" != "$FILE_VERSION" ]]; then
-            echo "::error::Tag version ($TAG_VERSION) does not match VERSION file ($FILE_VERSION)"
+            echo "::error::Tag version ($TAG_VERSION) does not match VERSION at ${TAG_SHA:0:8} ($FILE_VERSION)"
             exit 1
           fi
           echo "Tag matches VERSION: $TAG_VERSION"
 
       - name: Verify tag is on main branch
         run: |
-          # Check if the tagged commit is reachable from origin/main
-          if ! git merge-base --is-ancestor "$TAG_SHA" origin/main 2>/dev/null; then
-            echo "::error::Tagged commit ${TAG_SHA:0:8} is not on the main branch"
+          git fetch --force origin main
+          MAIN_SHA="$(git rev-parse FETCH_HEAD)"
+          if ! git merge-base --is-ancestor "$TAG_SHA" "$MAIN_SHA"; then
+            echo "::error::Release commit ${TAG_SHA:0:8} is not on current main (${MAIN_SHA:0:8})"
             echo "Only commits merged to main can be released."
             exit 1
           fi
-          echo "Tagged commit is on main branch"
+          echo "Release commit is on main branch"
+
+      - name: Verify candidate version monotonicity
+        if: env.RELEASE_MODE == 'candidate'
+        run: |
+          set -euo pipefail
+          bash scripts/release/check-version-monotonicity.sh "$TAG_NAME" --repo "$GITHUB_WORKSPACE"
 
       - name: Verify CI checks passed
         env:
@@ -187,15 +267,71 @@ jobs:
             exit 1
           fi
 
-          # Legacy signal: still report any non-success conclusion anywhere, so
-          # a red check outside the required set is visible even though it does
-          # not block.
-          echo "$CHECKS" | jq -r '.[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral") | "  ⚠ \(.name) — \(.conclusion)"' || true
+          # A completed non-success check is actionable even when branch
+          # protection marks it optional. Pending checks have no conclusion;
+          # the successful main push run and required-context loop above still
+          # provide the exact release readiness proof.
+          NON_GREEN="$(echo "$CHECKS" | jq '[.[] | select(.conclusion != null and .conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")]')"
+          if [[ "$(echo "$NON_GREEN" | jq 'length')" != "0" ]]; then
+            echo "::error::Completed non-green check runs block release:"
+            echo "$NON_GREEN" | jq -r '.[] | "  \(.name) — \(.conclusion)"'
+            exit 1
+          fi
 
-          echo "All required CI checks passed for ${TAG_SHA:0:8}"
+          echo "All required and completed checks passed for ${TAG_SHA:0:8}"
+
+      - name: Verify successful CI push run on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          GREEN="$(gh run list --workflow ci.yml --commit "$TAG_SHA" --event push --limit 20 \
+            --json event,headBranch,conclusion \
+            --jq 'any(.[]; .event == "push" and .headBranch == "main" and .conclusion == "success")')"
+          if [[ "$GREEN" != true ]]; then
+            echo "::error::No successful CI push run for main commit ${TAG_SHA:0:8}"
+            exit 1
+          fi
+          echo "Successful main CI run verified for ${TAG_SHA:0:8}"
+
+      - name: Verify previous release completion receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+        run: |
+          set -euo pipefail
+          basis="$(git tag --merged "$TAG_SHA" --list 'v[0-9]*' --sort=-v:refname \
+            | grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' \
+            | grep -Fxv "$TAG_NAME" | head -n 1 || true)"
+          if [[ -n "$basis" ]]; then
+            status=0
+            settled="$(node scripts/release/release-identity.mjs receipt --repo "$REPO" --tag "$basis")" || status=$?
+            if [[ "$status" -ne 0 ]]; then
+              echo "::error::Could not prove completion state for prior release ${basis}"
+              exit 1
+            fi
+            if [[ "$settled" != "$basis" ]]; then
+              echo "::error::Prior release ${basis} is incomplete; recover it before releasing ${TAG_NAME}"
+              exit 1
+            fi
+            echo "Prior release receipt verified: $basis"
+          else
+            echo "No earlier reachable release tag requires a receipt."
+          fi
+
+      - name: Mark release attempt pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST "repos/${REPO}/statuses/${TAG_SHA}" \
+            -f state=pending \
+            -f context="release/verified/${TAG_NAME}" \
+            -f description="Release gates, artifact publishing, and verification are in progress" \
+            -f target_url="${GITHUB_SERVER_URL}/${REPO}/actions/runs/${GITHUB_RUN_ID}"
 
   verify:
     name: Verify (Node ${{ matrix.node-version }})
+    needs: [release-readiness]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -205,6 +341,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.release-readiness.outputs.release_sha }}
           persist-credentials: false
 
       - name: Setup pnpm
@@ -225,13 +362,14 @@ jobs:
 
   perf-gate:
     name: Performance Budgets
-    needs: [verify]
+    needs: [release-readiness, verify]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.release-readiness.outputs.release_sha }}
           persist-credentials: false
 
       - name: Setup pnpm
@@ -250,7 +388,7 @@ jobs:
   # blocks a release instead of only being noticed by a local contributor.
   coverage-gate:
     name: Coverage Gate
-    needs: [verify]
+    needs: [release-readiness, verify]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -258,6 +396,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ needs.release-readiness.outputs.release_sha }}
 
       - name: Validate coverage threshold parity
         run: bash scripts/validate-coverage-parity.sh
@@ -269,12 +408,12 @@ jobs:
   # that no scan has ever looked at.
   security-gate:
     name: Security Checks
-    needs: [verify]
+    needs: [release-readiness, verify]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
-      security-events: read
+      security-events: write
     steps:
       - name: Initialize CodeQL
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
@@ -299,10 +438,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          TAG_SHA: ${{ needs.release-readiness.outputs.release_sha }}
         run: |
-          ALERTS=$(gh api "repos/${REPO}/code-scanning/alerts?state=open&ref=${GITHUB_SHA}" \
+          ALERTS=$(gh api "repos/${REPO}/code-scanning/alerts?state=open&ref=${TAG_SHA}" \
             --jq 'length' 2>/dev/null || echo "unknown")
-          echo "Open code-scanning alerts on ${GITHUB_SHA}: ${ALERTS}"
+          echo "Open code-scanning alerts on ${TAG_SHA}: ${ALERTS}"
           if [[ "$ALERTS" == "unknown" ]]; then
             echo "::error::Could not read code-scanning alerts — failing closed."
             echo "A release gate that cannot read its input must not pass."
@@ -321,13 +461,14 @@ jobs:
   # so the claim is actually performed at release time.
   cross-browser-gate:
     name: Cross-Browser E2E
-    needs: [verify]
+    needs: [release-readiness, verify]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.release-readiness.outputs.release_sha }}
           persist-credentials: false
           submodules: recursive
 
@@ -355,7 +496,7 @@ jobs:
 
   lighthouse-gate:
     name: Lighthouse Performance Gate
-    needs: [verify]
+    needs: [release-readiness, verify]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -363,6 +504,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ needs.release-readiness.outputs.release_sha }}
 
       - name: Setup pnpm
         uses: ./.github/actions/setup-pnpm
@@ -432,6 +574,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.release-readiness.outputs.release_sha }}
           persist-credentials: false
 
       - name: Setup pnpm
@@ -460,7 +603,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          RELEASE_BRANCH: release-${{ github.ref_name }}
+          RELEASE_BRANCH: release-${{ needs.release-readiness.outputs.release_tag }}
         run: |
           OUTPUT=$(pnpm exec wrangler pages deploy dist \
             --project-name=do-epub-studio \
@@ -508,11 +651,14 @@ jobs:
     permissions:
       contents: write
       id-token: write
+      attestations: write
+      statuses: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false
+          ref: ${{ needs.release-readiness.outputs.release_sha }}
+          persist-credentials: true
 
       - name: Setup pnpm
         uses: ./.github/actions/setup-pnpm
@@ -549,10 +695,32 @@ jobs:
         # checksum list; the release body documents the recipe.
         run: sha256sum do-epub-studio-web.zip sbom.cyclonedx.json > SHA256SUMS
 
+      - name: Create immutable release tag for candidate
+        if: needs.release-readiness.outputs.release_mode == 'candidate'
+        env:
+          RELEASE_TAG: ${{ needs.release-readiness.outputs.release_tag }}
+          RELEASE_SHA: ${{ needs.release-readiness.outputs.release_sha }}
+        run: |
+          set -euo pipefail
+          remote_status=0
+          git ls-remote --exit-code --tags origin "refs/tags/${RELEASE_TAG}" >/dev/null 2>&1 || remote_status=$?
+          if [[ "$remote_status" -eq 0 ]]; then
+            echo "::error::Candidate tag ${RELEASE_TAG} appeared after readiness; refusing to move it"
+            exit 1
+          elif [[ "$remote_status" -ne 2 ]]; then
+            echo "::error::Could not verify remote tag state (git ls-remote exit ${remote_status})"
+            exit 1
+          fi
+          git tag -a "$RELEASE_TAG" "$RELEASE_SHA" -m "Release ${RELEASE_TAG}"
+          git push origin "refs/tags/${RELEASE_TAG}"
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           body_path: .github/RELEASE_NOTES_TEMPLATE.md
+          tag_name: ${{ needs.release-readiness.outputs.release_tag }}
+          target_commitish: ${{ needs.release-readiness.outputs.release_sha }}
+          overwrite_files: true
           files: |
             do-epub-studio-web.zip
             do-epub-studio-web.zip.sig
@@ -579,7 +747,7 @@ jobs:
         # and never mutates the published release.
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ needs.release-readiness.outputs.release_tag }}
         run: |
           set -euo pipefail
           verify_dir="$(mktemp -d)"
@@ -592,3 +760,29 @@ jobs:
           gh attestation verify "$verify_dir/do-epub-studio-web.zip" \
             --repo "$GITHUB_REPOSITORY"
           echo 'SLSA provenance attestation verified for the web artifact.'
+
+      - name: Verify exact release asset set
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.release-readiness.outputs.release_tag }}
+        run: |
+          expected='["SHA256SUMS","do-epub-studio-web.zip","do-epub-studio-web.zip.sig","sbom.cyclonedx.json","sbom.cyclonedx.json.sig"]'
+          actual="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name] | sort')"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::Published assets do not match the release contract"
+            echo "expected: $expected"
+            echo "actual:   $actual"
+            exit 1
+          fi
+
+      - name: Record verified release completion
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.release-readiness.outputs.release_tag }}
+          RELEASE_SHA: ${{ needs.release-readiness.outputs.release_sha }}
+        run: |
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/statuses/${RELEASE_SHA}" \
+            -f state=success \
+            -f context="release/verified/${RELEASE_TAG}" \
+            -f description="Release assets, checksums, provenance, and production smoke verified" \
+            -f target_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"

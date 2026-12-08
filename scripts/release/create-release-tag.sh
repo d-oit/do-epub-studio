@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Sanctioned release tag creator.
-# This is the ONLY way to push a v* tag. The pre-push hook blocks direct tag pushes.
+# Sanctioned local release preflight and candidate dispatcher.
+# release.yml is the only tag writer; direct v* tag pushes remain blocked.
 #
 # Usage: scripts/release/create-release-tag.sh [version]
 #   version — optional; defaults to content of VERSION file (e.g. "0.1.0")
@@ -10,7 +10,7 @@
 #   2. Verify VERSION against root + immediate apps/packages manifests
 #   3. Verify release notes and the pinned harness identity
 #   4. Run the full quality gate and mandatory release signal set
-#   5. Create and push the annotated tag vX.Y.Z, triggering release.yml
+#   5. Dispatch release.yml for the exact current main SHA; it tags after gates/build
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -140,15 +140,22 @@ then
     exit 1
 fi
 
-# 7. Create annotated tag and push (RELEASE_SCRIPT_PUSH bypasses pre-push hook)
 echo ""
-echo "Creating annotated tag $TAG..."
-git tag -a "$TAG" -m "Release $TAG"
+echo "Dispatching release candidate $TAG..."
+LOCAL_SHA="$(git rev-parse HEAD)"
+REMOTE_MAIN_SHA="$(git ls-remote origin refs/heads/main | awk '{print $1}')"
+if [[ -z "$REMOTE_MAIN_SHA" || "$LOCAL_SHA" != "$REMOTE_MAIN_SHA" ]]; then
+    echo -e "${RED}✗ Local main ($LOCAL_SHA) is not the current origin/main ($REMOTE_MAIN_SHA)${NC}" >&2
+    echo "Pull the current main commit and rerun the release preflight." >&2
+    exit 1
+fi
 
-echo "Pushing tag $TAG (triggers release.yml)..."
-RELEASE_SCRIPT_PUSH=1 git push origin "$TAG"
+if ! command -v gh >/dev/null 2>&1; then
+    echo -e "${RED}✗ GitHub CLI (gh) is required to dispatch release.yml${NC}" >&2
+    exit 1
+fi
 
-echo ""
-echo -e "${GREEN}✓ Tag $TAG pushed. Monitor release progress:${NC}"
+gh workflow run release.yml --ref main -f "tag=$TAG" -f "candidate_sha=$LOCAL_SHA"
+echo -e "${GREEN}✓ Candidate $TAG dispatched for $LOCAL_SHA.${NC}"
+echo "The release workflow creates the immutable tag only after its gates and artifact build succeed."
 echo "  gh run list --workflow=release.yml"
-echo "  gh release view $TAG  (once published)"

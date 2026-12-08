@@ -1,8 +1,7 @@
 #!/usr/bin/env bats
 # BATS tests for scripts/release/create-release-tag.sh
-# Proves release identity/version verification gates cannot be skipped:
-# a failed harness identity check, release signal, monotonicity violation, or
-# workspace version drift must abort before any git tag/push occurs.
+# Proves release identity/version verification gates cannot be skipped before
+# candidate dispatch; the release workflow, not this script, creates tags.
 
 setup() {
     SCRIPT="$BATS_TEST_DIRNAME/../release/create-release-tag.sh"
@@ -10,6 +9,8 @@ setup() {
     TEST_TMP="${BATS_TEST_TMPDIR:-${TMPDIR:-/tmp}}/release-tag-test-$$"
     mkdir -p "$TEST_TMP"
     GIT_STUB_LOG="$TEST_TMP/git-stub.log"
+    GH_STUB_LOG="$TEST_TMP/gh-stub.log"
+    : > "$GH_STUB_LOG"
     : > "$GIT_STUB_LOG"
 }
 
@@ -70,8 +71,18 @@ case "${1:-}" in
   rev-parse)
     if [[ "${2:-}" == "-q" && "${3:-}" == "--verify" ]]; then
       exit 1
+    elif [[ "${2:-}" == "--abbrev-ref" && "${3:-}" == "HEAD" ]]; then
+      echo main
+    elif [[ "${2:-}" == "HEAD" ]]; then
+      echo 0123456789abcdef0123456789abcdef01234567
+    else
+      echo main
     fi
-    echo main
+    ;;
+  ls-remote)
+    if [[ "${3:-}" == "refs/heads/main" ]]; then
+      echo "${STUB_REMOTE_MAIN_SHA:-0123456789abcdef0123456789abcdef01234567} refs/heads/main"
+    fi
     ;;
   remote)
     exit 1
@@ -87,7 +98,15 @@ esac
 exit 0
 SH
     chmod +x "$TEST_TMP/bin/git"
+    cat > "$TEST_TMP/bin/gh" <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "${GH_STUB_LOG:-/dev/null}"
+[[ "${1:-}" == workflow && "${2:-}" == run && "${3:-}" == release.yml ]] || exit 99
+exit 0
+SH
+    chmod +x "$TEST_TMP/bin/gh"
     export GIT_STUB_LOG
+    export GH_STUB_LOG
     export PATH="$TEST_TMP/bin:$PATH"
 }
 
@@ -100,20 +119,33 @@ NODE
     cd "$TEST_TMP"
     run ./scripts/release/create-release-tag.sh
     [ "$status" -eq 1 ]
+    [ ! -s "$GH_STUB_LOG" ]
     if grep -qE "^(tag -a|push)" "$GIT_STUB_LOG"; then
         fail "tag/push attempted despite failing harness identity"
     fi
 }
 
-@test "create-release-tag reaches tag push only with current green release evidence" {
+@test "create-release-tag dispatches candidate only with current green release evidence" {
     prepare_tag_layout
     cd "$TEST_TMP"
 
     run ./scripts/release/create-release-tag.sh
 
     [ "$status" -eq 0 ]
-    grep -qE '^tag -a v0\.1\.0' "$GIT_STUB_LOG"
-    grep -qE '^push origin v0\.1\.0$' "$GIT_STUB_LOG"
+    if grep -qE '^(tag -a|push origin)' "$GIT_STUB_LOG"; then
+        fail "direct tag or push attempted instead of dispatching release workflow"
+    fi
+    grep -qxF 'workflow run release.yml --ref main -f tag=v0.1.0 -f candidate_sha=0123456789abcdef0123456789abcdef01234567' "$GH_STUB_LOG"
+}
+
+@test "create-release-tag refuses to dispatch when main advanced" {
+    prepare_tag_layout
+    cd "$TEST_TMP"
+
+    run env STUB_REMOTE_MAIN_SHA=ffffffffffffffffffffffffffffffffffffffff ./scripts/release/create-release-tag.sh
+
+    [ "$status" -eq 1 ]
+    [ ! -s "$GH_STUB_LOG" ]
 }
 
 @test "create-release-tag blocks when target version is <= latest reachable tag (ADR-1024)" {
@@ -123,6 +155,7 @@ NODE
     run env STUB_REACHABLE_TAGS="v0.2.0" ./scripts/release/create-release-tag.sh
 
     [ "$status" -eq 1 ]
+    [ ! -s "$GH_STUB_LOG" ]
     if grep -qE '^(tag -a|push)' "$GIT_STUB_LOG"; then
         fail "tag/push attempted despite version <= reachable tag"
     fi
@@ -135,18 +168,20 @@ NODE
     run env HARNESS_RELEASE_FAIL=1 ./scripts/release/create-release-tag.sh
 
     [ "$status" -eq 1 ]
+    [ ! -s "$GH_STUB_LOG" ]
     if grep -qE '^(tag -a|push)' "$GIT_STUB_LOG"; then
         fail "tag/push attempted despite failed release verification"
     fi
 }
 
-@test "create-release-tag blocks stale release evidence before tagging" {
+@test "create-release-tag blocks stale release evidence before dispatch" {
     prepare_tag_layout
     cd "$TEST_TMP"
 
     run env HARNESS_RELEASE_STALE=1 ./scripts/release/create-release-tag.sh
 
     [ "$status" -eq 1 ]
+    [ ! -s "$GH_STUB_LOG" ]
     if grep -qE '^(tag -a|push)' "$GIT_STUB_LOG"; then
         fail "tag/push attempted with stale release evidence"
     fi
@@ -159,6 +194,7 @@ NODE
     cd "$TEST_TMP"
     run ./scripts/release/create-release-tag.sh
     [ "$status" -eq 1 ]
+    [ ! -s "$GH_STUB_LOG" ]
     if grep -qE "^(tag -a|push)" "$GIT_STUB_LOG"; then
         fail "tag/push attempted despite workspace version drift"
     fi

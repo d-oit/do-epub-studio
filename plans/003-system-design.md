@@ -144,3 +144,32 @@ The zero-size measurement had a second, independent cause: `sanitizeEpubDocument
 **Why better:** The browser retains the user-required origin while the Worker and demo content remain on the supported Cloudflare runtime and isolated preview resources.
 
 **New contradictions:** NONE identified in the design. The live browser journey must still verify proxy method/header forwarding and cross-origin signed-file retrieval before GOAP-314 closes.
+
+## GOAP-316 — Automated release governance
+
+### Component contracts
+
+- **Derivation:** `release-manager.mjs` derives SemVer and changelog entries
+  from commits since the highest reachable release tag, applying the
+  repository's pre-1.0 and three-commit batch rules.
+- **Proposal:** `auto-release.yml` accepts only successful push CI for the
+  current `main` SHA and prepares/pushes a release branch with `GITHUB_TOKEN`.
+  A maintainer opens or reopens its PR so normal PR checks run; open PR branches
+  are not updated by the bot. The workflow never merges.
+- **Candidate/recovery:** `release.yml` is manually dispatched from `main`.
+  Candidate mode requires the exact current-main SHA and an absent tag;
+  recovery requires an existing tag and reuses its commit payload. Only the
+  release job writes a new tag, after all gates and artifact construction.
+- **Receipt:** Completion requires the exact five published assets, passing
+  production smoke, checksum/provenance verification, and a successful
+  `release/verified/vX.Y.Z` status. The latest reachable tag without a valid
+  receipt blocks later releases.
+- **Scope:** Release workflow verifies the production API but does not deploy
+  the Cloudflare Worker.
+
+### Verification
+
+Unit tests cover deterministic version derivation, changelog generation,
+receipt identity, exact assets, and fail-closed API facts. The release Bats
+lane runs those tests; `validate-workflows.sh`, strict recorded do-harness
+verification, and the repository quality gate validate the complete workflow.

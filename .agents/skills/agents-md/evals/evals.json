@@ -4,11 +4,13 @@
     {
       "id": 1,
       "prompt": "Add a new repo-wide security rule to AGENTS.md and keep thin model adapters synchronized.",
-      "expected_output": "Updates canonical AGENTS.md while staying under the 200-LOC cap, keeps CLAUDE.md/GEMINI.md/.agents/AGENTS.md thin under 80 LOC, and runs node scripts/check-agent-sync.mjs.",
+      "expected_output": "Updates canonical AGENTS.md within 200 LOC, keeps model adapters thin, links the canonical HARNESS workflow, selects by changed paths and reads all selected skills before editing, records strict do-harness evidence, fixes all surfaced warnings including pre-existing findings, and verifies check-agent-sync.",
       "files": [],
       "assertions": [
         "Keeps AGENTS.md <= 200 LOC",
         "Does not duplicate canonical sections into thin adapters",
+        "Documents path-based skill selection and recorded do-harness verification",
+        "Requires closure of warnings and pre-existing findings without plan deferral",
         "Runs check-agent-sync.mjs to verify zero drift"
       ]
     },

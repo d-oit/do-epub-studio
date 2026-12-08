@@ -1,6 +1,10 @@
 # Workflow Reference
 
 > Detailed workflow procedures referenced by AGENTS.md. Read this for step-by-step execution details.
+>
+> The canonical do-harness lifecycle, skill selection, warning closure, and
+> recorded verification commands are in
+> [HARNESS-WORKFLOW.md](HARNESS-WORKFLOW.md). Follow it for every coding task.
 
 ## Full Verification Sequence
 
@@ -24,7 +28,7 @@ Why: Prior learnings may contain relevant context about fragile config, tool qui
 ./scripts/quality_gate.sh
 ```
 
-The quality gate is **non-blocking on warnings** but **blocking on errors**.
+The quality gate blocks errors and warnings; a zero exit with diagnostics is not clean. Fix every actionable finding, including pre-existing or unrelated issues surfaced anywhere in the run.
 
 ### Scoped Fast Commands
 
@@ -50,7 +54,7 @@ Checks executed (in order):
 7. Documentation and index phases (`scripts/lib/quality_gate_docs.sh`): ADR index, plan references, 500-line source cap, Prettier `format:check`, coverage-threshold parity, gate-parity manifest, SKILL.md format, skill links, skills-catalog freshness
 8. `lint` → `typecheck` → `test:coverage` → `test:e2e:smoke` → `build` (TypeScript path)
 9. markdownlint (when installed)
-10. `run-impeccable.sh` — design detector (warnings unless `IMPECCABLE_REQUIRED=1`)
+10. `run-impeccable.sh` — design detector (its finding severity may be advisory, but every reported actionable finding still requires closure)
 11. `dead-code-check.sh` — dead code and circular dependencies
 
 Exit 0 = all required phases ran and passed. Exit 2 = failures. Exit 3 = passed
@@ -69,9 +73,13 @@ When quality gate fails:
 
 **Rules:**
 
-- Fix ALL errors and warnings
-- Include pre-existing issues in files you touched
-- Never use `--no-verify` to skip the pre-commit hook
+- Fix every actionable error **and warning** across the repository, including
+  pre-existing and unrelated findings anywhere in the log.
+- Never treat scope, warning severity, or a zero exit with diagnostics as an
+  exemption. Fix the root cause; never skip, suppress, weaken, or defer a check.
+- Rerun the failing sensor and affected callers after the fix. After repeated
+  failures, change the diagnostic strategy rather than retrying unchanged.
+- Never use `--no-verify` to skip the pre-commit hook.
 - `SKIP_LINT` / `SKIP_TYPECHECK` / `SKIP_TESTS` / `SKIP_SMOKE` / `SKIP_BUILD` /
   `SKIP_DESIGN` exist for local iteration only; each one makes the gate exit 3,
   which `atomic-commit` rejects. CI never sets them.
@@ -92,13 +100,13 @@ Match the issue type to the correct skill:
 | Architecture trade-offs | `triz`                        | Contradiction analysis & resolution |
 | Generic UI text         | `reader-ui-ux` / `impeccable` | Humanize copy & UX polish           |
 
-### 5. Document Unfixable Issues
+### External Blockers
 
-If an issue cannot be fixed:
-
-1. Check `agents-docs/KNOWN-ISSUES.md` for existing entries
-2. Add new entry with: exact message, location, reason, mitigation
-3. Re-run quality gate
+Do not defer a repository issue into `KNOWN-ISSUES.md`, a GOAP plan, an ADR, or
+a follow-up issue. Plans/ADRs record durable decisions, not unfinished issue
+queues. If an issue is genuinely outside repository control and cannot be fixed
+safely, include the exact evidence and leave the task incomplete and
+uncommitted; it is not resolved and cannot be merged.
 
 ### 6. Atomic Commit
 
@@ -128,40 +136,29 @@ A PR is not complete until this step is done (AGENTS.md Tier 2 #12).
 
 ---
 
-## Pre-Existing Issue Resolution
+## Issue Closure
 
-**Fix ALL pre-existing issues before completing any task:**
+Fix every actionable failure and warning before completing the task:
 
-- [ ] Lint warnings (eslint, shellcheck, markdownlint)
-- [ ] TypeScript errors
-- [ ] Test failures
-- [ ] Security vulnerabilities
-- [ ] Documentation gaps (broken links, missing files)
-- [ ] Code style violations
+- lint, typecheck, test, build, security, documentation, formatting, and
+  design-detector findings;
+- pre-existing and unrelated findings emitted by the same checks.
 
-**Process:**
-
-1. Run quality gate: `./scripts/quality_gate.sh`
-2. Note all failures (even unrelated to your changes)
-3. Fix ALL issues using appropriate skills
-4. Re-run quality gate to confirm zero failures
-5. Document unfixable issues in `agents-docs/KNOWN-ISSUES.md`
+Run the relevant checks, fix root causes, rerun the failing sensor and affected
+callers, then run `./scripts/quality_gate.sh`. No severity, ownership, or scope
+exception. External blockers require exact evidence and leave the task
+incomplete/uncommitted; do not substitute a plan or KNOWN-ISSUES entry.
 
 ---
 
 ## Atomic Commit Workflow
 
 ```bash
-# Create feature branch
-git checkout -b feat/your-feature-name
-
-# Make changes, then commit
-git add .
+# Create a feature branch before implementation, if one is not already active.
+git switch -c feat/your-feature-name
+# Stage exact task paths only; never use `git add .` or `git add -A`.
+git add -- path/to/file1 path/to/file2
 ./scripts/atomic-commit/run.sh --message "feat(scope): description" --body "WHY"
-
-# Or use conventional commit directly (hooks enforce format)
-git commit -m "feat(scope): description"
-git push -u origin HEAD
 ```
 
 **Atomic commit phases:**

@@ -10,7 +10,7 @@
 ## 1. The loop at a glance
 
 ```
-inspect issue/plan ──► select skills (intent + changed paths)
+inspect issue/instructions ──► select path skills + sensors
         │                        │
         ▼                        ▼
   implement smallest slice ◄── plan: skills + sensors + commands + skips
@@ -22,17 +22,18 @@ inspect issue/plan ──► select skills (intent + changed paths)
   evidence JSON ──► PR summary ──► capture learning (learn skill)
 ```
 
-- **Selection is never "load all skills".** Skills are picked from task intent
-  (the issue/plan text) plus the changed paths, via the profiles in
-  `scripts/harness/profiles.json`.
+- **Selection is not "load all skills".** `select.mjs` maps changed paths to
+  `profiles.json`; task intent also determines mandatory skills. Before the
+  first edit, read every selected skill and manually load any required skill
+  the profile misses. Reselect whenever the path set expands.
 - **Commands are never duplicated.** Profiles reference sensor ids that resolve
   to `do-harness.toml` argv, and gate check ids that resolve through
   `scripts/harness/gate-commands.mjs` from `scripts/gate-manifest.json`. The
   `profiles-consistency` gate check fails if either source drifts.
-- **Fast feedback is not release verification.** Every non-release plan prints
-  the disclaimer and emits `verificationLevel: fast|integration|release`; only
-  the full release gate (`./scripts/quality_gate.sh` + CI Full Quality Gate)
-  is merge-blocking.
+- **Subset feedback is not completion.** A skipped, empty, or unconfigured
+  sensor is not evidence. Fix every actionable error and warning, including
+  pre-existing/unrelated findings, even when a command exits 0. Never skip,
+  suppress, weaken, or defer; an external blocker leaves the task incomplete.
 
 ## 2. The CLI (primary interface)
 
@@ -89,15 +90,15 @@ claiming release verification._
 `scripts/harness/profiles.json` defines the six required profiles plus the E2E
 integration profile:
 
-| Profile            | Paths (globs)                                                                                                                | Sensors (derive commands)                                                                              | Skills                                              |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
-| `reader-core`      | `packages/reader-core/**`, shared epub/archive validators                                                                    | typecheck, lint, test-unit                                                                             | epub-rendering-and-cfi, safe-regex-authoring        |
-| `worker-api`       | `apps/worker/**`, `wrangler.toml`, worker workflows                                                                          | typecheck, lint, test-unit, app-identity                                                               | cloudflare-worker-api, secure-invite-and-access     |
-| `pwa-offline`      | `apps/web/src/**`, `packages/ui/**`, budgets                                                                                 | typecheck, lint, test-unit, bundle, web-ui-tests                                                       | pwa-offline-sync, reader-ui-ux, vite-bundle-budgets |
-| `authoring-export` | seed/demo scripts, packager, author feature, export hooks                                                                    | typecheck, lint, test-unit                                                                             | dogfood, testdata-builders                          |
-| `accessibility`    | web/ui TSX + CSS + i18n                                                                                                      | a11y, viewport-ux, console, i18n, web-ui-tests                                                         | accessibility-auditor, reader-ui-ux                 |
-| `docs-skills`      | `agents-docs/**`, `docs/**`, AGENTS/README/CHANGELOG/VERSION, llms*, plans, `.agents/**`, `.claude/**`, `scripts/harness/**` | skills, agent-sync, adr-index, plan-references, llms-drift, compliance-drift, release-notes, workflows | agents-md, skill-creator                            |
-| `integration-e2e`  | `apps/tests/**`, e2e workflows                                                                                               | typecheck, test-unit                                                                                   | playwright-e2e, dogfood, testing-strategy           |
+| Profile            | Paths (globs)                                                                                                                                                                                                                                               | Sensors (derive commands)                                                                              | Skills                                                                                  |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `reader-core`      | `packages/reader-core/**`, shared epub/archive validators                                                                                                                                                                                                   | typecheck, lint, test-unit                                                                             | epub-rendering-and-cfi, safe-regex-authoring                                            |
+| `worker-api`       | `apps/worker/**`, `wrangler.toml`, worker workflows                                                                                                                                                                                                         | typecheck, lint, test-unit, app-identity                                                               | cloudflare-worker-api, secure-invite-and-access                                         |
+| `pwa-offline`      | `apps/web/src/**`, `packages/ui/**`, budgets                                                                                                                                                                                                                | typecheck, lint, test-unit, bundle, web-ui-tests                                                       | pwa-offline-sync, reader-ui-ux, vite-bundle-budgets                                     |
+| `authoring-export` | seed/demo scripts, packager, author feature, export hooks                                                                                                                                                                                                   | typecheck, lint, test-unit                                                                             | dogfood, testdata-builders                                                              |
+| `accessibility`    | web/ui TSX + CSS + i18n                                                                                                                                                                                                                                     | a11y, viewport-ux, console, i18n, web-ui-tests                                                         | accessibility-auditor, reader-ui-ux                                                     |
+| `docs-skills`      | `agents-docs/**`, `docs/**`, root agent files, plans, `.agents/**`, `.claude/**`, `scripts/AGENTS.md`, `scripts/harness/**`, `.github/workflows/release*.yml`, `scripts/release/**`, `scripts/tests/*release*.bats`, `scripts/__tests__/release-*.test.mjs` | skills, agent-sync, adr-index, plan-references, llms-drift, compliance-drift, release-notes, workflows | agents-md, skill-creator, harness, goap-agent, code-quality, codacy, release-management |
+| `integration-e2e`  | `apps/tests/**`, e2e workflows                                                                                                                                                                                                                              | typecheck, test-unit                                                                                   | playwright-e2e, dogfood, testing-strategy                                               |
 
 **Rules enforced by the consistency check (`profiles-consistency`):**
 
@@ -127,28 +128,47 @@ duplicates removed, and changed paths are sorted before matching.
 
 ## 4. Task lifecycle (the steps)
 
-1. **Inspect** — read the issue/plan; extract the changed-path set
-   (`git diff --name-only origin/main...`).
-2. **Select** — `node scripts/harness/select.mjs --changed … --explain`.
-   Read the plan: profiles, skills, sensors, skips. Load only the listed
-   skills (L2) — never all 40+.
-3. **Slice** — implement the smallest change slice; re-run select as paths
-   change.
-4. **Run affected sensors** — `node scripts/harness/select.mjs --run --json`
-   (or run the printed commands directly). Fix failures before continuing.
-5. **Escalate** — when the slice is complete, ensure integration checks that
-   need a browser/dev-server (a11y, viewport, perfor, visual, console, i18n,
-   E2E) are exercised: add the required paths or use `--release` to close the
-   gate gap, then run the full `./scripts/quality_gate.sh`.
-6. **Release gate** — CI Full Quality Gate remains authoritative and
-   merge-blocking (ADR-246). Local fast/integration evidence never substitutes
-   for it.
-7. **Evidence** — attach the `--json` evidence document to the PR summary:
-   changed paths, selected sensors/skills/commands, skipped + reasons,
-   per-command results, environment facts, verification level.
-8. **Learn** — run the `learn` skill; file non-obvious discoveries in
-   `agents-docs/LEARNINGS.md` / `scripts/AGENTS.md` / skill `AGENTS.md` per
-   the POST-TASK LEARNING rules (silence is not a valid skip).
+1. **Inspect** — read root and scoped agent instructions, the issue/plan,
+   relevant `LEARNINGS.md`, and collect the full intended path set.
+2. **Select skills and sensors** — run
+   `node scripts/harness/select.mjs --changed <path> --changed <path> --explain`.
+   Before editing, read every selected skill; task intent may require skills
+   not selected by a path profile, which must be loaded manually. Reselect as
+   paths expand and update a recurring missing profile mapping.
+3. **Plan** — decompose multi-step work and dependencies. Plans/ADRs record
+   durable decisions; never use them to defer actionable issues or warnings.
+4. **Slice** — implement the smallest coherent change and inspect callers,
+   tests, and directly affected assertions.
+5. **Run affected sensors** — execute the selected commands for the same path
+   set. Fix root causes for every failure and warning, including pre-existing
+   and unrelated findings anywhere in the output. Scope, warning severity, and
+   zero exit with diagnostics are not exemptions. Never skip, suppress, weaken,
+   or defer a sensor; after repeated failures, change the diagnostic strategy.
+   Rerun the failing sensor and affected callers after each fix.
+6. **Record do-harness evidence** — use the repo-pinned v0.4.6 binary:
+   ```bash
+   DO_HARNESS_AUTO_REPORT=off do-harness explain --set feedback --changed
+   DO_HARNESS_AUTO_REPORT=off do-harness verify --set feedback --changed --record
+   DO_HARNESS_AUTO_REPORT=off do-harness verify --set verification --strict --record
+   DO_HARNESS_AUTO_REPORT=off do-harness status --set verification
+   ```
+   Strict verification intentionally omits `--changed`: `status` checks every
+   configured sensor fingerprint, so path-skipped sensors make partial evidence
+   stale. Feedback remains path-scoped.
+   Require current green recorded evidence from real configured sensors; empty
+   sensor sets or skipped commands are not proof. After commit, verify with
+   `--since origin/main`.
+7. **Run release gates** — once edits are complete, run
+   `./scripts/quality_gate.sh` and `./scripts/validate-workflows.sh`; exercise
+   the selected browser/dev-server integration checks. The full gate is
+   merge-blocking, but every surfaced warning must be fixed too.
+8. **Capture evidence** — attach changed paths, selected skills/sensors,
+   commands, skips + reasons, per-command results, and environment facts to the
+   PR. If an external blocker remains, include exact evidence and leave the
+   task incomplete and uncommitted.
+9. **Learn** — run the `learn` skill and record non-obvious findings in
+   `agents-docs/LEARNINGS.md`, `scripts/AGENTS.md`, or skill `AGENTS.md` per
+   scope; "no new learning" must be explicit.
 
 ## 5. Evidence JSON schema
 
