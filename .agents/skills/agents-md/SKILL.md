@@ -26,7 +26,7 @@ Create comprehensive AGENTS.md files that serve as the single source of truth fo
 1. **Named Constants** - Project-specific limits and configurations
 2. **TIER 1 — CRITICAL** - Non-negotiable security/safety rules
 3. **TIER 2 — QUALITY GATES** - Blocking checks before merge
-4. **TIER 3 — STYLE** - Guidelines (non-blocking but reviewed)
+4. **TIER 3 — STYLE** - Guidelines (advisory for gating, but still reviewed; close every surfaced actionable finding)
 5. **TIER 4 — REFERENCE** - Links to detailed documentation
 6. **Compliance Self-Check** - Checklist for agents to run before responding
 
@@ -65,6 +65,21 @@ readonly MAX_COMMIT_SUBJECT_LENGTH=72
 2. Use atomic commit workflow: `./scripts/atomic-commit/run.sh`
 3. Commit messages MUST follow: `type(scope): description`
 ```
+
+## do-harness Workflow and Issue Closure
+
+`agents-docs/HARNESS-WORKFLOW.md` is the canonical agent lifecycle. Before
+editing, run `node scripts/harness/select.mjs --changed <path> --explain`,
+read every selected skill, and reselect as paths expand. Load task-mandatory
+skills even when a path profile misses them. The root `AGENTS.md` remains the
+single policy source and must stay within 200 LOC.
+
+Use the repo-pinned do-harness v0.4.6 `feedback` and strict `verification`
+sets with `--record`, then require current green evidence and run the full
+quality gate. Fix every actionable error and warning surfaced anywhere,
+including pre-existing/unrelated findings; scope and warning severity are not
+exceptions. Never skip, suppress, weaken, or defer a finding. An external
+blocker requires exact evidence and leaves the task incomplete/uncommitted.
 
 ## TIER 3 — STYLE Examples
 

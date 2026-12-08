@@ -4,23 +4,34 @@
     {
       "id": 1,
       "prompt": "Cut the v0.3.0 release following repository release governance.",
-      "expected_output": "Uses the release scripts (never manual git tag or hand-editing CHANGELOG.md directly), aligns VERSION with tag, runs release gates, and pushes tags exclusively via scripts/release/create-release-tag.sh.",
+      "expected_output": "Uses the automated release-manager and release workflows: prepare an owned release PR from green main commits, never auto-merge, require main CI and app release gates, and let release.yml create the tag and exact assets from the reviewed SHA; create-release-tag.sh performs preflight and dispatch only.",
       "files": [],
       "assertions": [
-        "Uses scripts/release/create-release-tag.sh (never manual git tag)",
-        "Never hand-edits CHANGELOG.md outside release flow",
-        "Verifies VERSION and release gates before tagging"
+        "Uses the auto-release or release-management workflow; never manually creates a git tag",
+        "Never hand-edits CHANGELOG.md outside the release flow",
+        "Verifies VERSION, exact main CI, and release gates before tag creation"
       ]
     },
     {
       "id": 2,
       "prompt": "Resolve a mismatch where VERSION is 0.1.0 while the latest reachable git tag is v0.2.0.",
-      "expected_output": "Audits git tags vs VERSION and CHANGELOG.md, follows ADR-035 release governance, and aligns VERSION >= latest reachable tag via the sanctioned release workflow.",
+      "expected_output": "Audits VERSION against reachable tags under ADR-1024, distinguishes a reviewed pending release from version regression, and uses GOAP-316 release governance to resolve it through the sanctioned release PR/dispatch rather than manually tagging.",
       "files": [],
       "assertions": [
         "Identifies VERSION vs reachable tag drift",
-        "References plans/archive/035-adr-release-governance.md",
-        "Enforces check-app-identity and release gates"
+        "References plans/1024-adr-version-monotonicity-and-release-cadence.md and plans/316-goap-harness-release-governance.md",
+        "Enforces monotonicity and release gates"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "The release workflow failed after v0.3.0 was tagged. Recover the release without changing the tag identity.",
+      "expected_output": "Confirm that v0.3.0 exists, dispatch release.yml from main with `gh workflow run release.yml --ref main -f tag=v0.3.0` (omit candidate_sha), rebuild from the existing tag commit, and require the exact asset set plus a successful receipt; never move or delete the tag.",
+      "files": [],
+      "assertions": [
+        "Uses `gh workflow run release.yml --ref main -f tag=v0.3.0` without candidate_sha",
+        "Does not create, move, or delete an existing tag",
+        "Verifies the exact five release assets and successful workflow receipt"
       ]
     }
   ]

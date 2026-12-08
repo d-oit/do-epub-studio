@@ -72,7 +72,7 @@ npx wrangler pages deploy apps/web/dist --project-name=do-epub-studio
 
 ### Cloudflare Worker (API)
 
-The Worker deploys via `release.yml` on tagged releases.
+The release workflow verifies the production API but does not deploy the Worker.
 
 Manual deploy:
 

@@ -79,8 +79,23 @@ export function renderReleaseSection({
 
   const seenSubjects = new Set();
   for (const raw of commits) {
+    const subject = (raw.subject || '').trim();
     const parsed = parseConventionalCommit(raw);
-    if (!parsed) continue;
+    if (!parsed) {
+      if (
+        !includeMaintenance ||
+        !subject ||
+        /^Merge (pull request|branch) /i.test(subject) ||
+        /^chore\(release\):/i.test(subject)
+      ) {
+        continue;
+      }
+      const dedupKey = subject.toLowerCase();
+      if (seenSubjects.has(dedupKey)) continue;
+      seenSubjects.add(dedupKey);
+      sections.maintenance.push(`- ${subject}`);
+      continue;
+    }
     const dedupKey = parsed.subject.toLowerCase();
     if (seenSubjects.has(dedupKey)) continue;
     seenSubjects.add(dedupKey);
@@ -143,10 +158,13 @@ export function renderReleaseSection({
 /** Read raw commits from git log between `fromRef` and `toRef`. */
 export function readGitCommits({ repoRoot, fromRef, toRef = 'HEAD' }) {
   const range = fromRef ? `${fromRef}..${toRef}` : toRef;
+  const env = { ...process.env };
+  for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR'])
+    delete env[key];
   const raw = execFileSync(
     'git',
     ['-C', repoRoot, 'log', '--no-merges', '--format=%H%x1f%s%x1f%b%x1e', range],
-    { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
+    { encoding: 'utf8', env, maxBuffer: 32 * 1024 * 1024 },
   );
   return raw
     .split('\x1e')

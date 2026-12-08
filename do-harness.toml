@@ -12,8 +12,35 @@ pre-commit = []
 pre-push = []
 
 [signal-sets]
-feedback = ["verify-fast"]
-verification = ["typecheck", "lint", "test-unit", "skills", "loc", "web-ui-tests", "harness-version", "skills-catalog"]
+feedback = [
+  "verify-fast",
+  "skills",
+  "agent-sync",
+  "workflows",
+  "adr-index",
+  "plan-references",
+  "gate-parity",
+  "compliance-drift",
+  "skills-catalog",
+  "release-automation",
+]
+verification = [
+  "typecheck",
+  "lint",
+  "test-unit",
+  "skills",
+  "loc",
+  "web-ui-tests",
+  "agent-sync",
+  "workflows",
+  "adr-index",
+  "plan-references",
+  "gate-parity",
+  "compliance-drift",
+  "harness-version",
+  "skills-catalog",
+  "release-automation",
+]
 release = [
   "typecheck",
   "lint",
@@ -36,6 +63,7 @@ release = [
   "compliance-drift",
   "harness-version",
   "skills-catalog",
+  "release-automation",
 ]
 
 # GOAP-269 Phase 4: the upstream `web-ui` pack (d-o-hub/do-harness#75,
@@ -99,6 +127,18 @@ when-changed = [
   "pnpm-lock.yaml",
   "packages/*/vitest.config.*",
   "apps/*/vitest.config.*",
+]
+[[sensors]]
+name = "release-automation"
+argv = ["bats", "scripts/tests/create-release-tag.bats", "scripts/tests/release-automation.bats"]
+when-changed = [
+  ".github/workflows/auto-release.yml",
+  ".github/workflows/release.yml",
+  "pnpm-workspace.yaml",
+  "scripts/release/**",
+  "scripts/__tests__/release-*.test.mjs",
+  "scripts/__tests__/generate-changelog.test.mjs",
+  "scripts/tests/*release*.bats",
 ]
 
 # Encodes the GOAP-256 lesson locally: new .agents/skills/<name> entries

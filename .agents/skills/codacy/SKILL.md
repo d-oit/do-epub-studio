@@ -55,6 +55,17 @@ anything else, rely on the Cloud PR report.
 
    The numeric `resultDataId` is required for suppressions, not the hash.
 
+## Issue Closure
+
+Fix every actionable Codacy finding surfaced in the report, including
+pre-existing or untouched-file findings; do not defer them to another PR, plan,
+or issue. A suppression is allowed only after confirming a genuine false
+positive or tool limitation, with the numeric `resultDataId`, the required
+reason, and a concise evidence-based justification. Never suppress a true
+positive or use a suppression to avoid a code fix. If API access or an external
+tool failure prevents complete triage, include exact evidence and leave the
+task incomplete/uncommitted.
+
 ## Fix, Don't Suppress — Patterns
 
 See [references/fix-patterns.md](references/fix-patterns.md) for detailed fix patterns covering regex, lint, type, test, and security issues.
@@ -159,8 +170,7 @@ Always cross-reference with Cloud CLI for full PR data.
 - [ ] Pushing a PR without `gh pr checks` showing Codacy `pass`.
 - [ ] Using bare `const fn = () => ...` at module scope in test files
       (triggers Biome `useQwikValidLexicalScope`). Use `vi.fn()` instead.
-- [ ] Suppressing `security/*` rules without an inline justification
-      comment and a follow-up plan entry.
+- [ ] Suppressing a `security/*` finding without an evidence-backed false-positive justification. A plan or ADR is not a substitute for fixing an actionable issue.
 - [ ] `while (true)` in production code — Codacy flags it as "Unexpected
       constant condition" and "Unnecessary conditional, value is always
       truthy". Use `for (;;)` for infinite loops; it is semantically
@@ -187,7 +197,9 @@ Always cross-reference with Cloud CLI for full PR data.
 | Design quality (UI) | Impeccable (warning → required) | UI components |
 | Accessibility | axe-core + Impeccable pre-audit | UI components |
 
-Codacy is the **required** static-analysis check. Impeccable is a **UI-only** deterministic check for design anti-patterns. Both run in CI; Codacy blocks merge, Impeccable warns (promoted to required after first sprint).
+Codacy is the **required** static-analysis check. Impeccable is a UI-only
+deterministic check; even advisory design findings surfaced by a run require
+closure under the repository issue policy.
 
 ## References
 

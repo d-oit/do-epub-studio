@@ -104,7 +104,7 @@ while [ $ITER -lt $MAX_ITER ]; do
     MERGEABLE=$(echo "$STATE" | jq -r '.mergeable // "UNKNOWN"')
     REVIEW=$(echo "$STATE" | jq -r '.reviewDecision // "NONE"')
     REVIEW_CNT=$(echo "$STATE" | jq '[.reviews[]?] | length' 2>/dev/null || echo "0")
-    CI_FAILING=$(echo "$STATE" | jq '[.statusCheckRollup[]? | select(.status != "SUCCESS" and .name != "Lighthouse audit" and .name != "Auto-merge minor/patch updates")] | length' 2>/dev/null || echo "0")
+    CI_FAILING=$(echo "$STATE" | jq '[.statusCheckRollup[]? | select(.status != "SUCCESS")] | length' 2>/dev/null || echo "0")
 
     echo "   Mergeable: $MERGEABLE"
     echo "   Review:    $REVIEW ($REVIEW_CNT reviews)"
@@ -135,10 +135,10 @@ while [ $ITER -lt $MAX_ITER ]; do
         fi
     fi
 
-    # Wait for passing CI checks (ignore known non-blocking failures)
+    # Every reported check must pass; no named or pre-existing failure is exempt.
     TOTAL=$(echo "$STATE" | jq '[.statusCheckRollup[]?] | length' 2>/dev/null || echo "0")
     if [ "$CI_FAILING" -gt 0 ] 2>/dev/null; then
-        echo "⏳ CI checks: $CI_FAILING/$TOTAL not passing (ignoring non‑blocking) – waiting..."
+        echo "⏳ CI checks: $CI_FAILING/$TOTAL not passing – unresolved failures remain blockers..."
         sleep 30
         continue
     fi

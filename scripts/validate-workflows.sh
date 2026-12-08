@@ -27,7 +27,7 @@ if [ -n "$USER_BASE" ]; then
   export PATH="$USER_BASE/bin:$PATH"
 fi
 
-readonly ACTIONLINT_VERSION="1.6.26"
+readonly ACTIONLINT_VERSION="1.7.12"
 readonly ZIZMOR_VERSION="1.26.1"
 
 verify_sha256() {
@@ -49,8 +49,17 @@ verify_sha256() {
   return 0
 }
 
-# Install actionlint if not present (pinned version + SHA-256 verified)
-if ! command -v actionlint &> /dev/null; then
+# Require the repository-pinned actionlint version even when the runner or
+# developer machine already has an older system/Homebrew binary installed.
+actionlint_version_matches() {
+  local installed_version
+  command -v actionlint >/dev/null 2>&1 || return 1
+  installed_version="$(actionlint -version 2>/dev/null | head -n 1 | tr -d '\r')" || return 1
+  [[ "$installed_version" == "$ACTIONLINT_VERSION" || "$installed_version" == "v$ACTIONLINT_VERSION" ]]
+}
+
+# Install actionlint when missing or stale (pinned version + SHA-256 verified).
+if ! actionlint_version_matches; then
   OS=$(uname -s | tr '[:upper:]' '[:lower:]')
   ARCH=$(uname -m)
   case "$ARCH" in
@@ -60,10 +69,10 @@ if ! command -v actionlint &> /dev/null; then
 
   EXPECTED_SHA256=""
   case "${OS}_${ARCH}" in
-    linux_amd64) EXPECTED_SHA256="f0294c342af98fad4ff917bc32032f28e1b55f76aedf291886ec10bbed7c12e1" ;;
-    linux_arm64) EXPECTED_SHA256="a1056d85d614af4f6e5517ed2911dab2621b8e97c368c8b265328f9c22801648" ;;
-    darwin_amd64) EXPECTED_SHA256="bfa890e77a8508603c785af09a30bbab3a3255d291d8d27efc3f20ac8e303a8e" ;;
-    darwin_arm64) EXPECTED_SHA256="5e131ab7de7ad051e1923b80d167aaa414734e97c720698c48778250e1dd2590" ;;
+    linux_amd64) EXPECTED_SHA256="8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8" ;;
+    linux_arm64) EXPECTED_SHA256="325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6" ;;
+    darwin_amd64) EXPECTED_SHA256="5b44c3bc2255115c9b69e30efc0fecdf498fdb63c5d58e17084fd5f16324c644" ;;
+    darwin_arm64) EXPECTED_SHA256="aba9ced2dee8d27fecca3dc7feb1a7f9a52caefa1eb46f3271ea66b6e0e6953f" ;;
   esac
 
   if [ -n "$EXPECTED_SHA256" ]; then
@@ -104,6 +113,11 @@ fi
 
 if ! command -v zizmor &> /dev/null; then
   printf '%s✗ zizmor is required but not available — cannot scan for security issues%s\n' "${RED}" "${NC}"
+  exit 2
+fi
+
+if ! actionlint_version_matches; then
+  printf '%s✗ actionlint %s is required but the resolved binary is %s%s\\n' "${RED}" "$ACTIONLINT_VERSION" "$(actionlint -version 2>&1 | head -1 || echo unavailable)" "${NC}" >&2
   exit 2
 fi
 

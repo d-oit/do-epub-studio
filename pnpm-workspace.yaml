@@ -19,6 +19,8 @@ allowBuilds:
   core-js: true
   es5-ext: true
   esbuild: true
+  onnxruntime-node: false
+  protobufjs: true
   sharp: true
   unrs-resolver: true
   workerd: true

@@ -51,9 +51,9 @@ readonly MAX_PR_TITLE_LENGTH=72
 - **MUST verify git worktree branch matches PR head branch before pushing.** Use `git branch --show-current` (in worktree) + `gh pr view <N> --json headRefName` to confirm. Pushing to a wrong branch won't trigger CI for the PR. Use `git push origin <worktree-branch>:<pr-head-branch> --force` to target the correct branch.**
 - **MUST use semantic design tokens (\`text-foreground\`, \`bg-background\`, etc.) from \`globals.css\` for all UI components to ensure WCAG 2.1 AA accessibility compliance per ADR-063.**
 - **NEVER merge a PR with failing CI checks.** Before merging, verify ALL required checks pass via `gh pr checks <N>`. NEVER use `--admin` to bypass branch protection or merge with failing checks. If a check fails, fix the failure first — no exceptions.
-- **MUST always fix pre-existing issues when encountered.** Whenever you touch a file (or surface an issue via analysis, lint, typecheck, test, security audit, or review), you MUST fix the pre-existing issue in the same change set — regardless of whether it is in the diff scope. Deferral is not allowed. If a pre-existing issue is too large for the current change, open a follow-up GOAP plan + ADR + tracking issue and link it from the current PR description; the current PR is not mergeable until the follow-up exists. Pre-existing issues in unrelated files are addressed by either: (a) fixing them in the current PR, or (b) opening a follow-up GOAP plan that is actively worked on. "Leave it for later" with no follow-up is a violation.
-  - **CI check failures are pre-existing issues.** When `gh pr checks` shows failing checks (test failures, lint errors, build errors, Codacy issues, bundle budget violations, Lighthouse failures), you MUST investigate and fix them in the current PR. Never dismiss a CI failure as "pre-existing" to avoid the work. Diagnose each failure: if the failure exists on `main` before your changes, it is pre-existing and MUST be fixed in the same changeset. If you cannot fix it (e.g., environment-specific), document it in a GOAP plan with an ADR explaining the policy and link it from the PR. The PR is NOT mergeable until all CI failures are either fixed or have a documented ADR with active follow-up.
-  - **Gate warnings count as issues.** A diagnostic the gate prints is fixed in the change that surfaces it, warnings included: `check-loc`'s 450–500 "extract before it crosses 500" zone, `check-adr-index` status-drift rows, the design detector's warning-severity findings, and config-loader/bundler warnings each get the same treatment (extract the offender, reconcile the status, repair the fixture, stop the warning at its source). "Pre-existing" is not an exemption and warnings are not a "not now" list; only a genuinely unfixable finding may be deferred, documented per the rule above.
+- **MUST resolve every actionable issue encountered or surfaced** by reading, editing, analysis, lint, typecheck, tests, security scans, reviews, or CI — including pre-existing and unrelated findings anywhere in the repository. Fix root causes in this change set; scope and ownership are not exemptions.
+  - **Warnings count.** Fix every warning, even when its command exits 0: LOC warn-zone entries, drift diagnostics, design warnings, deprecations, bundler/config-loader warnings, and tool output. Never skip, suppress, or weaken a check to get green; rerun the failing sensor after the fix.
+  - **External blocker only.** If the issue is outside repository control and cannot be fixed safely, document exact evidence and leave the task incomplete and uncommitted; never present a plan, ADR, known-issue entry, or follow-up issue as resolution or permission to merge.
 - **MUST pass Codacy Static Code Analysis before merge.** The `Codacy Static Code Analysis` row in `gh pr checks <PR>` is treated as a required check on this repo. New issues from `codacy pull-request gh <org> <repo> <pr>` MUST be fixed in code; suppressions are last-resort and require an inline justification. Local ESLint does NOT cover root-level configs (`vite.config.ts`, `vitest.config.ts`, `playwright.config.ts`) — Codacy does, so a green local `pnpm lint` does not guarantee Codacy green. Always re-check `gh pr checks` after pushing. **Engine names in `.codacy.yml` must use current tool names (e.g., `eslint-8` not `eslint`)** — deprecated names silently break `exclude_paths`. See `.agents/skills/codacy/SKILL.md`.
 - **MUST use static imports over `readFileSync` for repo-bundled assets.** When a Vite/webpack/rollup config or a Node-bundled source needs a JSON file or a static text file (e.g. `VERSION`), prefer `import x from './file.json'` (Vite) or `path.join(__dirname, 'literal')` (Node) over `readFileSync(new URL(..., import.meta.url))`. The `new URL` pattern trips Codacy's `security/detect-non-literal-fs-filename` rule (OWASP path-traversal guard) because the URL is non-literal at the call site. See `.agents/skills/security-code-auditor/SKILL.md` § "File-System Path Patterns".
 - **MUST test security headers (HSTS, CSP defaults) on all responses.** CSP must not be overridden on static file responses.
@@ -76,13 +76,13 @@ readonly MAX_PR_TITLE_LENGTH=72
 5. **Validate commit message:** Run `./scripts/validate-commit-message.sh` or ensure format matches `type(scope): description` (max 72 chars).
 6. **NEVER ignore lint warnings, typecheck errors, or test failures.** Enforced, not aspirational: every package `lint` script runs `eslint … --max-warnings 0`, so a warning alone fails the command, and `scripts/quality_gate.sh` additionally scans lint **and** build output for diagnostics and fails on a zero exit code that still printed them — bundlers and compilers routinely do exactly that. The build pattern is anchored on tool markers (`(!)`, `[rolldown:`, `[plugin:`, `EMPTY_IMPORT_META`, `warning:`, `deprecated:`), never the bare word "warning", which also appears in benign output like `Built with 0 warnings`.
    - **`@typescript-eslint/require-await` fires only on a body with a statement and no `await`** (an empty `async () => {}` is exempt). The mechanical fix — adding `await Promise.resolve()` — can therefore silently change what a test measures; where a test exists to observe an empty async callback, use a scoped `eslint-disable` instead (see `apps/web/src/__tests__/scratch-act-probe.test.tsx`).
-   - **"Pre-existing" is not an exemption.** Every failure **and warning** the gate prints is fixed in the change that surfaces it — your own line, a restored file, or an unrelated diagnostic elsewhere in the log get the same treatment (extract the LOC offender, reconcile a drifted index row, repair the fixture, stop the warning at its source). Only a finding that is genuinely unfixable here may be deferred, and then as a GOAP plan per rule 9 with the blocker named — never left silent.
+     Every actionable failure or warning surfaced anywhere (including pre-existing/unrelated) is in scope. Fix root cause and rerun; warning severity, command exit 0, and scope are no exceptions. Never skip, suppress, weaken, or defer. An external blocker with exact evidence leaves the task incomplete and uncommitted.
 7. **If a lint rule is disabled, add inline comment explaining why.**
    - **ESLint flat-config plugin scoping rule:** A `rules` override block that references `@typescript-eslint/*` rules MUST either (a) be nested inside a config object that also declares `plugins: { '@typescript-eslint': tseslint }`, or (b) not re-declare those rules at all (inherit from the parent config object). Adding `'@typescript-eslint/some-rule': 'error'` to a bare `{ files, rules }` override block without a `plugins` key causes an ESLint crash ("could not find plugin") in packages that inherit the root config. To enforce a `@typescript-eslint` rule uniformly across all files including tests, set it once in the main config object (which already has `plugins`) — do not duplicate it in a file-glob override. To **relax** a rule for tests, set it to `'off'` in the test-files override. To **tighten** it, simply remove the `'off'` line (the parent `'error'` setting is inherited automatically).
    - **Always run `pnpm lint` across ALL packages (via `turbo run lint`) before committing** — not just `pnpm --filter <app> lint`. A change to the root `eslint.config.js` affects every package; a local lint pass on one package can hide breakage in others.
 8. **MUST load `goap-agent` skill for any analysis, planning, or multi-step task.** Use GOAP methodology (analyze → decompose → strategize → coordinate → execute → synthesize).
-9. **Document ALL issues as GOAP plans + ADRs in `plans/`.** Warnings, pre-existing issues, and unfixable items each get a GOAP plan with an ADR defining policy. Do NOT edit KNOWN-ISSUES.md directly — that is a reference mirror of monitor-tier items only.
-10. **Releases MUST be cut via the `release-management` skill — no manual tags, no direct CHANGELOG edits.** Tags are pushed exclusively via `scripts/release/create-release-tag.sh <version>`; the pre-push hook blocks all other `v*` tag pushes.
+9. Plans/ADRs record durable decisions only; do not use plans, KNOWN-ISSUES, or follow-up issues to defer actionable failures or warnings. KNOWN-ISSUES.md remains a reference mirror of monitor-tier items; never hand-edit it.
+10. Releases MUST use the `release-management` skill — no manual tags or direct CHANGELOG edits. `release.yml` is the only tag writer; `scripts/release/create-release-tag.sh` performs local preflight and workflow dispatch only.
 11. **CI MUST enforce Lighthouse mobile preset with route-specific performance budgets** for catalog, admin, auth, and offline routes.
 12. **MUST run the `learn` skill after every non-trivial change.** Capture non-obvious learnings in the same PR that produced them, using the scoping rules in `agents-docs/LEARNINGS.md` (project-wide → `agents-docs/LEARNINGS.md`, script → `scripts/AGENTS.md`, skill → `.agents/skills/<name>/AGENTS.md`). A PR is not complete until its learnings are recorded or explicitly none exist.
 13. **NEVER run heavy test suites concurrently.** Two simultaneous vitest runs (e.g. an `E2E_LIVE`/`E2E_DIAG` inference suite plus another package's suite) crash worker forks under memory contention — reported as a phantom `Worker exited unexpectedly`, not as the real cause. Serialize runs (one shell at a time); `quality_gate.sh` already self-locks via the same reason. Before an inference-heavy run, check `free -m` shows **≥ ~2.8 GB available**: serialization alone is not enough — the biggest-RSS process is SIGKILLed at pipeline init even in isolation when the baseline is inflated (symptom: death at a repeatable ~10–12 s; see `agents-docs/LEARNINGS.md`). Mid-run, keep instantaneous `available` ≳ 1.5 GB at generation spikes — a ≥2.8 GB precheck does NOT prevent death (measured SIGTERM at available=908: kill-set + 15 s reaper + one fresh process per item + per-item guard, recipe in `agents-docs/LEARNINGS.md`).
@@ -119,7 +119,7 @@ readonly MAX_PR_TITLE_LENGTH=72
 
 Pick the mode before starting work. The mode changes the depth of the plan, never the rules: every TIER 1/TIER 2 rule, the required skill loads (Tier 2 #8), callsite inspection, and the Compliance Self-Check apply in both modes.
 
-- **Light** — contained, low-risk, single-area work (one file or one callsite; no state/schema/auth surface). Load the matching skill, inspect every callsite you touch, and run targeted verification of what you changed. No separate todo list and no GOAP plan/ADR for the change itself — Tier 2 #9 still applies to any issue or warning you surface.
+- **Light** — contained, low-risk, single-area work (one file or one callsite; no state/schema/auth surface). Load the matching skill, inspect every callsite you touch, and run targeted verification of what you changed. No separate todo list or GOAP plan for the change itself — Tier 2 #9 still requires fixing every actionable issue or warning surfaced.
 - **Full** — multi-file, cross-package, state/schema, security, or plan work. Required: explicit sequencing plus a tracked todo list, and runtime evidence (command output) behind every claim. When unsure, use Full, and escalate Light → Full the moment the change reaches a shared callsite, a permission/auth path, or a second package.
 
 ---
@@ -134,8 +134,8 @@ Run this before finalizing ANY response:
 - [ ] Did I verify no secrets/tokens in my output?
 - [ ] Did I verify CLI identity and operation support before declaring deployment access blocked?
 - [ ] Did I load `goap-agent` skill for analysis/planning tasks?
-- [ ] Did I document all warnings/issues as GOAP plans + ADRs (not direct KNOWN-ISSUES.md edits)?
-- [ ] Did I fix every failure and warning in the gate output, pre-existing included (rule 6) — deferring only genuinely unfixable findings as GOAP plans (rule 9)?
+- [ ] Did I fix every actionable failure and warning across the repository, including pre-existing/unrelated, and rerun affected sensors?
+- [ ] If an external blocker remains, did I capture exact evidence and leave the task incomplete/uncommitted rather than call it resolved?
 - [ ] Did I run quality gate before commit?
 - [ ] Is my commit message under 72 chars with correct format?
 - [ ] Did I use feature branch (not main) for changes?
@@ -180,16 +180,20 @@ codacy pull-request gh d-oit do-epub-studio <PR> --output json
 
 ## Agent Completion Contract (do-harness)
 
-Computational agent-loop verification runs via do-harness (generic pack; ADR-246 / GOAP-269). Sensors wrap the same pnpm scripts as the gates. Repo git hooks are NOT managed by do-harness (they live in `scripts/hooks/`).
+Canonical path: `agents-docs/HARNESS-WORKFLOW.md`. Before editing, run
+`node scripts/harness/select.mjs --changed <path> --explain`, read all selected
+skills, and reselect as paths expand; load mandatory task skills it misses.
 
 ```bash
-DO_HARNESS_AUTO_REPORT=off do-harness verify --set feedback --since origin/main --record
-DO_HARNESS_AUTO_REPORT=off do-harness verify --set verification --since origin/main --strict --record
+DO_HARNESS_AUTO_REPORT=off do-harness explain --set feedback --changed
+DO_HARNESS_AUTO_REPORT=off do-harness verify --set feedback --changed --record
+DO_HARNESS_AUTO_REPORT=off do-harness verify --set verification --strict --record
 DO_HARNESS_AUTO_REPORT=off do-harness status --set verification
 ```
 
-Never weaken a sensor to obtain a passing result; fix the underlying cause.
+Never accept empty sensors or weaken a sensor. Fix all actionable failures and warnings, including pre-existing/unrelated. After commit, repeat verification
+with `--since origin/main`. External blockers leave the task incomplete and
+uncommitted.
 
-CI enforces this contract (ADR-1008): the `Agent Completion Contract (do-harness)` job installs the pinned binary, runs the `verification` set strict and recorded, asserts the evidence (`git_sha`, `signal_set`) and uploads the artifact.
-
-_See `agents-docs/` for detailed documentation on workflow, hooks, context management, and troubleshooting. See `llms.txt` and `llms-full.txt` for structured LLM context._
+CI enforces this contract (ADR-1008): pinned strict/recorded verification,
+evidence checks, and artifact upload. See `llms.txt` / `llms-full.txt`.
