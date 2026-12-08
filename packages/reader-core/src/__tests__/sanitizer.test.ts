@@ -494,6 +494,23 @@ describe('sanitizeEpubDocument', () => {
     return new DOMParser().parseFromString(htmlContent, 'text/html');
   }
 
+  it('fails closed when DOMPurify rejects the document root', () => {
+    const doc = createDoc(
+      '<html lang="en" onload="alert(1)"><head><title>Untrusted</title></head><body><script>alert(1)</script><p>Untrusted</p></body></html>',
+    );
+    const root = doc.documentElement;
+    const sanitizeSpy = vi.spyOn(DOMPurify, 'sanitize').mockReturnValue(null as never);
+
+    expect(() => sanitizeEpubDocument(doc)).not.toThrow();
+
+    expect(sanitizeSpy).toHaveBeenCalledOnce();
+    // Preserve the live root identity but do not expose any unsanitized nodes
+    // or attributes when DOMPurify rejects the complete root.
+    expect(doc.documentElement).toBe(root);
+    expect(root.attributes).toHaveLength(0);
+    expect(root.childNodes).toHaveLength(0);
+  });
+
   it('removes scripts from the document', () => {
     const html = '<html><body><script>alert(1)</script><p>Hello</p></body></html>';
     const doc = createDoc(html);
