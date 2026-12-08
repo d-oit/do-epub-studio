@@ -19,7 +19,7 @@
     "react-dom": "^19"
   },
   "devDependencies": {
-    "@storybook/react-vite": "10.6.9",
+    "@storybook/react-vite": "11.0.2",
     "@tailwindcss/vite": "^4.3.5",
     "tailwindcss": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
