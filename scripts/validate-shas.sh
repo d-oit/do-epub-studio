@@ -170,6 +170,8 @@ ALLOWED_SHAS=(
     "chromaui/action@2f0d984e54aea2fabf88b41e3e0da424af44ede6"
     # v3.0.5 verified against the upstream annotated tag (ADR-247)
     "softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60"
+# Appended 2026-12-08 by scripts/allowlist-dependabot-shas.sh — verified against upstream v7.2.0 release tag (ADR-247)
+    "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce"
 )
 
 # Function to check if an action@sha is allowed
