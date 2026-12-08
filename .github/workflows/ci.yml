@@ -514,6 +514,11 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
       - uses: ./.github/actions/setup-do-harness
 
+      # The verification signal set includes the release-automation sensor,
+      # which executes the repository's Bats release regression suite.
+      - name: Install pinned Bats for release-automation sensor
+        run: npm install --global bats@1.13.0
+
       - name: Verify pinned harness identity
         run: node scripts/check-harness-version.mjs
 

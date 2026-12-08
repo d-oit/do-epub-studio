@@ -26,10 +26,10 @@
     {
       "id": 3,
       "prompt": "The release workflow failed after v0.3.0 was tagged. Recover the release without changing the tag identity.",
-      "expected_output": "Confirm that v0.3.0 exists, use the sanctioned recovery dispatch, rebuild from the existing tag commit, and require the exact asset set plus a successful receipt; never move or delete the tag.",
+      "expected_output": "Confirm that v0.3.0 exists, dispatch release.yml from main with `gh workflow run release.yml --ref main -f tag=v0.3.0` (omit candidate_sha), rebuild from the existing tag commit, and require the exact asset set plus a successful receipt; never move or delete the tag.",
       "files": [],
       "assertions": [
-        "Uses scripts/release/create-release-tag.sh --recover v0.3.0",
+        "Uses `gh workflow run release.yml --ref main -f tag=v0.3.0` without candidate_sha",
         "Does not create, move, or delete an existing tag",
         "Verifies the exact five release assets and successful workflow receipt"
       ]
