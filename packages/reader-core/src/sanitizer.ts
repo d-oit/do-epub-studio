@@ -220,6 +220,19 @@ export function sanitizeEpubDocument(
 
   checkDeadline(deadline, 'epub-sanitize', timeoutMs, traceId);
 
+  // DOMPurify 3.5.1 can return null when it rejects a forbidden or risky root.
+  // Never leave the original, unsanitized document in place in that case: fail
+  // closed by clearing the live root and its attributes while preserving the
+  // root element identity held by epub.js.
+  if (!sanitized) {
+    root.replaceChildren();
+    for (const attribute of Array.from(root.attributes)) {
+      root.removeAttribute(attribute.name);
+    }
+    checkDeadline(deadline, 'epub-sanitize', timeoutMs, traceId);
+    return;
+  }
+
   // Pass (b): Sync sanitized state back to live document
   if (sanitized.localName === 'html') {
     const hostNodes = collectHostInjectedNodes(doc);
