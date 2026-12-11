@@ -44,6 +44,14 @@ describe('role / epub:type tokens', () => {
     expect(hasRoleToken(el, FOOTNOTE_ROLES.noteref)).toBe(false);
   });
 
+  it('matches tokens separated by tab, LF, CR, or FF — not only spaces', () => {
+    for (const sep of ['\t', '\n', '\r', '\f']) {
+      const el = docFrom(`<span role="footnote${sep}doc-footnote"></span>`).body
+        .firstElementChild as Element;
+      expect(hasRoleToken(el, FOOTNOTE_ROLES.footnote)).toBe(true);
+    }
+  });
+
   it('ignores over-long role values', () => {
     const el = docFrom(`<span role="${'doc-footnote '.repeat(40)}"></span>`).body
       .firstElementChild as Element;
@@ -167,6 +175,14 @@ describe('sanitizeFootnoteContent', () => {
     const long = 'x'.repeat(MAX_FOOTNOTE_TEXT_LENGTH + 500);
     const result = sanitizeFootnoteContent(`<aside id="f"><p>${long}</p></aside>`);
     expect(result?.text.length).toBe(MAX_FOOTNOTE_TEXT_LENGTH);
+  });
+
+  it('drops the SVG <title> element from footnote fragments', () => {
+    const result = sanitizeFootnoteContent(
+      '<aside id="f"><svg><title>tooltip</title><text>icon</text></svg></aside>',
+    );
+    expect(result?.html).not.toContain('<title');
+    expect(result?.html).toContain('icon');
   });
 
   it('fails closed on over-length or text-free fragments', () => {

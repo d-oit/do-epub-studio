@@ -76,15 +76,25 @@ export interface FootnoteContent {
 
 /**
  * True when `value` contains `token` as a whitespace-separated token.
- * Literal-string split (no regex) after a length guard — attribute values on
- * untrusted EPUB input must never reach an unbounded match (ADR-034).
+ * ASCII-whitespace token scan (no regex) after a length guard — attribute
+ * values on untrusted EPUB input must never reach an unbounded match
+ * (ADR-034). HTML separates attribute tokens on any of space/tab/LF/CR/FF,
+ * so a literal `' '` split would miss newline- or tab-authored markup.
  */
+const ASCII_WHITESPACE = new Set([' ', '\t', '\n', '\r', '\f']);
+
 function hasToken(value: string | null, token: string): boolean {
   if (!value || value.length > MAX_ROLE_LENGTH) return false;
-  for (const part of value.split(' ')) {
-    if (part === token) return true;
+  let start = -1;
+  for (let i = 0; i < value.length; i++) {
+    if (ASCII_WHITESPACE.has(value.charAt(i))) {
+      if (start >= 0 && value.slice(start, i) === token) return true;
+      start = -1;
+    } else if (start < 0) {
+      start = i;
+    }
   }
-  return false;
+  return start >= 0 && value.slice(start) === token;
 }
 
 export function hasRoleToken(el: Element, token: string): boolean {
@@ -158,7 +168,10 @@ function buildFootnotePurifyConfig(): Config {
     // Fragment allowlist: body + SVG tags. Head tags (style/link/meta/title)
     // are deliberately excluded — a footnote fragment never legitimately
     // contains them, and `style` would allow CSS injection into app origin.
-    ALLOWED_TAGS: [...EPUB_BODY_TAGS, ...SAFE_SVG_TAGS],
+    // `SAFE_SVG_TAGS` carries the SVG `<title>` element (legitimate in full
+    // chapters as an accessible name), so it is filtered out here to keep
+    // head-tag exclusion total for fragments.
+    ALLOWED_TAGS: [...EPUB_BODY_TAGS, ...SAFE_SVG_TAGS.filter((tag) => tag !== 'title')],
     ADD_ATTR: [...EPUB_ADD_ATTR],
     ALLOWED_URI_REGEXP: EPUB_ALLOWED_URI_REGEXP,
     FORBID_ATTR: [...SVG_EVENT_ATTRS],
