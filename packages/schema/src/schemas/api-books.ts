@@ -174,3 +174,16 @@ export const UnreadCountResponseSchema = apiSuccessEnvelope(
     count: z.number().int().nonnegative(),
   }),
 );
+
+// Reader glossary DTO (GOAP-1434): provenance fields (sourceUrl, createdBy,
+// verified) are intentionally omitted — the reader UI renders the term and
+// definition only, and verification is a creator concern.
+export const GlossaryTermSchema = z.object({
+  id: z.string(),
+  title: z.string().nullable(),
+  content: z.string(),
+  attribution: z.string().nullable(),
+  updatedAt: z.string(),
+});
+
+export const GlossaryListResponseSchema = apiSuccessEnvelope(z.array(GlossaryTermSchema));

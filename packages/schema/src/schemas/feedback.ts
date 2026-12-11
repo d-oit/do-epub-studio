@@ -151,6 +151,17 @@ export const ReferenceListQuerySchema = z.object({
 
 export type ReferenceListQuery = z.infer<typeof ReferenceListQuerySchema>;
 
+// Reader-facing glossary lookup (GOAP-1434): the route filters to
+// kind='glossary_term' AND verified=1 server-side, so the query carries no
+// kind/verified controls. `term` is an optional title filter.
+export const GlossaryTermQuerySchema = z.object({
+  term: z.string().min(1).max(255).optional(),
+  limit: z.coerce.number().int().positive().max(200).default(200),
+  offset: z.coerce.number().int().nonnegative().default(0),
+});
+
+export type GlossaryTermQuery = z.infer<typeof GlossaryTermQuerySchema>;
+
 export const StyleProfileSchema = z.object({
   // `nullish`, not `optional`: GET /style answers null for unset fields, so a
   // client that round-trips the resource it just read sends null — rejecting

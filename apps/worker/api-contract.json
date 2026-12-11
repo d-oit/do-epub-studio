@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-05T18:46:16.482Z",
+  "generatedAt": "2026-12-11T20:21:44.343Z",
   "routes": [
     {
       "path": "/api/admin/account/mfa/passkey/:id",
@@ -1902,6 +1902,98 @@
         "body": null
       },
       "responseSchemaShape": null
+    },
+    {
+      "path": "/api/books/:bookId/glossary",
+      "method": "GET",
+      "auth": "reader",
+      "statusCodes": [
+        200
+      ],
+      "responseKind": "json",
+      "requestSchemaShape": {
+        "query": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "term": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "limit": {
+              "default": 200,
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 200
+            },
+            "offset": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "limit",
+            "offset"
+          ],
+          "additionalProperties": false
+        },
+        "body": null
+      },
+      "responseSchemaShape": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "content": {
+                  "type": "string"
+                },
+                "attribution": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "content",
+                "attribution",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "data"
+        ],
+        "additionalProperties": {}
+      }
     },
     {
       "path": "/api/books/:bookId/highlights",
