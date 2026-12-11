@@ -54,7 +54,7 @@ do not infer its sensor list from another language pack.
 - Use `--changed` for path-scoped feedback only. `status` has no path filter;
   for current green status, record the full strict set without `--changed` first.
 
-The exact version is `.do-harness-version` (`v0.4.6`); CI and
+The exact version is `.do-harness-version` (`v0.11.0`); CI and
 `scripts/check-harness-version.mjs` compare the binary's JSON identity to it.
 For local installation, use the release-matched checksum-verifying installer:
 
@@ -84,7 +84,7 @@ not accept zero exit with diagnostics or empty/unconfigured sensors as green.
 After a fix, rerun the failing sensor and affected callers. After repeated
 failures, change the diagnostic strategy.
 
-After edits, record pinned do-harness v0.4.6 `feedback` evidence with
+After edits, record pinned do-harness v0.11.0 `feedback` evidence with
 `--changed`, then run strict `verification` without `--changed` so every
 configured sensor has current evidence for `status`. Run
 `./scripts/quality_gate.sh` and `./scripts/validate-workflows.sh` after that.
