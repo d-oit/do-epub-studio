@@ -74,7 +74,7 @@ read every selected skill, and reselect as paths expand. Load task-mandatory
 skills even when a path profile misses them. The root `AGENTS.md` remains the
 single policy source and must stay within 200 LOC.
 
-Use the repo-pinned do-harness v0.4.6 `feedback` and strict `verification`
+Use the repo-pinned do-harness v0.11.0 `feedback` and strict `verification`
 sets with `--record`, then require current green evidence and run the full
 quality gate. Fix every actionable error and warning surfaced anywhere,
 including pre-existing/unrelated findings; scope and warning severity are not

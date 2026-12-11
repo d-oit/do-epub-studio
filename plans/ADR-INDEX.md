@@ -137,6 +137,7 @@
 | 1432 | GOAP-1432 EPUB annotation re-export execution record | `plans/1432-goap-epub-annotation-reexport.md` | Completed 2026-11-11 |
 | 1433 | Track unfixable dependency peer/deprecation warnings as open risk (ADR-1433) | `plans/1433-adr-unfixable-dependency-warnings.md` | Accepted (2026-11-17: revisit after each upstream release; overrides and downgrades rejected) |
 | 1433 | GOAP-1433 revisit evidence-backed unfixable dependency warnings | `plans/1433-goap-unfixable-dependency-warnings.md` | In Progress (upstream peer ranges still do not cover ESLint 10) |
+| 1434 | GOAP-1434 in-reader footnote popovers and creator glossary lookup | `plans/1434-goap-footnote-popovers-glossary.md` | In Progress (issue #1545) |
 | 291 | GOAP-291 web-ui pack corrective slice | `plans/291-goap-web-ui-pack-corrective.md` | DONE (implemented + verified 2026-09-30) |
 | 296 | GOAP-296 insights proof + deployment acceptance record | `plans/296-goap-insights-proof-and-csp-acceptance.md` | DONE (implemented + verified 2026-09-30) |
 | 305 | GOAP-305 telemetry retention that actually runs (A8) | `plans/305-goap-telemetry-retention.md` | DONE (implementation + standalone Worker CI deploy workflow wired via #1542; awaiting operator production run & first live cron firing per ADR-310 §5) |

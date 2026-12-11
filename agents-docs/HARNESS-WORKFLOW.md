@@ -145,7 +145,7 @@ duplicates removed, and changed paths are sorted before matching.
    zero exit with diagnostics are not exemptions. Never skip, suppress, weaken,
    or defer a sensor; after repeated failures, change the diagnostic strategy.
    Rerun the failing sensor and affected callers after each fix.
-6. **Record do-harness evidence** — use the repo-pinned v0.4.6 binary:
+6. **Record do-harness evidence** — use the repo-pinned v0.11.0 binary:
    ```bash
    DO_HARNESS_AUTO_REPORT=off do-harness explain --set feedback --changed
    DO_HARNESS_AUTO_REPORT=off do-harness verify --set feedback --changed --record

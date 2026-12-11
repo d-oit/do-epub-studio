@@ -13,4 +13,5 @@ export * from './sanitizer';
 export * from './epub-accessibility';
 export * from './epub-accessibility-rules';
 export * from './fixed-layout';
+export * from './footnotes';
 export * from './ai';

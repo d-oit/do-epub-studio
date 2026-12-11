@@ -50,7 +50,7 @@ pipe` after `grep` exits on the first match. Use `find -print -quit`.
 
 - **`.git/hooks` is not versioned — a fresh container ships with NO pre-commit/commit-msg/pre-push**, so every hook-based gate is silently inert. Run `./scripts/install-hooks.sh` (symlinks from `scripts/hooks/`) and verify with `./scripts/validate-git-hooks.sh` before trusting hook enforcement.
 - **The `do-harness` binary is container-local too**: install the pinned release with `curl -fsSL "https://raw.githubusercontent.com/d-o-hub/do-harness/$(cat .do-harness-version)/scripts/install.sh" | sh -s -- --version "$(cat .do-harness-version)"` (SHA-256 verified, lands in `~/.local/bin`), then run `DO_HARNESS_AUTO_REPORT=off do-harness init-db` and `DO_HARNESS_AUTO_REPORT=off do-harness explain --set verification --since origin/main --changed`. Never run `do-harness init --force` or `do-harness hook install`; the checked-in scripts/hooks remain authoritative.
-- **The pin is `.do-harness-version` (`v0.4.6`)**. `scripts/check-harness-version.mjs` and CI require JSON `name === "do-harness"` and an exact version match. Repository-owned compliance/DORA/release and CI harness commands force `DO_HARNESS_AUTO_REPORT=off`; upstream submissions stay explicit.
+- **The pin is `.do-harness-version` (`v0.11.0`)**. `scripts/check-harness-version.mjs` and CI require JSON `name === "do-harness"` and an exact version match. Repository-owned compliance/DORA/release and CI harness commands force `DO_HARNESS_AUTO_REPORT=off`; upstream submissions stay explicit.
 
 ## check-bundle-budget.mjs covers more than the budget table
 
