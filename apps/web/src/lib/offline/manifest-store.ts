@@ -1,6 +1,6 @@
 import type { IDBPDatabase } from 'idb';
 import { DOWNLOAD_MANIFEST_STORE, openOfflineDb } from './idb-schema';
-import { bookCacheName, stagingCacheName } from './ownership';
+import { bookCacheName } from './ownership';
 import { parseDownloadManifest } from './manifest-types';
 import { isRecord } from './guards';
 import type {
@@ -61,42 +61,45 @@ export async function listManifestsByState(
 }
 
 /**
- * Sweep unparseable rows (corrupt/foreign shapes). Returns removed bookIds so
- * recovery can quarantine the associated caches.
+ * Sweep unparseable rows (corrupt/foreign shapes). Reads and deletions share
+ * one transaction so a newer valid row cannot be removed using a stale scan.
  */
 export async function sweepInvalidManifests(): Promise<string[]> {
   const db = await getManifestDb();
-  const all = (await db.getAll(DOWNLOAD_MANIFEST_STORE)) as unknown[];
-  const removed: string[] = [];
   const tx = db.transaction(DOWNLOAD_MANIFEST_STORE, 'readwrite');
+  const done = tx.done;
+  const all = (await tx.store.getAll()) as unknown[];
+  const removed: string[] = [];
+  const deletions: Promise<unknown>[] = [];
   for (const raw of all) {
     if (parseDownloadManifest(raw) !== null || !isRecord(raw)) continue;
     const bookId = raw.bookId;
-    if (typeof bookId === 'string') {
-      void tx.store.delete(bookId);
-      removed.push(bookId);
-    }
+    if (typeof bookId !== 'string') continue;
+    deletions.push(tx.store.delete(bookId));
+    removed.push(bookId);
   }
-  await tx.done;
+  await Promise.all([...deletions, done]);
   return removed;
 }
 
 /**
- * Atomically start a download attempt: (re)assign a fresh attempt id and
- * staging namespace, regardless of the previous state. Returns the identifiers
- * the engine must use for this attempt. Any older in-flight attempt is
- * superseded — its commit/fail will be rejected by the CAS in
- * `commitDownload`/`failDownload`.
+ * Atomically replace the current manifest with a fresh staging attempt.
+ * Superseded attempts cannot commit/fail the new row; the returned previous
+ * row lets the caller clean its attempt-specific caches after publication.
  */
 export async function beginDownload(
   bookId: string,
   packageVersion: string,
   expectedBytes: number,
-): Promise<{ attemptId: string; cacheName: string; stagingCacheName: string }> {
+  signal?: AbortSignal,
+): Promise<{
+  attemptId: string;
+  cacheName: string;
+  previous: DownloadManifest | undefined;
+}> {
   const db = await getManifestDb();
   const attemptId = crypto.randomUUID();
-  const cacheName = bookCacheName(bookId);
-  const staging = stagingCacheName(bookId, attemptId);
+  const cacheName = bookCacheName(bookId, attemptId);
   const now = Date.now();
 
   const manifest: DownloadManifest = {
@@ -108,54 +111,68 @@ export async function beginDownload(
     totalBytes: 0,
     expectedBytes,
     cacheName,
-    stagingCacheName: staging,
+    stagingCacheName: null,
     lastAccess: now,
     createdAt: now,
     updatedAt: now,
   };
 
   const tx = db.transaction(DOWNLOAD_MANIFEST_STORE, 'readwrite');
-  void tx.store.put(manifest);
-  await tx.done;
-  return { attemptId, cacheName, stagingCacheName: staging };
+  const done = tx.done;
+  let previous: DownloadManifest | undefined;
+  try {
+    previous = parseDownloadManifest(await tx.store.get(bookId)) ?? undefined;
+    signal?.throwIfAborted();
+    await Promise.all([tx.store.put(manifest), done]);
+  } catch (error) {
+    await done.catch(() => undefined);
+    throw error;
+  }
+  return { attemptId, cacheName, previous };
 }
 
 /**
- * Atomically flip a staging attempt to `complete` — the single write that
- * makes a book offline-ready. Returns false when the attempt no longer owns
- * the manifest (superseded by a newer attempt, or removed), so stale workers
- * can never clobber a newer download.
+ * Atomically publish the written-and-verified attempt. Returns the exact row
+ * committed after transaction completion, or undefined when this attempt is
+ * no longer the current staging generation.
  */
 export async function commitDownload(
   bookId: string,
   attemptId: string,
   resources: DownloadResourceSpec[],
   totalBytes: number,
-): Promise<boolean> {
+  signal?: AbortSignal,
+): Promise<DownloadManifest | undefined> {
   const db = await getManifestDb();
   const tx = db.transaction(DOWNLOAD_MANIFEST_STORE, 'readwrite');
-  const existing = parseDownloadManifest(await tx.store.get(bookId));
-  if (!existing || existing.attemptId !== attemptId || existing.state !== 'staging') {
-    await tx.done;
-    return false;
+  const done = tx.done;
+  try {
+    const existing = parseDownloadManifest(await tx.store.get(bookId));
+    if (!existing || existing.attemptId !== attemptId || existing.state !== 'staging') {
+      await done;
+      return undefined;
+    }
+    const now = Date.now();
+    const updated: DownloadManifest = {
+      ...existing,
+      state: 'complete',
+      resources,
+      totalBytes,
+      lastAccess: now,
+      updatedAt: now,
+    };
+    signal?.throwIfAborted();
+    await Promise.all([tx.store.put(updated), done]);
+    return updated;
+  } catch (error) {
+    await done.catch(() => undefined);
+    throw error;
   }
-  const now = Date.now();
-  const updated: DownloadManifest = {
-    ...existing,
-    state: 'complete',
-    resources,
-    totalBytes,
-    lastAccess: now,
-    updatedAt: now,
-  };
-  void tx.store.put(updated);
-  await tx.done;
-  return true;
 }
 
 /**
- * Atomically record a failed attempt (CAS on attemptId). Returns false when
- * superseded.
+ * Atomically record a failed attempt (CAS on attemptId). Only a matching
+ * staging row may transition to failed.
  */
 export async function failDownload(
   bookId: string,
@@ -166,7 +183,7 @@ export async function failDownload(
   const db = await getManifestDb();
   const tx = db.transaction(DOWNLOAD_MANIFEST_STORE, 'readwrite');
   const existing = parseDownloadManifest(await tx.store.get(bookId));
-  if (!existing || existing.attemptId !== attemptId || existing.state === 'complete') {
+  if (!existing || existing.attemptId !== attemptId || existing.state !== 'staging') {
     await tx.done;
     return false;
   }
@@ -195,12 +212,20 @@ export async function touchManifest(bookId: string): Promise<void> {
   await tx.done;
 }
 
-/** Null the staging cache reference after the staging cache was deleted. */
-export async function clearStagingReference(bookId: string): Promise<void> {
+/** Clear only the matching legacy staging cache reference after cleanup. */
+export async function clearStagingReference(
+  bookId: string,
+  attemptId: string,
+  stagingCacheName: string,
+): Promise<void> {
   const db = await getManifestDb();
   const tx = db.transaction(DOWNLOAD_MANIFEST_STORE, 'readwrite');
   const existing = parseDownloadManifest(await tx.store.get(bookId));
-  if (!existing || !existing.stagingCacheName) {
+  if (
+    !existing ||
+    existing.attemptId !== attemptId ||
+    existing.stagingCacheName !== stagingCacheName
+  ) {
     await tx.done;
     return;
   }
@@ -208,9 +233,17 @@ export async function clearStagingReference(bookId: string): Promise<void> {
   await tx.done;
 }
 
-export async function removeManifest(bookId: string): Promise<void> {
+/** Delete a manifest only while the specified attempt still owns the row. */
+export async function removeManifest(bookId: string, attemptId: string): Promise<boolean> {
   const db = await getManifestDb();
-  await db.delete(DOWNLOAD_MANIFEST_STORE, bookId);
+  const tx = db.transaction(DOWNLOAD_MANIFEST_STORE, 'readwrite');
+  const existing = parseDownloadManifest(await tx.store.get(bookId));
+  if (!existing || existing.attemptId !== attemptId) {
+    await tx.done;
+    return false;
+  }
+  await Promise.all([tx.store.delete(bookId), tx.done]);
+  return true;
 }
 
 /** Test/teardown helper: wipe every manifest. */

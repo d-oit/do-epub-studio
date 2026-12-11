@@ -123,3 +123,53 @@ The zero-size measurement had a second, independent cause: `sanitizeEpubDocument
 `analysis/triz-core-1432.md` identifies the fidelity/memory, locator/safety, validator availability, and offline/API contradictions. `analysis/triz-resolution-1432.md` resolves them through explicit caps, additive packaging, verified internal navigation with unresolved fallback, fail-closed synchronous validation, and separate local/server paths. See `plans/1432-adr-epub-annotation-reexport.md` for accepted limits and tradeoffs.
 
 **Status:** Architecture resolved; implementation and verification in progress.
+
+## GOAP-1485 — Atomic offline package publication and fenced cleanup
+
+### Component contracts
+
+- **Library download:** Resolve the authorized file URL and persist it in the existing encrypted `bookFiles` store before starting a package attempt. Capture the auth-session token; abort and stop local publication when it changes.
+- **Attempt storage:** Each attempt writes directly to `dl/<bookId>/<attemptId>`. A matching IndexedDB transition from `staging` to `complete`, after byte-count and read-back hash verification, is the only publication event. A staging row is never served; a failed attempt does not restore the superseded manifest.
+- **Cleanup ownership:** Deleting a manifest requires its `attemptId` to match in the same readwrite transaction. Delete that generation's caches only after its CAS succeeds. Orphan cleanup enumerates cache names before taking a fresh manifest snapshot and deletes only unreferenced download namespaces.
+- **Recovery and quota:** Recovery verifies the exact cache named by each complete manifest; an inconclusive storage read preserves the row. Quota eviction orders orphans and staging caches before transient, derived, then LRU complete packages. Failed CAS or physical deletion never counts as reclaimed bytes.
+- **Sign-out:** Clear encrypted user data, CAS-remove each manifest before purging its caches, continue through the snapshot after individual failures, then surface the first cleanup error. Preserve the existing Workbox `book-content` purge and logout failure route.
+
+### TRIZ resolution
+
+#### Resolved: Contradiction 3 — concurrent publication and storage headroom
+
+**Problem:** Attempt-isolated writes prevent stale attempts from corrupting a newer package, but overlapping generations and failed best-effort cleanup can consume more storage.
+**IFR:** A package becomes visible only after its own verified bytes are stored, without a second cache copy, while stale cleanup cannot delete a newer attempt.
+**Separation:** Space and time.
+**Solution:** Give each attempt its own cache namespace; write and verify there before the IndexedDB CAS publishes it. `prepareSpaceFor` runs before the only cache write. The new staging row supersedes the old manifest immediately; old cache deletion is best-effort and orphan cleanup retries later.
+**Why Better:** Publication is one atomic metadata transition, with no copy-after-commit window and no shared destination for concurrent writers.
+**New Contradictions:** NONE unresolved. Temporary storage overlap remains bounded by pre-write eviction and retryable orphan cleanup.
+
+#### Resolved: Contradiction 4 — reclaiming stale bytes without deleting current data
+
+**Problem:** CacheStorage and IndexedDB cannot share a transaction; a stale book-only snapshot cannot distinguish a current generation from one superseded during cleanup.
+**IFR:** Every cleanup removes stale bytes while preserving any cache still owned by a current staging or complete manifest.
+**Separation:** Condition and time.
+**Solution:** CAS-fence owned staging and complete cache deletion by `attemptId`. For unowned orphans, enumerate cache names first, then read a fresh manifest snapshot and delete only names absent from all current staging/complete references. Failed reads, CAS operations, or physical deletes do not claim success.
+**Why Better:** Generation identity, rather than parsed book IDs or stale snapshots, determines ownership at every destructive boundary.
+**New Contradictions:** NONE unresolved. A cache created after the census is handled by the next recovery/eviction pass.
+
+The existing IndexedDB schema/version, signed-URL authorization policy, offline-reader fallback, and user-data ownership tiers remain unchanged.
+
+## GOAP-316 — Automated application release lifecycle
+
+### Component contracts
+
+- **Derivation:** A hermetic release manager reads the exact reachable tag range and workspace `VERSION`; it computes one SemVer bump, reports `pending` when a reviewed version is on `main` without its tag, and fails closed on malformed history or version drift.
+- **Preparation:** Automation runs only after successful CI for the exact current `main` SHA. It creates or refreshes one release PR with version propagation and generated changelog; maintainers review and merge it. No workflow auto-merges.
+- **Candidate ship:** After that release PR is merged and CI is green on current `main`, the workflow dispatches the release workflow with the exact candidate SHA and tag. All app-specific preflight gates and artifact construction must pass before the candidate tag is created.
+- **Recovery:** A dispatch naming an existing tag resolves that immutable tag to its payload SHA while using the current release workflow definition. Recovery never moves a tag; publication is repeatable and records completion only after checksum and provenance verification.
+- **Trust:** The preparation job gets only branch/PR write access. Tag/release write access is isolated to the gated publish path. No Rust, crates.io, npm, or SDK publishing is introduced.
+
+### TRIZ resolution
+
+1. **Contradiction 1 — authorization vs automation.** **IFR:** A release proposal and candidate flow advance without a maintainer hand-running version arithmetic, while no unreviewed proposal can merge or publish. **Separation:** System-level and condition separation. **Solution:** Preparation opens/refreshes a PR but cannot merge or tag; shipping requires the merged version, the exact current `main` SHA, green CI, and all release gates. Job permissions are least-privilege. **Why better:** The maintainer review remains the authorization boundary while deterministic work is automated. **New contradictions:** NONE.
+2. **Contradiction 2 — candidate safety vs recovery.** **IFR:** Unbuildable candidates never receive a release tag, while an existing release can be retried without moving its tag or using stale workflow code. **Separation:** Time and system-level separation. **Solution:** Build and verify the candidate before tag creation; a separate recovery mode resolves an existing tag, checks its original payload, and runs the current control-plane workflow. A completion receipt blocks later releases until the prior release is fully verified. **Why better:** Candidate creation and recovery have explicit identities and cannot be confused. **New contradictions:** NONE.
+3. **Contradiction 3 — fresh derivation vs reviewer edits.** **IFR:** Every open proposal matches current `main`, while reviewer edits are never silently presented as retained after regeneration. **Separation:** Condition separation. **Solution:** Refresh only the automation-owned `release/vX.Y.Z` proposal; disclose that regeneration replaces branch edits, close superseded proposals with a reason, preserve PR discussion, and require a maintainer merge. **Why better:** Stale proposals cannot compete with the current derivation and the destructive refresh is explicit. **New contradictions:** NONE.
+
+**Status:** Architecture selected; implementation and verification in progress. Detailed policy and rollout evidence live in `plans/316-goap-harness-release-governance.md`.

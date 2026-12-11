@@ -1,5 +1,5 @@
 import ePub from '@intity/epub-js';
-import type { Book, Rendition, Location, Contents } from '@intity/epub-js';
+import type { Book } from '@intity/epub-js';
 import type {
   TocItem,
   SpineItem,
@@ -13,33 +13,16 @@ import { createTraceId, createSpanId, serializeError, withTimeout } from '@do-ep
 import { parseLoadedEpubMetadata } from './epub-loader-metadata';
 import { markLoaderPhase, measureLoaderPhase } from './epub-loader-performance';
 import { parseEpubInWorker, terminateParserWorker } from './epub-parser-worker';
+import type { ExternalUrlPolicy } from './sanitizer';
 import {
-  createEpubSanitizerHook,
-  createExternalUrlGuardHook,
-  type ExternalUrlPolicy,
-} from './sanitizer';
+  createRenditionManager,
+  type EpubRenditionHandle,
+  type RenditionManagerLike,
+} from './epub-loader-rendition';
+
+export type { EpubRenditionHandle } from './epub-loader-rendition';
 
 type EventCallback = (data: unknown) => void;
-export interface EpubRenditionHandle {
-  display(target?: string): Promise<void>;
-  prev(): Promise<void>;
-  next(): Promise<void>;
-  resize(width: number, height: number): void;
-  on(event: string, callback: EventCallback): void;
-  off(event: string, callback: EventCallback): void;
-  getContents(): Contents[];
-  registerContentHook(fn: (contents: Contents) => void): void;
-  /** Register an epub.js render hook (fires once per rendered spine item). */
-  registerRenderHook(fn: (contents: Contents) => void): void;
-  /**
-   * Theme registry of the underlying epub.js rendition. Exposed as a
-   * read-only handle to theme APIs so callers (e.g. the author full-preview)
-   * can reuse the reader's theme applier without casting the handle to a raw
-   * Rendition. Throws when the rendition is gone (destroyed or never created),
-   * matching the existing "Rendition not initialized" behavior.
-   */
-  readonly themes: Rendition['themes'];
-}
 
 /**
  * Error thrown by the reader loader when an import is rejected by the ingest
@@ -82,8 +65,7 @@ interface EpubLoaderOptions {
   loadTimeoutMs?: number;
   /**
    * External (absolute `http(s)`) URL policy for EPUB content. Defaults to
-    rendition: null as { destroy: () => void } | null,
-   * to permit specific trusted hosts (see `ExternalUrlPolicy`).
+   * deny; set to a policy to permit specific trusted hosts (see `ExternalUrlPolicy`).
    */
   externalUrlPolicy?: ExternalUrlPolicy;
   rootfile?: string;
@@ -91,8 +73,7 @@ interface EpubLoaderOptions {
 
 export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
   let book: Book | null = null;
-  let rendition: Rendition | null = null;
-  let renditionHandle: EpubRenditionHandle | null = null;
+  let renditionManager: RenditionManagerLike | null = null;
   let toc: TocItem[] = [];
   let spineItems: SpineItem[] = [];
   let metadata: BookMetadata = { title: '' };
@@ -100,9 +81,6 @@ export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
   let mediaOverlayManifest: MediaOverlayManifest | null = null;
   const eventListeners = new Map<string, Set<EventCallback>>();
   let destroyed = false;
-  let previousPageHideHandler: Window['onpagehide'] = null;
-  let renditionPageHideHandler: Window['onpagehide'] = null;
-  let pageHideCaptureComplete = false;
   // Raw nav/meta/spine captured during load; parsed lazily on first getter use
   let renditions: RenditionItem[] = [];
   let activeRendition: RenditionItem | null = null;
@@ -256,160 +234,47 @@ export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
     rawSpine = book.sections ?? spine ?? null;
   }
 
-  function createRenditionHandle(container: HTMLElement): EpubRenditionHandle {
+  function createRendition(container: HTMLElement): EpubRenditionHandle {
     if (!book) {
       throw new Error('Book not loaded. Call load() first.');
     }
-    if (rendition) {
-      // renditionHandle is guaranteed set here since rendition exists
-      return renditionHandle as EpubRenditionHandle;
-    }
-
-    rendition = book.renderTo(container, {
-      width: '100%',
-      height: '100%',
-      spread: 'auto',
-      sandbox: ['allow-same-origin'],
-      flow: options?.flow,
-      manager: options?.manager ?? 'default',
-    });
-
-    // Security: ADR-035 Mandatory sanitization + external-URL hardening.
-    // Layer 1 strips disallowed external http(s) hrefs at content-ingestion;
-    // Layer 2 (CSP) is the fetch-level egress guard backstop.
-    rendition.hooks.content.register(
-      createEpubSanitizerHook({ externalUrlPolicy: options?.externalUrlPolicy }).hook,
-    );
-    rendition.hooks.content.register(createExternalUrlGuardHook(options?.externalUrlPolicy).hook);
-
-    // Bridge rendition events to the loader's event system
-    rendition.on('relocated', (location: Location) => {
-      const progress: ProgressPosition = {
-        cfi: location.start.cfi,
-        percentage: location.start.percentage,
-        displayed: {
-          index: location.start.displayed?.page ?? 0,
-          href: location.start.href,
+    if (!renditionManager) {
+      renditionManager = createRenditionManager(
+        book,
+        container,
+        {
+          flow: options?.flow,
+          manager: options?.manager ?? 'default',
+          externalUrlPolicy: options?.externalUrlPolicy,
         },
-      };
-      currentProgress = progress;
-      emit('relocated', progress);
-    });
-
-    rendition.on('displayed', () => {
-      emit('displayed', null);
-    });
-
-    rendition.on('attached', (data: unknown) => {
-      emit('attached', data);
-    });
-
-    rendition.on('started', () => {
-      emit('started', null);
-    });
-
-    renditionHandle = {
-      async display(target?: string): Promise<void> {
-        if (!rendition) {
-          throw new Error('Rendition not initialized');
-        }
-        const pageHideBeforeDisplay = typeof window === 'undefined' ? null : window.onpagehide;
-        try {
-          await rendition.display(target);
-        } finally {
-          if (!pageHideCaptureComplete && typeof window !== 'undefined') {
-            const pageHideHandler = window.onpagehide;
-            if (pageHideHandler && pageHideHandler !== pageHideBeforeDisplay) {
-              previousPageHideHandler = pageHideBeforeDisplay;
-              renditionPageHideHandler = pageHideHandler;
-              pageHideCaptureComplete = true;
-            }
-          }
-        }
-      },
-      async prev(): Promise<void> {
-        if (!rendition) {
-          throw new Error('Rendition not initialized');
-        }
-        await rendition.prev();
-      },
-      async next(): Promise<void> {
-        if (!rendition) {
-          throw new Error('Rendition not initialized');
-        }
-        await rendition.next();
-      },
-      resize(width: number, height: number): void {
-        if (!rendition) {
-          throw new Error('Rendition not initialized');
-        }
-        // The default manager reuses existing views without reframing them.
-        // Clear them so the resize redisplays the current CFI at the new size.
-        rendition.clear();
-        rendition.resize(width, height);
-      },
-
-      on(event: string, callback: EventCallback): void {
-        if (!rendition) return;
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- epubjs event callbacks have varying signatures
-        rendition.on(event, callback as any);
-      },
-      off(event: string, callback: EventCallback): void {
-        if (!rendition) return;
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- epubjs event callbacks have varying signatures
-        rendition.off(event, callback as any);
-      },
-      getContents(): Contents[] {
-        if (!rendition) return [];
-        try {
-          return rendition.getContents();
-        } catch {
-          return [];
-        }
-      },
-      get themes(): Rendition['themes'] {
-        if (!rendition) {
-          throw new Error('Rendition not initialized');
-        }
-        return rendition.themes;
-      },
-      registerContentHook(fn: (contents: Contents) => void): void {
-        if (!rendition) return;
-        rendition.hooks.content.register(fn);
-      },
-      registerRenderHook(fn: (contents: Contents) => void): void {
-        if (!rendition) return;
-        rendition.hooks.render.register(fn);
-      },
-    };
-
-    return renditionHandle;
+        {
+          emit: (event, data) => emit(event, data),
+          relocated: (progress) => {
+            currentProgress = progress;
+            emit('relocated', progress);
+          },
+        },
+      );
+      renditionManager.create();
+    }
+    return renditionManager.handle as EpubRenditionHandle;
   }
 
   return {
     load,
-    createRendition: createRenditionHandle,
+    createRendition,
     destroy(): void {
       if (destroyed) return;
       destroyed = true;
       // EPUB.js stores the manager destroy method on window.onpagehide but
       // never removes it. Restore our previous handler before book cleanup.
-      if (
-        renditionPageHideHandler &&
-        typeof window !== 'undefined' &&
-        window.onpagehide === renditionPageHideHandler
-      ) {
-        window.onpagehide = previousPageHideHandler;
-      }
-      renditionPageHideHandler = null;
-      previousPageHideHandler = null;
+      renditionManager?.restorePageHide();
       try {
         book?.destroy();
       } catch {
         // Best-effort cleanup; book may already be destroyed
       }
-      rendition = null;
-      renditionHandle = null;
+      renditionManager = null;
       book = null;
       eventListeners.clear();
       // GOAP-224 A6: the shared parser worker pool must not outlive this
@@ -439,10 +304,10 @@ export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
       return currentProgress ? { ...currentProgress } : null;
     },
     async setProgress(cfi: string): Promise<void> {
-      if (!rendition) {
+      if (!renditionManager) {
         throw new Error('Rendition not created. Call createRendition() first.');
       }
-      await rendition.display(cfi);
+      await renditionManager.setProgress(cfi);
     },
     on(event: string, callback: EventCallback): void {
       let listeners = eventListeners.get(event);
@@ -469,7 +334,7 @@ export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
       return activeRendition;
     },
     get rendition(): EpubRenditionHandle | null {
-      return renditionHandle;
+      return renditionManager?.handle ?? null;
     },
   };
 }

@@ -1,6 +1,6 @@
 {
   "skill_name": "codacy",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "evals": [
     {
       "id": 1,
@@ -26,12 +26,13 @@
     },
     {
       "id": 3,
-      "prompt": "I want to run codacy locally. What should I be careful about?",
-      "expected_output": "Warns about the RCE risk of the `--install-dependencies` flag and mentions that local analysis is limited to a subset of tools, recommending Cloud CLI as the source of truth.",
+      "prompt": "The `codacy` command is installed and authenticated, but `codacy-analysis-cli` is not found. I need an analysis of an unpushed local change. What should I do?",
+      "expected_output": "Distinguishes the Cloud CLI from the separate local analyzer, explains that Cloud cannot analyze unpushed changes, recommends repository-defined local checks, and avoids claiming Codacy is unavailable or installing tools without authorization.",
       "assertions": [
-        "Warns about --install-dependencies (RCE risk)",
-        "Mentions local analysis limitations",
-        "Recommends Cloud CLI as source of truth"
+        "Identifies `codacy` as the Cloud CLI and `codacy-analysis-cli` as the separate local analyzer",
+        "Explains Cloud PR analysis cannot cover an unpushed local change",
+        "Does not claim Codacy Cloud is unavailable because the local analyzer is missing",
+        "Recommends repository-defined local checks for unpushed changes"
       ],
       "files": []
     }

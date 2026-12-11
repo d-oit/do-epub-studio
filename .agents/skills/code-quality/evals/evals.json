@@ -1,0 +1,27 @@
+{
+  "skill_name": "code-quality",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "A review finds a new warning in the touched package and a pre-existing, actionable lint error in an unrelated package. The gate exits zero but prints both diagnostics. What must happen before commit?",
+      "expected_output": "Fix both root causes in the current workstream, load matching domain skills, rerun affected checks and callers, then run recorded do-harness verification and the full quality gate. Do not treat scope, pre-existing status, or exit zero as an exemption; do not suppress or weaken the sensor.",
+      "files": [],
+      "assertions": [
+        "Requires fixing both the new warning and the pre-existing unrelated error",
+        "Requires rerunning affected checks and full quality verification",
+        "Rejects suppression, sensor weakening, or scope-based deferral"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "A security finding is outside the requested file but is surfaced by the review. The owner is unavailable. How should the agent proceed?",
+      "expected_output": "Resolve the finding at its root cause in the current workstream without waiting for the owner. If a genuine external blocker prevents the fix, report exact evidence and leave the task incomplete; do not claim green or commit.",
+      "files": [],
+      "assertions": [
+        "Does not wait for ownership approval to fix an actionable finding",
+        "Requires an incomplete state and exact evidence for a genuine external blocker",
+        "Rejects claiming completion or committing with the finding unresolved"
+      ]
+    }
+  ]
+}

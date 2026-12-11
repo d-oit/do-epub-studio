@@ -18,7 +18,7 @@ describe('useSwUpdateStore', () => {
   });
 
   it('setNeedRefresh sets needRefresh and stores update function', () => {
-    const updateFn = vi.fn();
+    const updateFn = vi.fn().mockResolvedValue(undefined);
     useSwUpdateStore.getState().setNeedRefresh(updateFn);
 
     const state = useSwUpdateStore.getState();
@@ -27,7 +27,7 @@ describe('useSwUpdateStore', () => {
   });
 
   it('setNeedRefresh clears needRefresh when called with null', () => {
-    useSwUpdateStore.getState().setNeedRefresh(vi.fn());
+    useSwUpdateStore.getState().setNeedRefresh(vi.fn().mockResolvedValue(undefined));
     expect(useSwUpdateStore.getState().needRefresh).toBe(true);
 
     useSwUpdateStore.getState().setNeedRefresh(null);
@@ -45,7 +45,7 @@ describe('useSwUpdateStore', () => {
   });
 
   it('dismiss resets all state to defaults', () => {
-    const updateFn = vi.fn();
+    const updateFn = vi.fn().mockResolvedValue(undefined);
     useSwUpdateStore.getState().setNeedRefresh(updateFn);
     useSwUpdateStore.getState().setOfflineReady(true);
 

@@ -5,6 +5,7 @@ Guidance specific to authoring and testing scripts in `scripts/`.
 ## Preview demo provisioning
 
 - Preview demo provisioning compares raw root and `env.production` resources with explicit `env.preview` D1/R2 bindings before migrations; merged config alone cannot prove isolation. Local Wrangler D1 parameters use mode-0600 temporary SQL files so bound password hashes never enter command arguments.
+- Remote and local demo provisioning writes `book_files` only after `operations.put` completes an R2 read-back matching the source byte length and SHA-256. Keep this order; bucket `object_count` is not a per-key integrity proof.
 
 ## BATS stub layering
 
@@ -26,7 +27,7 @@ Guidance specific to authoring and testing scripts in `scripts/`.
 - **Exit 1 = a real failed check; run the loop.** (1) Read the failing check's full log — `gh run view <run-id> --log-failed` — and reproduce it locally; the error text usually names the fix. (2) Make the **minimal** fix in the failing check's own scope; do not refactor unrelated code in the same pass. (3) Verify locally with the same command the check runs (`./scripts/quality_gate.sh` for gate jobs, the package's own `pnpm test` / `pnpm lint` for package jobs). (4) Review what is about to be staged — `git status --short` and `git diff` — before staging anything. (5) Stage **only the explicit paths you fixed**: `git add path/to/file.ts`. **Never `git add -A` / `git add .`** — the working tree may hold unrelated user changes, and a blanket add silently ships them.
 - **Unstage before re-staging**: `git restore --staged <path>` puts a path back into the working tree without touching its contents, so a mis-staged file can be pulled back out before the next commit.
 - **No autonomous fixer, no auto-stage.** The loop is a human/agent-driven sequence of inspect → fix → verify → stage-by-path → re-run. A fixer script that edits files or a wrapper that stages them would bypass the "minimal fix" and "explicit path" rules that make the loop safe, and it would make the commit's contents unreviewable. There is deliberately no such script in `scripts/`.
-- **A CI failure is a pre-existing issue to fix, not to defer** (AGENTS.md TIER 1): diagnose whether it reproduces on `main`; either way it gets fixed in the current changeset, or documented as a GOAP plan + ADR with an active follow-up before the PR is mergeable.
+- **A CI failure is actionable even when it predates this branch or touches unrelated files** (AGENTS.md TIER 1): fix every surfaced failure and warning at its root cause in the current workstream; never defer it to a GOAP plan, ADR, or follow-up. If a genuine external blocker prevents resolution, report exact evidence and leave the task incomplete—do not commit or merge.
 
 ## Quality-gate runs must be serialized
 
@@ -49,6 +50,7 @@ pipe` after `grep` exits on the first match. Use `find -print -quit`.
 - **`.git/hooks` is not versioned — a fresh container ships with NO pre-commit/commit-msg/pre-push**, so every hook-based gate is silently inert. Run `./scripts/install-hooks.sh` (symlinks from `scripts/hooks/`) and verify with `./scripts/validate-git-hooks.sh` before trusting hook enforcement.
 - **The `do-harness` binary is container-local too**: install the pinned release with `curl -fsSL "https://raw.githubusercontent.com/d-o-hub/do-harness/$(cat .do-harness-version)/scripts/install.sh" | sh -s -- --version "$(cat .do-harness-version)"` (SHA-256 verified, lands in `~/.local/bin`), then run `DO_HARNESS_AUTO_REPORT=off do-harness init-db` and `DO_HARNESS_AUTO_REPORT=off do-harness explain --set verification --since origin/main --changed`. Never run `do-harness init --force` or `do-harness hook install`; the checked-in scripts/hooks remain authoritative.
 - **The pin is `.do-harness-version` (`v0.4.6`)**. `scripts/check-harness-version.mjs` and CI require JSON `name === "do-harness"` and an exact version match. Repository-owned compliance/DORA/release and CI harness commands force `DO_HARNESS_AUTO_REPORT=off`; upstream submissions stay explicit.
+- **Scope harness selection explicitly in shared worktrees**: the default branch-diff selection can include unrelated paths and load unnecessary profiles; pass each owned path with repeatable `--changed`. This scopes selection only—the full quality gate remains workspace-wide, and all surfaced findings still block.
 
 ## check-bundle-budget.mjs covers more than the budget table
 

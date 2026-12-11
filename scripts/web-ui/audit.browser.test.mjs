@@ -81,6 +81,18 @@ test('browser: rendered fixtures cover clean, overlap, contrast, and baseline is
 
     const clean = await auditMatrix(page, { routes: [cleanUrl], matrix });
     assert.equal(clean.findingCount, 0, JSON.stringify(clean, null, 2));
+    const focusScroll = await auditMatrix(page, {
+      routes: [route(fixtureServer.baseUrl, 'focus-scroll.html')],
+      matrix: [matrix[0]],
+    });
+    const focusFindings = focusScroll.cells[0].findings.filter(
+      (finding) => finding.stage === 'focus-visibility',
+    );
+    assert.deepEqual(focusFindings, [], JSON.stringify(focusScroll, null, 2));
+    assert.ok(
+      await page.evaluate(() => window.scrollY > 0),
+      'focusing a below-the-fold control should scroll it into view',
+    );
 
     const overlap = await auditMatrix(page, {
       routes: [overlapUrl],

@@ -23,7 +23,12 @@ describe('Pages preview deployment origin', () => {
       WEBAUTHN_ORIGIN: 'https://production.example',
       SESSION_SIGNING_SECRET: 'TEST-ONLY-pages-signing-secret',
       DB: {},
-      BOOKS_BUCKET: { head: vi.fn().mockResolvedValue(null) },
+      BOOKS_BUCKET: {
+        head: vi.fn().mockResolvedValue({
+          size: 2560,
+          httpMetadata: { contentType: 'application/epub+zip' },
+        }),
+      },
     } as unknown as Env;
     fetchApp.mockImplementation(async (_request: Request, effective: Env) => {
       const signed = await generateSignedUrl(effective, 'demo-book', 'books/demo.epub');

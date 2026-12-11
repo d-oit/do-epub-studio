@@ -1,0 +1,212 @@
+import { describe, expect, it } from 'vitest';
+import { buildEpubFromSpec, buildZip, xhtmlDoc, type EpubSpec } from '@do-epub-studio/testkit';
+import { ArchiveRejectionError, validateArchive } from '../archive-validator';
+import { convertEpubToDraft } from '../epub-to-draft';
+
+function deterministicBytes(size: number): Uint8Array {
+  const bytes = new Uint8Array(size);
+  for (let i = 0; i < size; i++) bytes[i] = (i * 31 + 7) & 0xff;
+  return bytes;
+}
+
+function sampleSpec(): EpubSpec {
+  return {
+    version: '3.0',
+    title: 'The Test Book',
+    language: 'en',
+    uniqueId: 'book1',
+    metadataExtras: [
+      '<dc:creator>Ada Lovelace</dc:creator>',
+      '<dc:publisher>Analytical Press</dc:publisher>',
+      '<dc:rights>Public Domain</dc:rights>',
+      '<dc:description>An EPUB that exercises the draft conversion.</dc:description>',
+    ],
+    includeNavDoc: true,
+    chapters: [
+      {
+        href: 'chapters/intro.xhtml',
+        title: 'Introduction',
+        body: xhtmlDoc(
+          '<h1>Introduction</h1><p>Welcome to <em>the</em> book. ' +
+            '<script>alert("xss")</script><button onclick="x()">bad</button>Safe text.</p>' +
+            '<img src="../assets/cover.png" alt="Cover" />',
+          '<title>Intro Title</title>',
+        ),
+      },
+      {
+        href: 'chapters/gossip.xhtml',
+        title: 'Gossip',
+        body: xhtmlDoc('<h2>Gossip Heading</h2><p>Rumors are cheap.</p>'),
+      },
+    ],
+    items: [
+      {
+        id: 'styles',
+        href: 'styles/main.css',
+        mediaType: 'text/css',
+        data: new TextEncoder().encode('p { color: rgb(0,0,0); }'),
+      },
+      {
+        id: 'fontx',
+        href: 'fonts/weird.woff2',
+        mediaType: 'font/woff2',
+        data: new Uint8Array([1, 2, 3]),
+      },
+    ],
+    manifestExtras: [
+      '    <item id="cover" href="assets/cover.png" media-type="image/png" properties="cover-image"/>',
+    ],
+    extraFiles: [{ name: 'OEBPS/assets/cover.png', data: deterministicBytes(1024), method: 0 }],
+  };
+}
+
+function buildSampleArchive(): Uint8Array {
+  return buildEpubFromSpec(sampleSpec());
+}
+
+describe('convertEpubToDraft', () => {
+  it('passes validateArchive and maps metadata, chapters, and eligible assets', async () => {
+    const archive = buildSampleArchive();
+    await expect(validateArchive(archive)).resolves.toBeUndefined();
+
+    const result = await convertEpubToDraft(archive);
+
+    expect(result.publication.title).toBe('The Test Book');
+    expect(result.publication.creators).toEqual(['Ada Lovelace']);
+    expect(result.publication.language).toBe('en');
+    expect(result.publication.identifier).toBe('urn:uuid:00000000-0000-0000-0000-book1');
+    expect(result.publication.publisher).toBe('Analytical Press');
+    expect(result.publication.rights).toBe('Public Domain');
+    expect(result.publication.description).toContain('draft conversion');
+
+    const chapters = result.publication.chapters;
+    expect(chapters).toHaveLength(2);
+    expect(chapters[0]?.id).toBe('ch1');
+    expect(chapters[0]?.title).toBe('Intro Title');
+    expect(chapters[0]?.order).toBe(0);
+    expect(chapters[1]?.id).toBe('ch2');
+    expect(chapters[1]?.title).toBe('Gossip Heading');
+    expect(chapters[1]?.order).toBe(1);
+
+    const chapterHtml = chapters[0]?.contentHtml ?? '';
+    expect(chapterHtml).toContain('<p>Welcome to <em>the</em> book.');
+    expect(chapterHtml).not.toContain('<script');
+    expect(chapterHtml).not.toContain('onclick');
+    expect(chapterHtml).not.toContain('alert(');
+    expect(chapterHtml).toContain('src="../assets/cover.png"');
+    expect(chapterHtml).toContain('alt="Cover"');
+
+    expect(result.assets).toHaveLength(2);
+    const cover = result.assets.find((asset) => asset.name === 'cover.png');
+    expect(cover).toBeDefined();
+    expect(cover?.mediaType).toBe('image/png');
+    expect(cover?.sizeBytes).toBe(1024);
+    expect(cover?.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(cover?.bytes).toHaveLength(1024);
+    const css = result.assets.find((asset) => asset.name === 'main.css');
+    expect(css).toBeDefined();
+    expect(css?.mediaType).toBe('text/css');
+
+    expect(result.publication.coverImageAssetId).toBe(cover?.id);
+    expect(result.publication.stylesheetAssetIds).toEqual([css?.id]);
+    expect(result.assetReferencesUnresolved).toBe(1);
+    expect(result.warnings.some((warning) => warning.includes('weird.woff2'))).toBe(true);
+  });
+
+  it('slugifies and de-duplicates chapter ids from spine idrefs', async () => {
+    const spec = sampleSpec();
+    spec.spineExtras = ['    <itemref idref="ch1"/>'];
+    const result = await convertEpubToDraft(buildEpubFromSpec(spec));
+    expect(result.publication.chapters.map((chapter) => chapter.id)).toEqual([
+      'ch1',
+      'ch2',
+      'ch1-2',
+    ]);
+    expect(result.publication.chapters[2]?.order).toBe(2);
+  });
+
+  it('falls back to "Chapter N" when a chapter has no title', async () => {
+    const spec = sampleSpec();
+    spec.chapters = [
+      {
+        href: 'chapters/named.xhtml',
+        title: 'Named',
+        body: xhtmlDoc('<p>No heading here.</p>'),
+      },
+      {
+        href: 'chapters/blank.xhtml',
+        title: 'Blank',
+        body: xhtmlDoc('<div><p>Still no heading.</p></div>'),
+      },
+    ];
+    const result = await convertEpubToDraft(buildEpubFromSpec(spec));
+    expect(result.publication.chapters[0]?.title).toBe('Chapter 1');
+    expect(result.publication.chapters[1]?.title).toBe('Chapter 2');
+  });
+
+  it('truncates oversized chapters and warns', async () => {
+    const spec = sampleSpec();
+    const longParagraph = `<p>${'word '.repeat(120)}</p>`;
+    spec.chapters = [
+      {
+        href: 'chapters/long.xhtml',
+        title: 'Long',
+        body: xhtmlDoc(longParagraph),
+      },
+    ];
+    spec.items = [];
+    spec.manifestExtras = [];
+    spec.extraFiles = [];
+    const result = await convertEpubToDraft(buildEpubFromSpec(spec), {
+      chapterContentLimit: 120,
+    });
+    expect(result.publication.chapters[0]?.contentHtml.length).toBeLessThanOrEqual(120);
+    expect(result.warnings.some((warning) => warning.includes('truncated'))).toBe(true);
+  });
+
+  it('warns and skips over-limit and non-eligible media', async () => {
+    const spec = sampleSpec();
+    spec.items = [
+      ...(spec.items ?? []),
+      {
+        id: 'huge',
+        href: 'assets/huge.png',
+        mediaType: 'image/png',
+        data: deterministicBytes(6 * 1024 * 1024),
+      },
+    ];
+    const result = await convertEpubToDraft(buildEpubFromSpec(spec));
+    expect(result.assets.some((asset) => asset.name === 'huge.png')).toBe(false);
+    expect(
+      result.warnings.some((warning) => warning.includes('huge.png') && warning.includes('limit')),
+    ).toBe(true);
+  });
+
+  it('leaves coverImageAssetId unset when the cover is not eligible', async () => {
+    const spec = sampleSpec();
+    spec.manifestExtras = [
+      '    <item id="cover" href="assets/cover.ttf" media-type="font/ttf" properties="cover-image"/>',
+    ];
+    spec.extraFiles = [{ name: 'OEBPS/assets/cover.ttf', data: deterministicBytes(64), method: 0 }];
+    const result = await convertEpubToDraft(buildEpubFromSpec(spec));
+    expect(result.publication.coverImageAssetId).toBeNull();
+    expect(result.warnings.some((warning) => warning.includes('cover'))).toBe(true);
+  });
+});
+
+describe('convertEpubToDraft archive boundary (validateArchive)', () => {
+  it('rejects path traversal entries', async () => {
+    const spec = sampleSpec();
+    spec.extraFiles = [{ name: 'OEBPS/../evil.txt', data: new Uint8Array([1]), method: 0 }];
+    const archive = buildEpubFromSpec(spec);
+    await expect(validateArchive(archive)).rejects.toBeInstanceOf(ArchiveRejectionError);
+  });
+
+  it('rejects zip-bomb-shaped entries', async () => {
+    const archive = buildZip([
+      { name: 'mimetype', data: new TextEncoder().encode('application/epub+zip'), method: 0 },
+      { name: 'payload.bin', data: new Uint8Array(1024 * 1024), method: 8 },
+    ]);
+    await expect(validateArchive(archive)).rejects.toBeInstanceOf(ArchiveRejectionError);
+  });
+});

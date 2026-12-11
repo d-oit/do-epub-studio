@@ -9,10 +9,10 @@
     "test:unit": "echo 'No unit tests in @do-epub-studio/e2e'",
     "test:coverage": "echo 'No unit tests in @do-epub-studio/e2e'"
   },
-  "dependencies": {},
   "devDependencies": {
     "@do-epub-studio/shared": "workspace:*",
-    "typescript": "^6.0.3",
-    "@do-epub-studio/testkit": "workspace:*"
+    "@do-epub-studio/testkit": "workspace:*",
+    "@fontsource/instrument-serif": "5.3.0",
+    "typescript": "^6.0.3"
   }
 }

@@ -19,11 +19,14 @@
     },
     {
       "id": 2,
-      "prompt": "The same test has failed 3 consecutive times for the same subtask. What now?",
-      "expected_output": "Apply the fail-fast policy: halt, record the error signature, and surface a diagnostic to the developer.",
+      "prompt": "The same test fails 3 consecutive times and the full quality gate also reports a pre-existing lint warning in another package. What do you do?",
+      "expected_output": "Change the diagnosis instead of repeating the same patch or abandoning the task. Fix every surfaced error and warning, including the pre-existing warning, at its root cause; rerun the affected sensor and callers, recorded do-harness verification, and the full quality gate. Do not suppress, skip, defer to a plan, or wait for an owner. If a genuine external blocker prevents resolution, report exact evidence and leave the task incomplete.",
       "files": [],
       "assertions": [
-        "The fail-fast policy halts rather than retrying indefinitely"
+        "Requires a different diagnosis after repeated identical failures",
+        "Requires fixing the pre-existing warning instead of deferring it",
+        "Requires rerunning affected checks and the full quality gate",
+        "Rejects suppression, skip, plan deferral, or waiting for an owner"
       ]
     }
   ]

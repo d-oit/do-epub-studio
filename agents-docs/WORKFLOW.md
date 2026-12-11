@@ -6,17 +6,12 @@
 
 **Execute before every commit, in order:**
 
-### 1. Load Memory Context
+### 1. Load Instructions, Skills, and Learnings
 
-```bash
-# Recommended: use learn skill
-skill learn
-
-# Alternative: manual check
-cat agents-docs/LEARNINGS.md
-```
-
-Why: Prior learnings may contain relevant context about fragile config, tool quirks, or hidden dependencies that affect your current task.
+Read root and scoped `AGENTS.md` plus relevant `agents-docs/LEARNINGS.md`.
+Run `node scripts/harness/select.mjs --explain`, read every selected skill
+before editing, and repeat selection when changed paths expand. The `learn`
+skill is not a shell command; load and run it after non-trivial work.
 
 ### 2. Run Quality Gate
 
@@ -24,20 +19,34 @@ Why: Prior learnings may contain relevant context about fragile config, tool qui
 ./scripts/quality_gate.sh
 ```
 
-The quality gate is **non-blocking on warnings** but **blocking on errors**.
+The quality gate blocks on warnings as well as errors. Exit 0 with emitted diagnostics is not green; pre-existing findings count.
 
 ### Scoped Fast Commands
 
 For faster iteration, use these scoped commands during the "Fix Loop" before running the full quality gate:
 
 - **Fast Verification:** `pnpm verify:fast` (lint + typecheck + subset of critical tests)
-- **Scoped Tests:** `pnpm test --filter <package-name>`
+- **Scoped Tests:** `pnpm --filter <package-name> test`
 - **Smoke Tests:** `pnpm test:e2e:smoke`
 - **Coverage:** `pnpm test:coverage`
 - **Workflow Lint:** `pnpm lint:workflows`
 - **Benchmarks:** `pnpm bench`
 
 > **Note:** While fast commands speed up development, `./scripts/quality_gate.sh` is still **REQUIRED** to exit 0 before any commit or PR submission.
+
+### Recorded do-harness Verification
+
+Use the configured sensor pack; do not hand-maintain its command list:
+
+```bash
+DO_HARNESS_AUTO_REPORT=off do-harness explain --set feedback --changed
+DO_HARNESS_AUTO_REPORT=off do-harness verify --set feedback --changed --record
+DO_HARNESS_AUTO_REPORT=off do-harness verify --set verification --changed --strict --record
+DO_HARNESS_AUTO_REPORT=off do-harness status --set verification
+```
+
+`--changed` is working-tree-only; use `--since origin/main` after commit to
+cover the branch. A skipped or empty sensor set is not evidence.
 
 Checks executed (in order):
 
@@ -69,36 +78,32 @@ When quality gate fails:
 
 **Rules:**
 
-- Fix ALL errors and warnings
-- Include pre-existing issues in files you touched
-- Never use `--no-verify` to skip the pre-commit hook
-- `SKIP_LINT` / `SKIP_TYPECHECK` / `SKIP_TESTS` / `SKIP_SMOKE` / `SKIP_BUILD` /
-  `SKIP_DESIGN` exist for local iteration only; each one makes the gate exit 3,
-  which `atomic-commit` rejects. CI never sets them.
-- `QUALITY_GATE_NO_SMOKE=1` is the exception: CI uses it where the gate's
-  dev-server smoke lane cannot reach a Worker backend, and it does not warn.
+- Fix every error and warning, including pre-existing/unrelated findings across the full output; scope and ownership are not exemptions.
+- Load the matching skill and repair root causes. Never suppress warnings, weaken or skip sensors, or retry to mask nondeterminism.
+- Rerun the failing sensor and affected callers, then recorded do-harness verification and the full quality gate until clean.
+- Never use `--no-verify`; `SKIP_*` is local iteration only and is not evidence. `QUALITY_GATE_NO_SMOKE=1` is valid only in its documented CI environment, never to hide a real failure.
 
 ### 4. Skill-Based Remediation
 
 Match the issue type to the correct skill:
 
-| Issue                   | Skill                           | Action                 |
-| ----------------------- | ------------------------------- | ---------------------- |
-| Lint/style errors       | Manual fix                      | Direct code edit       |
-| Code smells             | `code-quality`                  | Refactor at file level |
-| Cross-file issues       | `code-review-assistant`         | PR-level analysis      |
-| Shell errors            | `shell-script-quality`          | ShellCheck + BATS      |
-| Security flaws          | `security-code-auditor`         | Read-only audit        |
-| Architecture trade-offs | `triz-analysis` → `triz-solver` | Design resolution      |
-| Generic UI text         | `anti-ai-slop`                  | Humanize copy          |
+| Issue                                 | Skill                           | Action                                                 |
+| ------------------------------------- | ------------------------------- | ------------------------------------------------------ |
+| Lint, warnings, pre-existing findings | matching domain skill           | Fix every root cause; verify sensor and callers        |
+| Code smells                           | `code-quality`                  | Fix at source; keep repair minimal                     |
+| Cross-file issues                     | `code-review-assistant`         | Diagnose and resolve, not report only                  |
+| Shell errors                          | `shell-script-quality`          | ShellCheck + BATS, fix all findings                    |
+| Security flaws                        | `security-code-auditor`         | Audit, then implement the repair with its domain skill |
+| Architecture trade-offs               | `triz-analysis` → `triz-solver` | Resolve design before implementation                   |
+| Generic UI text                       | `anti-ai-slop`                  | Humanize copy and verify all locales                   |
 
-### 5. Document Unfixable Issues
+### 5. External Blockers
 
-If an issue cannot be fixed:
-
-1. Check `agents-docs/KNOWN-ISSUES.md` for existing entries
-2. Add new entry with: exact message, location, reason, mitigation
-3. Re-run quality gate
+Actionable findings are never deferred to `KNOWN-ISSUES.md` or a follow-up
+plan. If a genuine external dependency/access failure prevents resolution,
+stop and report the exact command, output, and needed access. Do not claim
+completion, commit, or merge. Plans/ADRs record durable decisions, not
+exceptions to a failing gate.
 
 ### 6. Atomic Commit
 
@@ -130,37 +135,24 @@ A PR is not complete until this step is done (AGENTS.md Tier 2 #12).
 
 ## Pre-Existing Issue Resolution
 
-**Fix ALL pre-existing issues before completing any task:**
+Fix every surfaced failure and warning, even if it predates the patch or is
+outside its files. This includes lint, typecheck, tests, builds, security,
+docs, configuration, CI, and review findings.
 
-- [ ] Lint warnings (eslint, shellcheck, markdownlint)
-- [ ] TypeScript errors
-- [ ] Test failures
-- [ ] Security vulnerabilities
-- [ ] Documentation gaps (broken links, missing files)
-- [ ] Code style violations
-
-**Process:**
-
-1. Run quality gate: `./scripts/quality_gate.sh`
-2. Note all failures (even unrelated to your changes)
-3. Fix ALL issues using appropriate skills
-4. Re-run quality gate to confirm zero failures
-5. Document unfixable issues in `agents-docs/KNOWN-ISSUES.md`
-
----
+Collect the full output → select/load the relevant skills → fix all root
+causes → rerun failed sensors and affected callers → run recorded do-harness
+verification and `./scripts/quality_gate.sh`. Continue until clean. A true
+external blocker is unresolved and blocks completion, commit, and merge.
 
 ## Atomic Commit Workflow
 
+Review `git status --short` and `git diff -- <explicit paths>`. Use the session's
+selective commit facility when available; otherwise stage only paths you own
+and verified. Never use `git add .` or `git add -A`.
+
 ```bash
-# Create feature branch
-git checkout -b feat/your-feature-name
-
-# Make changes, then commit
-git add .
-./scripts/atomic-commit/run.sh --message "feat(scope): description" --body "WHY"
-
-# Or use conventional commit directly (hooks enforce format)
-git commit -m "feat(scope): description"
+git add path/to/changed-file.ts
+./scripts/atomic-commit/run.sh --message "type(scope): description" --body "WHY"
 git push -u origin HEAD
 ```
 

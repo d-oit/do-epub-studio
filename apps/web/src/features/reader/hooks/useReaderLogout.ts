@@ -4,7 +4,7 @@ import { createSpanId, createTraceId } from '@do-epub-studio/shared';
 import { apiRequest } from '../../../lib/api';
 import { logClientEvent } from '../../../lib/client-logger';
 import { cancelPendingRetry } from '../../../lib/offline/sync';
-import { clearAllEncryptedData } from '../../../lib/offline/db';
+import { clearEncryptedDataOnAuthLoss } from '../../../lib/offline/auth-loss-cleanup';
 import { useAuthStore } from '../../../stores/auth';
 
 /**
@@ -15,7 +15,7 @@ import { useAuthStore } from '../../../stores/auth';
  */
 async function teardownDeviceData(): Promise<boolean> {
   try {
-    await clearAllEncryptedData();
+    await clearEncryptedDataOnAuthLoss();
     if (typeof window !== 'undefined' && 'caches' in window) {
       await window.caches.delete('book-content');
     }

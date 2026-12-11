@@ -71,6 +71,61 @@ export class InMemorySyncServer {
     this.counter += 1;
     return `${prefix}-${this.counter}`;
   }
+  /** Replay detection for idempotent creates keyed by mutation_id. */
+  private findReplay<T extends { bookId: string; mutationId: string | null }>(
+    rows: Map<string, T>,
+    mutationId: string | null,
+    bookId: string,
+    toData: (row: T) => object,
+  ): ApplyResult | null {
+    if (mutationId === null) return null;
+    for (const existing of rows.values()) {
+      if (existing.mutationId !== mutationId) continue;
+      if (existing.bookId !== bookId) {
+        return {
+          status: 403,
+          body: errorBody('Access denied', 'FORBIDDEN'),
+          committed: false,
+          replay: true,
+        };
+      }
+      return {
+        status: 200,
+        body: { ok: true, data: toData(existing) },
+        committed: false,
+        replay: true,
+      };
+    }
+    return null;
+  }
+
+  private notFound(label: string): ApplyResult {
+    return {
+      status: 404,
+      body: errorBody(label, 'NOT_FOUND'),
+      committed: false,
+      replay: false,
+    };
+  }
+
+  private progressConflict(): ApplyResult {
+    return {
+      status: 409,
+      body: errorBody('Reading progress changed on the server', 'PROGRESS_CONFLICT'),
+      committed: false,
+      replay: false,
+      errorCode: 'PROGRESS_CONFLICT',
+    };
+  }
+
+  private progressReplay(row: ServerProgressRow): ApplyResult {
+    return {
+      status: 200,
+      body: { ok: true, data: progressData(row) },
+      committed: false,
+      replay: true,
+    };
+  }
 
   applyRequest(req: ApplyRequest): ApplyResult {
     const { method, path } = req;
@@ -137,34 +192,11 @@ export class InMemorySyncServer {
 
   private createHighlight(bookId: string, body: Record<string, unknown> | null): ApplyResult {
     const mutationId = str(body, 'mutationId') ?? null;
-    let row: ServerHighlightRow | undefined;
-    if (mutationId !== null) {
-      for (const existing of this.highlights.values()) {
-        if (existing.mutationId === mutationId) {
-          row = existing;
-          break;
-        }
-      }
-      if (row) {
-        if (row.bookId !== bookId) {
-          return {
-            status: 403,
-            body: errorBody('Access denied', 'FORBIDDEN'),
-            committed: false,
-            replay: true,
-          };
-        }
-        return {
-          status: 200,
-          body: { ok: true, data: toHighlightDto(row) },
-          committed: false,
-          replay: true,
-        };
-      }
-    }
+    const replay = this.findReplay(this.highlights, mutationId, bookId, toHighlightDto);
+    if (replay) return replay;
     const locator = (body?.locator as Record<string, unknown> | undefined) ?? {};
     this.beforeApply?.(`/api/books/${bookId}/highlights`);
-    row = {
+    const row: ServerHighlightRow = {
       id: this.nextId('srv-hl'),
       bookId,
       userEmail: 'reader@example.com',
@@ -188,13 +220,7 @@ export class InMemorySyncServer {
 
   private patchHighlight(id: string, body: Record<string, unknown> | null): ApplyResult {
     const row = this.highlights.get(id);
-    if (!row)
-      return {
-        status: 404,
-        body: errorBody('Highlight', 'NOT_FOUND'),
-        committed: false,
-        replay: false,
-      };
+    if (!row) return this.notFound('Highlight');
     const note = str(body, 'note');
     if (note !== undefined) row.note = note;
     const color = str(body, 'color');
@@ -215,34 +241,11 @@ export class InMemorySyncServer {
 
   private createComment(bookId: string, body: Record<string, unknown> | null): ApplyResult {
     const mutationId = str(body, 'mutationId') ?? null;
-    let row: ServerCommentRow | undefined;
-    if (mutationId !== null) {
-      for (const existing of this.comments.values()) {
-        if (existing.mutationId === mutationId) {
-          row = existing;
-          break;
-        }
-      }
-      if (row) {
-        if (row.bookId !== bookId) {
-          return {
-            status: 403,
-            body: errorBody('Access denied', 'FORBIDDEN'),
-            committed: false,
-            replay: true,
-          };
-        }
-        return {
-          status: 200,
-          body: { ok: true, data: toCommentDto(row) },
-          committed: false,
-          replay: true,
-        };
-      }
-    }
+    const replay = this.findReplay(this.comments, mutationId, bookId, toCommentDto);
+    if (replay) return replay;
     const locator = (body?.locator as Record<string, unknown> | undefined) ?? {};
     this.beforeApply?.(`/api/books/${bookId}/comments`);
-    row = {
+    const row: ServerCommentRow = {
       id: this.nextId('srv-cm'),
       bookId,
       userEmail: 'reader@example.com',
@@ -269,13 +272,7 @@ export class InMemorySyncServer {
 
   private patchComment(id: string, body: Record<string, unknown> | null): ApplyResult {
     const row = this.comments.get(id);
-    if (!row)
-      return {
-        status: 404,
-        body: errorBody('Comment', 'NOT_FOUND'),
-        committed: false,
-        replay: false,
-      };
+    if (!row) return this.notFound('Comment');
     const nextBody = str(body, 'body');
     if (nextBody !== undefined) row.body = nextBody;
     const status = str(body, 'status');
@@ -294,13 +291,7 @@ export class InMemorySyncServer {
 
   private deleteComment(id: string): ApplyResult {
     const row = this.comments.get(id);
-    if (!row)
-      return {
-        status: 404,
-        body: errorBody('Comment', 'NOT_FOUND'),
-        committed: false,
-        replay: false,
-      };
+    if (!row) return this.notFound('Comment');
     row.status = 'deleted';
     row.updatedAt = sleepNow();
     return { status: 200, body: { ok: true }, committed: true, replay: false };
@@ -308,29 +299,11 @@ export class InMemorySyncServer {
 
   private createBookmark(bookId: string, body: Record<string, unknown> | null): ApplyResult {
     const mutationId = str(body, 'mutationId') ?? null;
-    let row: ServerBookmarkRow | undefined;
-    if (mutationId !== null) {
-      for (const existing of this.bookmarks.values()) {
-        if (existing.mutationId === mutationId) {
-          row = existing;
-          break;
-        }
-      }
-      if (row) {
-        if (row.bookId !== bookId) {
-          return {
-            status: 403,
-            body: errorBody('Access denied', 'FORBIDDEN'),
-            committed: false,
-            replay: true,
-          };
-        }
-        return { status: 200, body: { ok: true, data: row }, committed: false, replay: true };
-      }
-    }
+    const replay = this.findReplay(this.bookmarks, mutationId, bookId, (row) => row);
+    if (replay) return replay;
     const locatorRaw = (body?.locator as Record<string, unknown> | undefined) ?? {};
     this.beforeApply?.(`/api/books/${bookId}/bookmarks`);
-    row = {
+    const row: ServerBookmarkRow = {
       id: this.nextId('srv-bm'),
       bookId,
       userEmail: 'reader@example.com',
@@ -377,20 +350,10 @@ export class InMemorySyncServer {
     const mutationId = str(body, 'mutationId') ?? '';
     const replaySnapshot = this.progressMutations.get(mutationId);
     if (replaySnapshot) {
-      return {
-        status: 200,
-        body: { ok: true, data: progressData(replaySnapshot) },
-        committed: false,
-        replay: true,
-      };
+      return this.progressReplay(replaySnapshot);
     }
     if (this.progress && this.progress.mutationId === mutationId) {
-      return {
-        status: 200,
-        body: { ok: true, data: progressData(this.progress) },
-        committed: false,
-        replay: true,
-      };
+      return this.progressReplay(this.progress);
     }
     const now = sleepNow();
     const baseRevision = num(body, 'baseRevision') ?? 0;
@@ -407,13 +370,7 @@ export class InMemorySyncServer {
         dependsOn === existing.mutationId &&
         existing.revision > baseRevision;
       if (existing.revision !== baseRevision && !followsLocalMutation) {
-        return {
-          status: 409,
-          body: errorBody('Reading progress changed on the server', 'PROGRESS_CONFLICT'),
-          committed: false,
-          replay: false,
-          errorCode: 'PROGRESS_CONFLICT',
-        };
+        return this.progressConflict();
       }
       existing.locator = locator;
       existing.progressPercent = progressPercent;
@@ -423,13 +380,7 @@ export class InMemorySyncServer {
       this.progressMutations.set(mutationId, { ...existing });
     } else {
       if (baseRevision !== 0 || dependsOn !== undefined) {
-        return {
-          status: 409,
-          body: errorBody('Reading progress changed on the server', 'PROGRESS_CONFLICT'),
-          committed: false,
-          replay: false,
-          errorCode: 'PROGRESS_CONFLICT',
-        };
+        return this.progressConflict();
       }
       this.progress = {
         id: this.nextId('srv-pr'),
@@ -445,13 +396,7 @@ export class InMemorySyncServer {
     }
     const applied = this.progressMutations.get(mutationId);
     if (!applied) {
-      return {
-        status: 409,
-        body: errorBody('Reading progress changed on the server', 'PROGRESS_CONFLICT'),
-        committed: false,
-        replay: false,
-        errorCode: 'PROGRESS_CONFLICT',
-      };
+      return this.progressConflict();
     }
     return {
       status: 200,

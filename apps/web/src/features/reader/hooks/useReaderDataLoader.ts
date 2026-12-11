@@ -204,6 +204,7 @@ export function useReaderDataLoader({
         );
         source = 'server';
       } catch (err) {
+        if (isCancelled || currentGen !== generationRef.current) return;
         const error = err instanceof Error ? err : new Error(String(err));
         const status = (error as { status?: number }).status;
 

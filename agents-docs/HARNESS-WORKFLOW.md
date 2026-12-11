@@ -59,6 +59,18 @@ node scripts/harness/check-profiles-consistency.mjs
 
 Root aliases: `pnpm harness:select -- …` and `pnpm harness:consistency`.
 
+`do-harness.toml` owns sensor commands; inspect before running:
+
+```bash
+DO_HARNESS_AUTO_REPORT=off do-harness explain --set feedback --changed
+DO_HARNESS_AUTO_REPORT=off do-harness verify --set feedback --changed --record
+DO_HARNESS_AUTO_REPORT=off do-harness verify --set verification --changed --strict --record
+DO_HARNESS_AUTO_REPORT=off do-harness status --set verification
+```
+
+After committing, use `--since origin/main` to include branch changes. Explain
+first so selected sensors and skipped reasons are visible.
+
 MCP: optional. If an MCP server exposes harness commands, it MUST delegate to
 this CLI (or `do-harness verify/explain`) and must not re-implement selection —
 a divergent copy is the exact drift this workflow exists to prevent.
@@ -127,28 +139,15 @@ duplicates removed, and changed paths are sorted before matching.
 
 ## 4. Task lifecycle (the steps)
 
-1. **Inspect** — read the issue/plan; extract the changed-path set
-   (`git diff --name-only origin/main...`).
-2. **Select** — `node scripts/harness/select.mjs --changed … --explain`.
-   Read the plan: profiles, skills, sensors, skips. Load only the listed
-   skills (L2) — never all 40+.
-3. **Slice** — implement the smallest change slice; re-run select as paths
-   change.
-4. **Run affected sensors** — `node scripts/harness/select.mjs --run --json`
-   (or run the printed commands directly). Fix failures before continuing.
-5. **Escalate** — when the slice is complete, ensure integration checks that
-   need a browser/dev-server (a11y, viewport, perfor, visual, console, i18n,
-   E2E) are exercised: add the required paths or use `--release` to close the
-   gate gap, then run the full `./scripts/quality_gate.sh`.
-6. **Release gate** — CI Full Quality Gate remains authoritative and
-   merge-blocking (ADR-246). Local fast/integration evidence never substitutes
-   for it.
-7. **Evidence** — attach the `--json` evidence document to the PR summary:
-   changed paths, selected sensors/skills/commands, skipped + reasons,
-   per-command results, environment facts, verification level.
-8. **Learn** — run the `learn` skill; file non-obvious discoveries in
-   `agents-docs/LEARNINGS.md` / `scripts/AGENTS.md` / skill `AGENTS.md` per
-   the POST-TASK LEARNING rules (silence is not a valid skip).
+1. **Inspect** — read the issue/plan and root/scoped `AGENTS.md`; identify changed paths and relevant learnings.
+2. **Select** — run `node scripts/harness/select.mjs --changed … --explain`. Load every selected skill plus mandatory domain/security skills; rerun selection when paths change.
+3. **Slice** — implement the smallest correct change; assign non-overlapping files to parallel agents.
+4. **Run affected sensors** — `node scripts/harness/select.mjs --run --json`; also use the `do-harness` commands in §2. `do-harness.toml` is the sensor source of truth.
+5. **Close every finding** — fix all errors and warnings, including pre-existing or unrelated diagnostics in the complete output. Scope, ownership, zero-exit-with-warnings, and repeated failures are not exemptions; change strategy rather than abandoning a sensor.
+6. **Verify callers** — rerun the failed sensor, affected callers, recorded feedback and strict verification sets, then the full `./scripts/quality_gate.sh`. Do not run heavy gates concurrently.
+7. **Release gate** — CI Full Quality Gate remains authoritative and merge-blocking (ADR-246); skipped or unconfigured sensors are not evidence.
+8. **Evidence** — attach selector JSON, do-harness status/results, exact commands and exit codes, selected skills/sensors, environment facts, and verification level to the PR.
+9. **Learn** — run the `learn` skill; file non-obvious findings in the scoped learning file. Silence is not a valid skip.
 
 ## 5. Evidence JSON schema
 

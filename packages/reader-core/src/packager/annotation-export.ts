@@ -1,14 +1,16 @@
 import { buildZip, ZipOutputLimitError, type ZipEntry } from './zip';
 import {
   getSpineTargets,
-  normalizeArchivePath,
-  parseContainerRootfile,
   parsePackageDocument,
-  resolvePackageHref,
   validateEncryptionFile,
   type EpubPackageDocument,
   type EpubPackageUpdate,
 } from './annotation-export-xml';
+import {
+  normalizeArchivePath,
+  parseContainerRootfile,
+  resolvePackageHref,
+} from './annotation-export-xml-utils';
 import { updatePackageForAnnotations } from './annotation-export-navigation';
 import {
   EpubAnnotationExportError,

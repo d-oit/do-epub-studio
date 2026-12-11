@@ -14,7 +14,7 @@ export function SwUpdateNotification() {
   const [isExiting, setIsExiting] = useState(false);
 
   const handleUpdate = useCallback(() => {
-    updateServiceWorker?.();
+    void updateServiceWorker?.();
     dismiss();
   }, [updateServiceWorker, dismiss]);
 

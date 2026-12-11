@@ -1,0 +1,45 @@
+name: Render Demo Content Smoke
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-demo-content-smoke
+  cancel-in-progress: false
+
+jobs:
+  demo-content:
+    name: Real demo EPUB on Render
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Read demo EPUB from the live Render origin
+        env:
+          E2E_DEMO_PREVIEW_URL: https://do-epub-studio.onrender.com
+        run: pnpm exec playwright test --project=demo-preview --grep "read-only demo EPUB smoke"
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-render-demo
+          path: playwright-report/
+          retention-days: 7

@@ -1,0 +1,27 @@
+{
+  "skill_name": "test-runner",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "The unit tests pass, but do-harness reports a skipped sensor and a pre-existing warning in a different package. Can the task be reported green?",
+      "expected_output": "No. A skipped sensor and any warning are not green evidence. Configure and run the real selected sensor, fix the warning at its root cause, then rerun the affected tests/callers, recorded do-harness verification, and the full quality gate.",
+      "files": [],
+      "assertions": [
+        "Rejects treating skipped sensors or warnings as green",
+        "Requires resolving the pre-existing warning",
+        "Requires rerunning affected tests and full verification"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "The same test failed three times after the same patch was applied. What is the next step?",
+      "expected_output": "Stop repeating the same patch, inspect the recorded failure, select the matching domain skill, change the diagnosis, and fix the root cause. Rerun the failed test, affected callers, recorded do-harness verification, and full quality gate; do not retry to mask nondeterminism, skip, or defer.",
+      "files": [],
+      "assertions": [
+        "Requires a changed diagnosis rather than another identical retry",
+        "Requires fixing the root cause and rerunning affected callers",
+        "Rejects skipping, suppressing, or deferring the finding"
+      ]
+    }
+  ]
+}

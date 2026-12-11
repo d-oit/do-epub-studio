@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { test, expect, type Page, type Route } from '@playwright/test';
+import { buildEpubFromSpec, generatePng, xhtmlDoc } from '@do-epub-studio/testkit';
+
 import {
   createMinimalEpub,
   mockReaderApi,
@@ -48,6 +51,69 @@ const EPUB_BUFFER = createMinimalEpub(
     },
   ],
   { title: 'Offline Test Book', identifier: 'urn:uuid:offline-test-book' },
+);
+
+const OFFLINE_FONT = readFileSync(
+  new URL(
+    './node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2',
+    import.meta.url,
+  ),
+);
+
+const OFFLINE_SECOND_CHAPTER_CFI = 'epubcfi(/6/4[ch2]!/4/4[offline-second-chapter]/1:0)';
+
+const OFFLINE_PACKAGE_EPUB = Buffer.from(
+  buildEpubFromSpec({
+    version: '3.0',
+    title: 'Offline Test Book',
+    language: 'en',
+    uniqueId: 'offline-test-package',
+    includeNavDoc: true,
+    chapters: [
+      {
+        href: 'chapter1.xhtml',
+        title: 'Chapter One',
+        body: xhtmlDoc(
+          `<h1>Chapter One</h1><p>OFFLINE TEST CONTENT for the offline reader test.</p><p id="offline-font-proof">OFFLINE FONT CONTENT</p><img id="offline-package-image" src="images/pixel.png" alt="Offline package image" /><a id="offline-cfi-link" href="content.opf#${encodeURI(OFFLINE_SECOND_CHAPTER_CFI)}">Open Chapter Two</a>`,
+          '<title>Chapter One</title><link rel="stylesheet" type="text/css" href="styles/offline.css" /><style>@font-face { font-family: "Offline Fixture"; src: url("fonts/offline.woff2") format("woff2"); } #offline-font-proof { font-family: "Offline Fixture", serif; }</style>',
+        ),
+      },
+      {
+        href: 'chapter2.xhtml',
+        title: 'Chapter Two',
+        body: xhtmlDoc(
+          '<h1>Chapter Two</h1><p id="offline-second-chapter">OFFLINE SECOND CHAPTER CONTENT</p>',
+          '<title>Chapter Two</title>',
+        ),
+      },
+    ],
+    items: [
+      {
+        id: 'offline-css',
+        href: 'styles/offline.css',
+        mediaType: 'text/css',
+        data: new TextEncoder().encode(`
+
+#offline-package-image {
+  width: 80px;
+  height: 80px;
+}
+`),
+      },
+      {
+        id: 'offline-font',
+        href: 'fonts/offline.woff2',
+        mediaType: 'font/woff2',
+        data: OFFLINE_FONT,
+      },
+      {
+        id: 'offline-image',
+        href: 'images/pixel.png',
+        mediaType: 'image/png',
+        data: generatePng(7),
+      },
+    ],
+  }),
 );
 
 const EPUB_URL = 'http://127.0.0.1:0/test/offline-test.epub';
@@ -155,6 +221,160 @@ test.describe('Offline reader', () => {
     await expect
       .poll(() => getChapterText(page), { timeout: 15_000 })
       .toContain('OFFLINE TEST CONTENT');
+  });
+
+  test('@mobile @pwa opens a library download on the first cold offline launch', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await waitForServiceWorkerActivation(page);
+    await page.reload();
+    await page.waitForLoadState('domcontentloaded');
+    await expect
+      .poll(async () => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), {
+        timeout: 15_000,
+        message: 'Service Worker must control the app shell before offline download',
+      })
+      .toBe(true);
+    await page.goto(`/login?book=${TEST_USER.bookSlug}`);
+    const epubUrl = new URL(
+      `/api/files/${LOGIN_RESPONSE.data.book.id}/offline-test.epub`,
+      page.url(),
+    ).href;
+    const libraryLoginResponse = {
+      ...LOGIN_RESPONSE,
+      data: {
+        ...LOGIN_RESPONSE.data,
+        capabilities: { ...LOGIN_RESPONSE.data.capabilities, canAuthor: true },
+      },
+    };
+    let offline = false;
+    let fileUrlRequests = 0;
+
+    await context.route('**/api/access/request', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(libraryLoginResponse),
+      });
+    });
+    await context.route('**/api/books/*/file-url', async (route) => {
+      fileUrlRequests += 1;
+      if (offline) {
+        await route.abort('internetdisconnected');
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true,
+          data: {
+            url: epubUrl,
+            fileSize: OFFLINE_PACKAGE_EPUB.byteLength,
+          },
+        }),
+      });
+    });
+    await context.route(`**${new URL(epubUrl).pathname}`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/epub+zip',
+        body: OFFLINE_PACKAGE_EPUB,
+      });
+    });
+    await context.route(/\/api\/books\?limit=50&offset=0$/, async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true,
+          data: {
+            items: [
+              {
+                id: LOGIN_RESPONSE.data.book.id,
+                slug: LOGIN_RESPONSE.data.book.slug,
+                title: LOGIN_RESPONSE.data.book.title,
+                authorName: LOGIN_RESPONSE.data.book.authorName,
+                progressPercent: 0,
+                progressUpdatedAt: null,
+              },
+            ],
+            total: 1,
+            page: 1,
+            pageSize: 50,
+            hasMore: false,
+          },
+        }),
+      });
+    });
+
+    await page.getByLabel('Email Address').fill(TEST_USER.email);
+    await page.getByRole('textbox', { name: 'Password' }).fill(TEST_USER.password);
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/author/books/${LOGIN_RESPONSE.data.book.id}$`));
+    await waitForServiceWorkerActivation(page);
+    await page.goto('/library');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect
+      .poll(async () => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), {
+        timeout: 15_000,
+        message: 'Service Worker must control the library before offline launch',
+      })
+      .toBe(true);
+
+    await page.getByRole('button', { name: 'Download for offline', exact: true }).click();
+    await expect(page.getByText('Available offline')).toBeVisible();
+    expect(fileUrlRequests).toBe(1);
+
+    offline = true;
+    await context.setOffline(true);
+    await page.goto(`/read/${TEST_USER.bookSlug}`, { waitUntil: 'domcontentloaded' });
+    await expect
+      .poll(() => getChapterText(page), { timeout: 30_000 })
+      .toContain('OFFLINE TEST CONTENT');
+    await expect(page.getByText(/Failed to load book/)).toHaveCount(0);
+
+    const readerFrame = page.frameLocator('iframe').first();
+    const image = readerFrame.locator('#offline-package-image');
+    await expect(image).toBeVisible();
+    await expect
+      .poll(
+        () =>
+          image.evaluate((element) => {
+            const imageElement = element as HTMLImageElement;
+            return imageElement.complete && imageElement.naturalWidth > 0;
+          }),
+        { timeout: 15_000 },
+      )
+      .toBe(true);
+
+    const fontProof = readerFrame.locator('#offline-font-proof');
+    await expect(fontProof).toBeVisible();
+
+    await expect
+      .poll(
+        () =>
+          fontProof.evaluate((element) =>
+            Array.from(element.ownerDocument.fonts).some(
+              (font) => font.family.includes('Offline Fixture') && font.status === 'loaded',
+            ),
+          ),
+        { timeout: 15_000 },
+      )
+      .toBe(true);
+
+    const cfiLink = readerFrame.getByRole('link', { name: 'Open Chapter Two' });
+    await cfiLink.focus();
+    await cfiLink.press('Enter');
+    await expect
+      .poll(() => getChapterText(page), { timeout: 15_000 })
+      .toContain('OFFLINE SECOND CHAPTER CONTENT');
   });
 
   test('@mobile @pwa detects offline/online status transitions', async ({ page, context }) => {

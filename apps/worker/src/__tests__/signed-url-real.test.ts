@@ -9,6 +9,12 @@ describe('signed-url utilities (real implementation)', () => {
   const env = {
     APP_BASE_URL: 'https://test.example.com',
     SESSION_SIGNING_SECRET: process.env.TEST_SESSION_SIGNING_SECRET || 'test-secret',
+    BOOKS_BUCKET: {
+      head: () => ({
+        size: 2560,
+        httpMetadata: { contentType: 'application/epub+zip' },
+      }),
+    },
   } as unknown as Parameters<typeof generateSignedUrl>[0];
   const bookId = 'book-123';
   const fileKey = 'books/book-123/content.epub';
@@ -16,6 +22,8 @@ describe('signed-url utilities (real implementation)', () => {
   describe('generateSignedUrl', () => {
     it('generates a URL with the expected HMAC format', async () => {
       const result = await generateSignedUrl(env, bookId, fileKey);
+      expect(result).not.toBeNull();
+      if (!result) throw new Error('Expected an existing R2 object to produce a signed URL');
 
       expect(result.url).toContain(env.APP_BASE_URL + '/api/files/' + bookId + '/' + fileKey);
       expect(result.url).toContain('expires=');
@@ -44,7 +52,9 @@ describe('signed-url utilities (real implementation)', () => {
 
   describe('verifySignedUrlSignature', () => {
     it('returns true for valid HMAC signature', async () => {
-      const { url } = await generateSignedUrl(env, bookId, fileKey);
+      const result = await generateSignedUrl(env, bookId, fileKey);
+      if (!result) throw new Error('Expected an existing R2 object to produce a signed URL');
+      const { url } = result;
       const urlObj = new URL(url);
       const expires = urlObj.searchParams.get('expires') as string;
       const signature = urlObj.searchParams.get('signature') as string;
@@ -54,7 +64,9 @@ describe('signed-url utilities (real implementation)', () => {
     });
 
     it('returns false for tampered bookId', async () => {
-      const { url } = await generateSignedUrl(env, bookId, fileKey);
+      const result = await generateSignedUrl(env, bookId, fileKey);
+      if (!result) throw new Error('Expected an existing R2 object to produce a signed URL');
+      const { url } = result;
       const urlObj = new URL(url);
       const expires = urlObj.searchParams.get('expires') as string;
       const signature = urlObj.searchParams.get('signature') as string;

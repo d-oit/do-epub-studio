@@ -5,6 +5,7 @@ import {
   ApiActionSuccessEnvelopeSchema,
 } from '@do-epub-studio/schema';
 import type { ApiContractEntry } from './types';
+import { ApplyFeedbackBodySchema, ImportEpubBodySchema } from '../routes/author-round-trip-schemas';
 
 /** POST /api/author/books body: CreateBookSchema + authoring template. */
 const AuthorCreateBookSchema = CreateBookSchema.extend({
@@ -40,6 +41,27 @@ export const authorRoutes: ApiContractEntry[] = [
     method: 'POST',
     auth: 'author',
     statusCodes: [200, 201],
+  },
+  {
+    path: '/api/author/books/:id/import-epub',
+    method: 'POST',
+    auth: 'author',
+    statusCodes: [200, 409, 413, 422, 504],
+    request: { body: ImportEpubBodySchema },
+  },
+  {
+    path: '/api/author/books/:id/apply-feedback/preview',
+    method: 'POST',
+    auth: 'author',
+    statusCodes: [200],
+    request: { body: ApplyFeedbackBodySchema },
+  },
+  {
+    path: '/api/author/books/:id/apply-feedback',
+    method: 'POST',
+    auth: 'author',
+    statusCodes: [200, 409],
+    request: { body: ApplyFeedbackBodySchema },
   },
   {
     path: '/api/author/books/:id/assets',

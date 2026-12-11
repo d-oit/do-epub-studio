@@ -1,8 +1,8 @@
 import { getCacheStorage, type CacheStorageLike } from './cache';
 import {
-  parseStagingCacheName,
+  BOOK_PACKAGE_CACHE_PREFIX,
+  STAGING_CACHE_PREFIX,
   tierOfCacheName,
-  TIER_BOOK_PACKAGE,
   TIER_DERIVED,
   TIER_TRANSIENT,
 } from './ownership';
@@ -53,32 +53,17 @@ async function snapshotUsage(deps: EvictionDeps): Promise<UsageSnapshot | null> 
   return { usage: est.usage, quota: est.quota, ratio: est.usage / est.quota };
 }
 
-async function stampStagingFailed(cacheName: string): Promise<void> {
-  const bookId = parseStagingCacheName(cacheName);
-  if (!bookId) return;
-  try {
-    const manifests = await listManifests();
-    const manifest = manifests.find((m) => m.bookId === bookId && m.stagingCacheName === cacheName);
-    if (manifest && manifest.state === 'staging') {
-      await failDownload(
-        bookId,
-        manifest.attemptId,
-        'evicted',
-        'Staging cache evicted under quota pressure',
-      );
-    }
-  } catch {
-    // IDB failure must not block eviction; recovery will reconcile.
-  }
-}
-
 function cacheTierScore(cacheName: string): number {
   const tier = tierOfCacheName(cacheName);
-  if (tier === TIER_DERIVED && cacheName.startsWith('dl-staging/')) return 0;
   if (tier === TIER_TRANSIENT) return 1;
   if (tier === TIER_DERIVED) return 2;
-  if (tier === TIER_BOOK_PACKAGE) return 3;
   return 4;
+}
+
+function isDownloadCacheName(cacheName: string): boolean {
+  return (
+    cacheName.startsWith(BOOK_PACKAGE_CACHE_PREFIX) || cacheName.startsWith(STAGING_CACHE_PREFIX)
+  );
 }
 
 /**
@@ -97,34 +82,73 @@ export async function evictWhile(
     usageRatioAfter: null,
   };
 
-  if (!cacheStorage) {
-    return result;
-  }
+  if (!cacheStorage) return result;
 
-  const manifests = (deps.manifests ?? listManifests)();
-  const [cacheNames, allManifests] = await Promise.all([cacheStorage.keys(), manifests]);
-
-  // Non-book caches, cheapest (staging/transient/derived) first.
-  const nonBookCaches = cacheNames
-    .map((name) => ({ name, score: cacheTierScore(name) }))
-    .filter((c) => c.score < 3)
-    .sort((a, b) => a.score - b.score);
-
-  // Book packages: complete manifests only, LRU by lastAccess.
+  const cacheNames = await cacheStorage.keys();
+  const allManifests = await (deps.manifests ?? listManifests)();
+  const stagingByCacheName = new Map<string, DownloadManifest>();
+  const referencedDownloadCaches = new Set<string>();
   const completeBooks = allManifests
-    .filter((m) => m.state === 'complete')
+    .filter((manifest) => manifest.state === 'complete')
     .sort((a, b) => a.lastAccess - b.lastAccess);
 
+  for (const manifest of allManifests) {
+    if (manifest.state === 'staging') {
+      const cacheName = manifest.stagingCacheName ?? manifest.cacheName;
+      stagingByCacheName.set(cacheName, manifest);
+      referencedDownloadCaches.add(cacheName);
+      if (manifest.stagingCacheName) {
+        referencedDownloadCaches.add(manifest.stagingCacheName);
+      }
+    } else if (manifest.state === 'complete') {
+      referencedDownloadCaches.add(manifest.cacheName);
+      if (manifest.stagingCacheName) {
+        referencedDownloadCaches.add(manifest.stagingCacheName);
+      }
+    }
+  }
+
+  // Download orphans and current staging caches are cheapest; only the latter
+  // require their manifest CAS to succeed before physical deletion.
+  const disposableDownloadCaches = cacheNames.filter(
+    (name) =>
+      isDownloadCacheName(name) &&
+      (stagingByCacheName.has(name) || !referencedDownloadCaches.has(name)),
+  );
+  const nonBookCaches = cacheNames
+    .filter((name) => !isDownloadCacheName(name) && cacheTierScore(name) < 3)
+    .sort((a, b) => cacheTierScore(a) - cacheTierScore(b));
+
   let usage = await snapshotUsage(deps);
-  for (const { name } of nonBookCaches) {
+  for (const name of disposableDownloadCaches) {
     const ctx = { freedBytes: result.freedBytes, usageRatio: usage ? usage.ratio : null };
     if (!shouldContinue(ctx)) break;
     try {
-      if (name.startsWith('dl-staging/')) {
-        await stampStagingFailed(name);
+      const staged = stagingByCacheName.get(name);
+      if (
+        staged &&
+        !(await failDownload(
+          staged.bookId,
+          staged.attemptId,
+          'evicted',
+          'Staging cache evicted under quota pressure',
+        ))
+      ) {
+        usage = await snapshotUsage(deps);
+        continue;
       }
-      await cacheStorage.delete(name);
-      result.removedCaches.push(name);
+      if (await cacheStorage.delete(name)) result.removedCaches.push(name);
+    } catch {
+      // Stale CAS or storage failures must not claim bytes freed.
+    }
+    usage = await snapshotUsage(deps);
+  }
+
+  for (const name of nonBookCaches) {
+    const ctx = { freedBytes: result.freedBytes, usageRatio: usage ? usage.ratio : null };
+    if (!shouldContinue(ctx)) break;
+    try {
+      if (await cacheStorage.delete(name)) result.removedCaches.push(name);
     } catch {
       // Skip caches that fail to delete (in use); try the rest.
     }
@@ -135,13 +159,17 @@ export async function evictWhile(
     const ctx = { freedBytes: result.freedBytes, usageRatio: usage ? usage.ratio : null };
     if (!shouldContinue(ctx)) break;
     try {
-      await cacheStorage.delete(manifest.cacheName);
-      await removeManifest(manifest.bookId);
+      if (!(await removeManifest(manifest.bookId, manifest.attemptId))) {
+        usage = await snapshotUsage(deps);
+        continue;
+      }
       result.evictedBooks.push(manifest.bookId);
-      result.freedBytes += manifest.totalBytes;
-      result.removedCaches.push(manifest.cacheName);
+      if (await cacheStorage.delete(manifest.cacheName)) {
+        result.freedBytes += manifest.totalBytes;
+        result.removedCaches.push(manifest.cacheName);
+      }
     } catch {
-      // One failing book must not block the rest.
+      // Continue without claiming bytes freed when the CAS or delete fails.
     }
     usage = await snapshotUsage(deps);
   }

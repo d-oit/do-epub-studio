@@ -1,11 +1,10 @@
+import { beginDownload, commitDownload, failDownload } from './manifest-store';
 import {
-  beginDownload,
-  commitDownload,
-  failDownload,
-  getManifest,
-  removeManifest,
-} from './manifest-store';
-import { getCacheStorage, isQuotaError, type CacheStorageLike } from './cache';
+  deleteDownloadCaches,
+  getCacheStorage,
+  isQuotaError,
+  type CacheStorageLike,
+} from './cache';
 import { sha256Hex } from './integrity';
 import { prepareSpaceFor } from './eviction';
 import type { DownloadManifest, DownloadResourceSpec } from './manifest-types';
@@ -13,12 +12,9 @@ import type { DownloadManifest, DownloadResourceSpec } from './manifest-types';
 /**
  * Offline download engine (issue #1485).
  *
- * Downloads are staged in a private cache namespace, integrity-verified, then
- * promoted to the book's serving cache. The manifest only flips to
- * `complete` inside a single IndexedDB transaction (CAS on the attempt id)
- * AFTER the verified copy is in place — so a crash or quota failure at any
- * point leaves either a clean `staging`/`failed` manifest or a fully verified
- * book, never a partial book exposed as complete.
+ * Each attempt writes to an isolated cache namespace, verifies the stored
+ * response, then publishes that namespace with one IndexedDB CAS. A partial,
+ * failed, or superseded attempt is never served as a complete book.
  */
 
 export type OfflineDownloadErrorCode =
@@ -52,16 +48,192 @@ export interface DownloadOptions {
 }
 
 function errorCodeOf(err: unknown): OfflineDownloadErrorCode {
+  if (err instanceof OfflineDownloadError) return err.code;
   if (isQuotaError(err)) return 'quota';
   if (err && typeof err === 'object' && 'status' in err && typeof err.status === 'number') {
     if (err.status === 401 || err.status === 403) return 'unauthorized';
   }
-  if (err instanceof DOMException && err.name === 'AbortError') return 'canceled';
+  if (typeof err === 'object' && err !== null && 'name' in err && err.name === 'AbortError') {
+    return 'canceled';
+  }
   return 'network';
 }
 
 function errorMessageOf(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+interface DownloadAttempt {
+  attemptId: string;
+  cacheName: string;
+  previous: DownloadManifest | undefined;
+}
+
+interface DownloadedEpub {
+  url: string;
+  contentType: string;
+  expectedBytes: number;
+  buffer: ArrayBuffer;
+  bytes: number;
+  sha256: string;
+}
+
+interface AttemptContext {
+  bookId: string;
+  attemptId: string;
+  cacheName: string;
+  cacheStorage: CacheStorageLike;
+}
+
+async function resolveFileUrl(options: DownloadOptions): Promise<ResolvedFileUrl> {
+  try {
+    const resolved = await options.resolveFileUrl();
+    options.signal?.throwIfAborted();
+    return resolved;
+  } catch (err) {
+    throw new OfflineDownloadError(errorCodeOf(err), errorMessageOf(err));
+  }
+}
+
+async function beginAttempt(
+  options: DownloadOptions,
+  resolved: ResolvedFileUrl,
+): Promise<DownloadAttempt> {
+  try {
+    return await beginDownload(
+      options.bookId,
+      options.packageVersion ?? resolved.fileId ?? options.bookId,
+      resolved.fileSize ?? 0,
+      options.signal,
+    );
+  } catch (err) {
+    const code = errorCodeOf(err);
+    throw new OfflineDownloadError(
+      code === 'network' ? 'quota' : code,
+      `Could not open a download attempt: ${errorMessageOf(err)}`,
+    );
+  }
+}
+
+async function removePreviousCaches(
+  cacheStorage: CacheStorageLike,
+  previous: DownloadManifest | undefined,
+): Promise<void> {
+  if (!previous) return;
+  try {
+    await deleteDownloadCaches(cacheStorage, previous);
+  } catch {
+    // Best-effort; recovery removes leftovers later.
+  }
+}
+
+async function fetchEpub(
+  options: DownloadOptions,
+  resolved: ResolvedFileUrl,
+): Promise<DownloadedEpub> {
+  const response = await (options.fetchImpl ?? fetch)(resolved.url, {
+    signal: options.signal,
+  });
+  if (response.status !== 200) {
+    throw new OfflineDownloadError('network', `Download failed with status ${response.status}`);
+  }
+
+  const buffer = await response.arrayBuffer();
+  const bytes = buffer.byteLength;
+  const expectedBytes = resolved.fileSize ?? 0;
+  if (bytes === 0) {
+    throw new OfflineDownloadError('integrity', 'Empty EPUB download');
+  }
+  if (expectedBytes > 0 && expectedBytes !== bytes) {
+    throw new OfflineDownloadError(
+      'integrity',
+      `Size mismatch: server reported ${expectedBytes} bytes, got ${bytes}`,
+    );
+  }
+
+  return {
+    url: resolved.url,
+    contentType: response.headers.get('content-type') ?? 'application/octet-stream',
+    expectedBytes,
+    buffer,
+    bytes,
+    sha256: await sha256Hex(buffer),
+  };
+}
+
+async function storeVerifiedResource(
+  options: DownloadOptions,
+  cacheStorage: CacheStorageLike,
+  cacheName: string,
+  epub: DownloadedEpub,
+): Promise<DownloadResourceSpec> {
+  await prepareSpaceFor(epub.bytes, { cacheStorage });
+  options.signal?.throwIfAborted();
+
+  const attemptCache = await cacheStorage.open(cacheName);
+  await attemptCache.put(
+    epub.url,
+    new Response(epub.buffer, {
+      status: 200,
+      headers: {
+        'Content-Type': epub.contentType,
+        'Content-Length': String(epub.bytes),
+      },
+    }),
+  );
+  options.signal?.throwIfAborted();
+
+  const stored = await attemptCache.match(epub.url);
+  if (!stored) {
+    throw new OfflineDownloadError('integrity', 'Stored resource missing after write');
+  }
+  const storedBuffer = await stored.arrayBuffer();
+  const storedHash = await sha256Hex(storedBuffer);
+  if (storedBuffer.byteLength !== epub.bytes || storedHash !== epub.sha256) {
+    throw new OfflineDownloadError('integrity', 'Stored resource failed integrity check');
+  }
+
+  options.onProgress?.(epub.bytes, epub.expectedBytes || epub.bytes);
+  return { url: epub.url, bytes: epub.bytes, sha256: epub.sha256 };
+}
+
+async function publishAttempt(
+  options: DownloadOptions,
+  attemptId: string,
+  resource: DownloadResourceSpec,
+  totalBytes: number,
+): Promise<DownloadManifest> {
+  const committed = await commitDownload(
+    options.bookId,
+    attemptId,
+    [resource],
+    totalBytes,
+    options.signal,
+  );
+  if (!committed) {
+    throw new OfflineDownloadError('race', 'Download superseded by a newer attempt');
+  }
+  return committed;
+}
+
+async function rollbackAttempt(context: AttemptContext, err: unknown): Promise<never> {
+  try {
+    await deleteDownloadCaches(context.cacheStorage, {
+      cacheName: context.cacheName,
+      stagingCacheName: null,
+    });
+  } catch {
+    // Best-effort; recovery removes leftovers later.
+  }
+
+  const code = errorCodeOf(err);
+  try {
+    await failDownload(context.bookId, context.attemptId, code, errorMessageOf(err));
+  } catch {
+    // Superseded or DB error; nothing else to do.
+  }
+  if (err instanceof OfflineDownloadError) throw err;
+  throw new OfflineDownloadError(code, errorMessageOf(err));
 }
 
 export async function downloadBookForOffline(options: DownloadOptions): Promise<DownloadManifest> {
@@ -70,150 +242,21 @@ export async function downloadBookForOffline(options: DownloadOptions): Promise<
     throw new OfflineDownloadError('network', 'CacheStorage is unavailable in this browser');
   }
 
-  const { bookId } = options;
-
-  // Resolve the signed URL before touching the manifest: a 401/403 means the
-  // session cannot download this book, and that must not disturb anything.
-  let resolved: ResolvedFileUrl;
-  try {
-    resolved = await options.resolveFileUrl();
-  } catch (err) {
-    throw new OfflineDownloadError(errorCodeOf(err), errorMessageOf(err));
-  }
-  const expectedBytes = resolved.fileSize ?? 0;
-
-  let attempt: { attemptId: string; cacheName: string; stagingCacheName: string };
-  try {
-    attempt = await beginDownload(
-      bookId,
-      options.packageVersion ?? resolved.fileId ?? bookId,
-      expectedBytes,
-    );
-  } catch (err) {
-    throw new OfflineDownloadError(
-      'quota',
-      `Could not open a download attempt: ${errorMessageOf(err)}`,
-    );
-  }
-  const { attemptId, cacheName, stagingCacheName: staging } = attempt;
-
-  const scrubStaging = async (): Promise<void> => {
-    try {
-      await cacheStorage.delete(staging);
-    } catch {
-      // Best-effort; recovery removes leftovers later.
-    }
-  };
-
-  const markFailed = async (code: OfflineDownloadErrorCode, message: string): Promise<void> => {
-    try {
-      await failDownload(bookId, attemptId, code, message);
-    } catch {
-      // Superseded or DB error; nothing else to do.
-    }
+  const resolved = await resolveFileUrl(options);
+  const attempt = await beginAttempt(options, resolved);
+  await removePreviousCaches(cacheStorage, attempt.previous);
+  const context: AttemptContext = {
+    bookId: options.bookId,
+    attemptId: attempt.attemptId,
+    cacheName: attempt.cacheName,
+    cacheStorage,
   };
 
   try {
-    let response: Response;
-    try {
-      response = await (options.fetchImpl ?? fetch)(resolved.url, {
-        signal: options.signal,
-      });
-    } catch (err) {
-      const code = errorCodeOf(err);
-      await scrubStaging();
-      await markFailed(code, errorMessageOf(err));
-      throw new OfflineDownloadError(code, errorMessageOf(err));
-    }
-    if (!response.ok) {
-      const message = `Download failed with status ${response.status}`;
-      await scrubStaging();
-      await markFailed('network', message);
-      throw new OfflineDownloadError('network', message);
-    }
-
-    const buffer = await response.arrayBuffer();
-    const bytes = buffer.byteLength;
-    if (expectedBytes > 0 && expectedBytes !== bytes) {
-      const message = `Size mismatch: server reported ${expectedBytes} bytes, got ${bytes}`;
-      await scrubStaging();
-      await markFailed('integrity', message);
-      throw new OfflineDownloadError('integrity', message);
-    }
-    const sha256 = await sha256Hex(buffer);
-
-    const canned = new Response(buffer, {
-      status: 200,
-      headers: {
-        'Content-Type': response.headers.get('content-type') ?? 'application/octet-stream',
-        'Content-Length': String(bytes),
-      },
-    });
-
-    // Make room proactively; a real quota failure still surfaces on put().
-    await prepareSpaceFor(bytes, { cacheStorage });
-
-    const stagingCache = await cacheStorage.open(staging);
-    try {
-      await stagingCache.put(resolved.url, canned.clone());
-    } catch (err) {
-      const code = errorCodeOf(err);
-      await scrubStaging();
-      await markFailed(code, errorMessageOf(err));
-      throw new OfflineDownloadError(code, errorMessageOf(err));
-    }
-
-    // Verify the staged copy before promotion.
-    const staged = await stagingCache.match(resolved.url);
-    if (!staged) {
-      const message = 'Staged resource missing after write';
-      await scrubStaging();
-      await markFailed('integrity', message);
-      throw new OfflineDownloadError('integrity', message);
-    }
-    const stagedBuffer = await staged.arrayBuffer();
-    const stagedHash = await sha256Hex(stagedBuffer);
-    if (stagedBuffer.byteLength !== bytes || stagedHash !== sha256) {
-      const message = 'Staged resource failed integrity check';
-      await scrubStaging();
-      await markFailed('integrity', message);
-      throw new OfflineDownloadError('integrity', message);
-    }
-
-    const resource: DownloadResourceSpec = { url: resolved.url, bytes, sha256 };
-    const committed = await commitDownload(bookId, attemptId, [resource], bytes);
-    if (!committed) {
-      await scrubStaging();
-      throw new OfflineDownloadError('race', 'Download superseded by a newer attempt');
-    }
-
-    // Promote the verified copy only after the CAS commit, so a superseded
-    // attempt never leaves its bytes in the serving cache.
-    options.onProgress?.(bytes, expectedBytes || bytes);
-    try {
-      const finalCache = await cacheStorage.open(cacheName);
-      await finalCache.put(resolved.url, canned);
-    } catch (err) {
-      await scrubStaging();
-      try {
-        await removeManifest(bookId);
-      } catch {
-        // Recovery quarantines a complete manifest with a missing resource.
-      }
-      throw new OfflineDownloadError(errorCodeOf(err), errorMessageOf(err));
-    }
-
-    await scrubStaging();
-    const manifest = await getManifest(bookId);
-    if (!manifest || manifest.state !== 'complete') {
-      throw new OfflineDownloadError('integrity', 'Manifest did not reach complete state');
-    }
-    return manifest;
+    const epub = await fetchEpub(options, resolved);
+    const resource = await storeVerifiedResource(options, cacheStorage, attempt.cacheName, epub);
+    return await publishAttempt(options, attempt.attemptId, resource, epub.bytes);
   } catch (err) {
-    if (err instanceof OfflineDownloadError) throw err;
-    const code = errorCodeOf(err);
-    await scrubStaging();
-    await markFailed(code, errorMessageOf(err));
-    throw new OfflineDownloadError(code, errorMessageOf(err));
+    return rollbackAttempt(context, err);
   }
 }

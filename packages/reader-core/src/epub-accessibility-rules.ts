@@ -1,5 +1,7 @@
 import { checkDeadline, matchAllBounded, testBounded } from '@do-epub-studio/shared';
 import type {
+  AccessibilityEvidenceRecord,
+  AccessibilityFinding,
   AccessibilityMetadata,
   AccessibilitySpecRef,
   AccessibilitySpecProfile,
@@ -34,6 +36,36 @@ export interface AccessibilityRuleContext {
 
 const MAX_CONTEXT_LEN = 1048576;
 
+/** Emit a finding paired with its machine-readable evidence record. */
+function report(
+  output: RuleOutput,
+  opts: {
+    spec: AccessibilitySpecRef;
+    severity: AccessibilityFinding['severity'];
+    checkId: string;
+    message: string;
+    clause: string;
+    result: AccessibilityEvidenceRecord['result'];
+    evidence: string;
+    limitation: string;
+    location?: string;
+    path?: string;
+  },
+): void {
+  output.findings.push(
+    makeFinding(
+      opts.severity,
+      opts.checkId,
+      opts.message,
+      opts.location ?? null,
+      opts.path ?? null,
+    ),
+  );
+  output.evidence.push(
+    makeEvidence(opts.spec, opts.clause, opts.checkId, opts.result, opts.evidence, opts.limitation),
+  );
+}
+
 function checkHazardContradiction(
   spec: AccessibilitySpecRef,
   metadata: AccessibilityMetadata,
@@ -42,23 +74,16 @@ function checkHazardContradiction(
   const hazards = metadata.hazards;
   if (hazards.includes('none') && hazards.some((hazard) => hazard !== 'none')) {
     const others = hazards.filter((hazard) => hazard !== 'none').join(', ');
-    output.findings.push(
-      makeFinding(
-        'error',
-        'hazard.contradiction',
-        `Declared accessibilityHazard "none" contradicts the additionally declared hazards (${others}).`,
-      ),
-    );
-    output.evidence.push(
-      makeEvidence(
-        spec,
-        '§2.2',
-        'hazard.contradiction',
-        'fail',
-        `Hazards: ${hazards.join(', ')}.`,
-        'A publication cannot be hazard-free and declare hazards at the same time.',
-      ),
-    );
+    report(output, {
+      spec,
+      severity: 'error',
+      checkId: 'hazard.contradiction',
+      message: `Declared accessibilityHazard "none" contradicts the additionally declared hazards (${others}).`,
+      clause: '§2.2',
+      result: 'fail',
+      evidence: `Hazards: ${hazards.join(', ')}.`,
+      limitation: 'A publication cannot be hazard-free and declare hazards at the same time.',
+    });
   }
 }
 
@@ -71,23 +96,17 @@ function checkSufficientModes(
   const sufficient = metadata.sufficientAccessModes ?? [];
   if (sufficient.length === 0) return;
   if (modes.length === 0) {
-    output.findings.push(
-      makeFinding(
-        'info',
-        'modes.sufficient.coverage',
+    report(output, {
+      spec,
+      severity: 'info',
+      checkId: 'modes.sufficient.coverage',
+      message:
         'accessModeSufficient is declared but no accessMode is declared, so the sufficient sets cannot be cross-checked.',
-      ),
-    );
-    output.evidence.push(
-      makeEvidence(
-        spec,
-        '§2.2',
-        'modes.sufficient.coverage',
-        'informational',
-        'accessModeSufficient present, accessMode absent.',
-        'Without accessMode, sufficient-set consistency cannot be verified.',
-      ),
-    );
+      clause: '§2.2',
+      result: 'informational',
+      evidence: 'accessModeSufficient present, accessMode absent.',
+      limitation: 'Without accessMode, sufficient-set consistency cannot be verified.',
+    });
     return;
   }
   for (const set of sufficient) {
@@ -98,23 +117,16 @@ function checkSufficientModes(
     if (tokens.length === 0) continue;
     const overlapping = tokens.some((token) => modes.includes(token));
     if (!overlapping) {
-      output.findings.push(
-        makeFinding(
-          'warning',
-          'modes.sufficient.coverage',
-          `Declared accessModeSufficient set "${set}" does not reference any declared accessMode (${modes.join(', ')}).`,
-        ),
-      );
-      output.evidence.push(
-        makeEvidence(
-          spec,
-          '§2.2',
-          'modes.sufficient.coverage',
-          'fail',
-          `Sufficient set "${set}" vs declared modes ${modes.join(', ')}.`,
-          'A sufficient set should be composed of modes the content actually exposes.',
-        ),
-      );
+      report(output, {
+        spec,
+        severity: 'warning',
+        checkId: 'modes.sufficient.coverage',
+        message: `Declared accessModeSufficient set "${set}" does not reference any declared accessMode (${modes.join(', ')}).`,
+        clause: '§2.2',
+        result: 'fail',
+        evidence: `Sufficient set "${set}" vs declared modes ${modes.join(', ')}.`,
+        limitation: 'A sufficient set should be composed of modes the content actually exposes.',
+      });
     }
   }
 }
@@ -156,12 +168,7 @@ function checkFeatureNav(
       clause: '§3.4.1',
       checkId: 'feature.tableOfContents.nav',
     },
-    {
-      feature: 'landmarks',
-      type: 'landmarks',
-      clause: '§3.4.1',
-      checkId: 'feature.landmarks.nav',
-    },
+    { feature: 'landmarks', type: 'landmarks', clause: '§3.4.1', checkId: 'feature.landmarks.nav' },
     {
       feature: 'structuralNavigation',
       type: 'toc',
@@ -224,23 +231,16 @@ function checkEvaluator(
   );
 
   if (metadata.certifiedBy && !hasFullClaim) {
-    output.findings.push(
-      makeFinding(
-        'warning',
-        'evaluator.certifiedBy.target',
-        'a11y:certifiedBy is declared without a full §3.5.2 conformance claim to certify.',
-      ),
-    );
-    output.evidence.push(
-      makeEvidence(
-        spec,
-        '§3.5.3.2',
-        'evaluator.certifiedBy.target',
-        'fail',
-        `Evaluator "${metadata.certifiedBy}" declared; no full conformance claim present.`,
-        'An evaluator statement should accompany a conformance claim.',
-      ),
-    );
+    report(output, {
+      spec,
+      severity: 'warning',
+      checkId: 'evaluator.certifiedBy.target',
+      message: 'a11y:certifiedBy is declared without a full §3.5.2 conformance claim to certify.',
+      clause: '§3.5.3.2',
+      result: 'fail',
+      evidence: `Evaluator "${metadata.certifiedBy}" declared; no full conformance claim present.`,
+      limitation: 'An evaluator statement should accompany a conformance claim.',
+    });
   }
 
   const orphanProps: Array<[keyof AccessibilityMetadata, string, string]> = [
@@ -250,45 +250,31 @@ function checkEvaluator(
   ];
   for (const [prop, label, clause] of orphanProps) {
     if (isDeclared(metadata, prop) && !metadata.certifiedBy) {
-      output.findings.push(
-        makeFinding(
-          'warning',
-          'evaluator.orphan',
-          `${label} is declared without an a11y:certifiedBy evaluator.`,
-        ),
-      );
-      output.evidence.push(
-        makeEvidence(
-          spec,
-          clause,
-          'evaluator.orphan',
-          'fail',
-          `${label} present without certifiedBy.`,
-          'Evaluator-specific properties require an evaluator statement.',
-        ),
-      );
+      report(output, {
+        spec,
+        severity: 'warning',
+        checkId: 'evaluator.orphan',
+        message: `${label} is declared without an a11y:certifiedBy evaluator.`,
+        clause,
+        result: 'fail',
+        evidence: `${label} present without certifiedBy.`,
+        limitation: 'Evaluator-specific properties require an evaluator statement.',
+      });
     }
   }
 
   for (const date of metadata.evaluationDates ?? []) {
     if (!testBounded(ISO8601_DATE_RE, date, 64)) {
-      output.findings.push(
-        makeFinding(
-          'warning',
-          'evaluator.date.format',
-          `Evaluation date "${date}" is not an ISO 8601 date (§3.5.3.3).`,
-        ),
-      );
-      output.evidence.push(
-        makeEvidence(
-          spec,
-          '§3.5.3.3',
-          'evaluator.date.format',
-          'fail',
-          `Evaluation date "${date}".`,
-          'The spec requires ISO 8601 conformant date strings when a date is present.',
-        ),
-      );
+      report(output, {
+        spec,
+        severity: 'warning',
+        checkId: 'evaluator.date.format',
+        message: `Evaluation date "${date}" is not an ISO 8601 date (§3.5.3.3).`,
+        clause: '§3.5.3.3',
+        result: 'fail',
+        evidence: `Evaluation date "${date}".`,
+        limitation: 'The spec requires ISO 8601 conformant date strings when a date is present.',
+      });
     }
   }
 
@@ -297,85 +283,60 @@ function checkEvaluator(
     if (testBounded(RELATIVE_HREF_RE, href, 2048)) {
       const normalized = href.split('#')[0]?.replace(/^\/+/, '');
       if (normalized && !resources.has(normalized)) {
-        output.findings.push(
-          makeFinding(
-            'warning',
-            'evaluator.report.resource',
-            `Evaluator report "${href}" is a local path but does not resolve to a manifest or spine resource.`,
-            href,
-            normalized,
-          ),
-        );
-        output.evidence.push(
-          makeEvidence(
-            spec,
-            '§3.5.3.5',
-            'evaluator.report.resource',
-            'fail',
-            `Local report href "${href}" not found among ${resources.size} package resources.`,
-            'Local report links should resolve to packaged resources.',
-          ),
-        );
+        report(output, {
+          spec,
+          severity: 'warning',
+          checkId: 'evaluator.report.resource',
+          message: `Evaluator report "${href}" is a local path but does not resolve to a manifest or spine resource.`,
+          clause: '§3.5.3.5',
+          result: 'fail',
+          evidence: `Local report href "${href}" not found among ${resources.size} package resources.`,
+          limitation: 'Local report links should resolve to packaged resources.',
+          location: href,
+          path: normalized,
+        });
       }
     }
   }
 
   if (profile === '1.2-draft' && metadata.certifiedBy) {
-    output.findings.push(
-      makeFinding(
-        'info',
-        'certification.draft.noCertification',
+    report(output, {
+      spec,
+      severity: 'info',
+      checkId: 'certification.draft.noCertification',
+      message:
         'EPUB Accessibility 1.2 is a Candidate Recommendation Draft; evaluator metadata is reported as experimental and carries no certification.',
-      ),
-    );
-    output.evidence.push(
-      makeEvidence(
-        spec,
-        '§3.5.3.2',
-        'certification.draft.noCertification',
-        'informational',
-        'Evaluator metadata present under the 1.2-draft profile.',
+      clause: '§3.5.3.2',
+      result: 'informational',
+      evidence: 'Evaluator metadata present under the 1.2-draft profile.',
+      limitation:
         'Draft conformance cannot be certified; certification is only meaningful for stable recommendations.',
-      ),
-    );
+    });
   }
 
   if (profile === '1.1' && metadata.contactEmail) {
-    output.findings.push(
-      makeFinding(
-        'warning',
-        'claim.vocab.12only',
+    report(output, {
+      spec,
+      severity: 'warning',
+      checkId: 'claim.vocab.12only',
+      message:
         'a11y:contactEmail is an EPUB Accessibility 1.2 property (issue 2702) and is not part of the 1.1 vocabulary.',
-      ),
-    );
-    output.evidence.push(
-      makeEvidence(
-        spec,
-        '§2.2',
-        'claim.vocab.12only',
-        'fail',
-        'a11y:contactEmail declared under the 1.1 profile.',
-        '1.1 does not define contactEmail; treat it as an unknown property.',
-      ),
-    );
+      clause: '§2.2',
+      result: 'fail',
+      evidence: 'a11y:contactEmail declared under the 1.1 profile.',
+      limitation: '1.1 does not define contactEmail; treat it as an unknown property.',
+    });
   } else if (metadata.contactEmail && !testBounded(EMAIL_RE, metadata.contactEmail, 256)) {
-    output.findings.push(
-      makeFinding(
-        'warning',
-        'claim.contactEmail.format',
-        `a11y:contactEmail "${metadata.contactEmail}" does not look like an email address.`,
-      ),
-    );
-    output.evidence.push(
-      makeEvidence(
-        spec,
-        '§B.3.1',
-        'claim.contactEmail.format',
-        'fail',
-        `contactEmail "${metadata.contactEmail}".`,
-        'contactEmail should be a valid email address.',
-      ),
-    );
+    report(output, {
+      spec,
+      severity: 'warning',
+      checkId: 'claim.contactEmail.format',
+      message: `a11y:contactEmail "${metadata.contactEmail}" does not look like an email address.`,
+      clause: '§B.3.1',
+      result: 'fail',
+      evidence: `contactEmail "${metadata.contactEmail}".`,
+      limitation: 'contactEmail should be a valid email address.',
+    });
   }
 }
 

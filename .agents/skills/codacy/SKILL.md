@@ -1,7 +1,7 @@
 ---
 name: codacy
-version: 1.1.0
-description: Orchestrate static analysis using Codacy. Required PR check on this repo. Use for querying PR analysis, triaging issues, fixing (not suppressing) findings, and local analysis. See SKILL.md for fix patterns and the required-check policy.
+version: 1.2.0
+description: Use Codacy for Cloud PR/repository checks, local scans, issue triage, or fixes; choose the Cloud CLI versus the separate local analyzer explicitly.
 category: quality
 allowed-tools: Bash Read
 license: MIT
@@ -9,10 +9,9 @@ license: MIT
 
 # Codacy Static Analysis
 
-Orchestrate static analysis using Codacy Analysis CLI (local) and Codacy
-Cloud CLI (remote). **Codacy is a required PR check on this repo per
-AGENTS.md Tier 1 — `gh pr checks` showing `fail` on the
-`Codacy Static Code Analysis` row blocks merge.**
+Use Codacy for local static analysis and remote repository/PR checks. The
+`codacy` Cloud CLI and `codacy-analysis-cli` local scanner are separate
+executables; installing or authenticating one does not provide the other.
 
 ## When NOT to Use
 
@@ -20,16 +19,32 @@ AGENTS.md Tier 1 — `gh pr checks` showing `fail` on the
 - Overall PR risk, cross-file consistency, and holistic review → use `code-review-assistant`
 - Applying the fixes that this skill identifies → use `pr-review-fix`
 
+## Choose the CLI
+
+| Goal | Binary | Scope |
+|------|--------|-------|
+| Remote repository or PR analysis | `codacy` | Cloud API; authenticated account |
+| Local source analysis | `codacy-analysis-cli` | Local JS/TS/Shell subset |
+
+When a user says "`Codacy CLI` is installed and authenticated", interpret that
+as the Cloud `codacy` binary unless they specifically name
+`codacy-analysis-cli`. Do not contradict that report because the separate local
+binary is missing.
+
+Do not infer that one binary exists because the other is installed or
+authenticated. `codacy` cannot scan unpushed working-tree changes; it reports
+remote repository and pull-request analysis.
+
 ## Installation & Auth
 
 ```bash
-npm i -g @codacy/analysis-cli @codacy/codacy-cloud-cli
-export CODACY_API_TOKEN=<your-api-token>
+npm i -g @codacy/codacy-cloud-cli # provides `codacy`
+codacy login
+npm i -g @codacy/analysis-cli     # separately provides `codacy-analysis-cli`
 ```
 
-The Cloud CLI (`codacy pull-request gh <org> <repo> <pr>`) is the source
-of truth. The local `codacy-analysis-cli` covers only JS/TS/Shell; for
-anything else, rely on the Cloud PR report.
+The cloud CLI can also use `CODACY_API_TOKEN`. If a cloud command reports an
+auth error, use `codacy info` to inspect the current account.
 
 ## PR Triage Workflow
 
@@ -37,20 +52,22 @@ anything else, rely on the Cloud PR report.
    ```bash
    codacy pull-request gh <org> <repo> <prNumber> --output json > /tmp/codacy-pr.json
    ```
-2. **Inspect the report**:
-   - `pullRequest.isUpToStandards` — top-level gate.
-   - `pullRequest.quality.isUpToStandards` — quality gate
-     (default threshold: 0 new issues).
-   - `newIssues[]` — every entry has `resultDataId` (numeric), `filePath`,
-     `lineNumber`, `patternInfo.id` (e.g. `ESLint8_security_detect-non-literal-fs-filename`),
-     `commitIssue.message`, and `commitIssue.lineText`.
-3. **Categorize each issue**:
-   - **Real, fixable in code** → fix it; do NOT suppress.
-   - **False positive** → suppress via Cloud CLI
-     (`codacy pull-request gh ... --ignore-issue <resultDataId> --ignore-reason FalsePositive`).
-     Always justify in the PR description.
-   - **Tool misconfiguration** → fix `.codacy.yml` or the underlying
-     tool config; do NOT suppress.
+
+If the PR number is unknown, list open PRs with
+`codacy pull-requests gh <org> <repo> --output json`. If none exist, stop:
+there is no remote PR diff for the Cloud CLI to analyze. Do not invent a PR
+number or describe an unpushed local diff as Cloud-analyzed.
+2. **Inspect the report:** check the top-level
+   `pullRequest.isUpToStandards` flag and
+   `pullRequest.quality.isUpToStandards` (default threshold: zero new issues).
+   Each `newIssues[]` item has `resultDataId`, `filePath`, and `lineNumber`;
+   `patternInfo.id` (e.g. `ESLint8_security_detect-non-literal-fs-filename`),
+   `commitIssue.message`, and `commitIssue.lineText`.
+3. **Categorize each issue:** fix real issues in code without suppression;
+   suppress only verified false positives with the Cloud CLI using
+   `codacy pull-request gh ... --ignore-issue <resultDataId> --ignore-reason FalsePositive`
+   and justify each in the PR; fix tool misconfiguration in `.codacy.yml` or
+   the underlying tool config.
 
    The numeric `resultDataId` is required for suppressions, not the hash.
 
@@ -60,15 +77,23 @@ See [references/fix-patterns.md](references/fix-patterns.md) for detailed fix pa
 
 ## Local Analysis
 
+Only `codacy-analysis-cli` scans local files:
+
 ```bash
 codacy-analysis-cli analyze --pr --output-format json
 ```
 
+If the local executable is missing, state precisely that
+`codacy-analysis-cli` is unavailable. Do not call Codacy itself unavailable
+when the separate `codacy` Cloud CLI is installed/authenticated. For unpushed
+changes with no PR, use the repository's own lint, typecheck, and focused test
+commands. Do not install either CLI unless asked.
+
 ### ⚠️ Security Warning (RCE Risk)
+
 **NEVER** use the `--install-dependencies` flag when running
-`codacy-analysis-cli` on untrusted code or in a shared environment.
-This flag can execute arbitrary code during dependency installation,
-leading to Remote Code Execution (RCE).
+`codacy-analysis-cli` on untrusted code or in a shared environment. This flag
+can execute arbitrary code during dependency installation, leading to RCE.
 
 ### Local Lint Coverage Gaps
 
@@ -144,6 +169,8 @@ Always cross-reference with Cloud CLI for full PR data.
 | "I'll suppress it; it's a false positive." | Codacy accepts suppressions, but the bar is high. If the rule can be fixed in 2-3 lines, fix it. Suppression with no justification will be challenged in review. |
 | "I'll use the issue hash for suppression." | Codacy CLI requires the numeric `resultDataId` for suppressions. |
 | "ESLint 10 (local) doesn't flag it, so it's fine." | Codacy uses ESLint 8. Rule set, parser, and scope analyzer differ. Always verify on Codacy. |
+| "`codacy` is installed, so `codacy-analysis-cli` must be too." | They are separate binaries and packages; select and report the exact CLI used. |
+| "Authenticated Cloud CLI can analyze my unpushed working tree." | It returns remote repo/PR data; use a local analyzer or repository checks for unpushed code. |
 
 ## Red Flags
 
@@ -155,6 +182,9 @@ Always cross-reference with Cloud CLI for full PR data.
 - [ ] Attempting to suppress issues without a valid `--ignore-reason`.
 - [ ] Using issue hashes for CLI suppressions.
 - [ ] **Using `--install-dependencies` flag.**
+- [ ] Treating `codacy` and `codacy-analysis-cli` as interchangeable.
+- [ ] Claiming Codacy Cloud is unavailable because only the local analyzer is missing.
+- [ ] Requesting Cloud PR analysis for an unpushed diff when no PR exists.
 - [ ] Pushing a PR without `gh pr checks` showing Codacy `pass`.
 - [ ] Using bare `const fn = () => ...` at module scope in test files
       (triggers Biome `useQwikValidLexicalScope`). Use `vi.fn()` instead.

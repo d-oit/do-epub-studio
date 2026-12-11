@@ -212,5 +212,29 @@ describe('Books Routes', () => {
         expect.any(String),
       );
     });
+
+    it('returns 404 when the indexed R2 object is missing', async () => {
+      mockRequireAuth.mockResolvedValue({
+        email: 'user@example.com',
+        bookId: '1',
+        capabilities: { canRead: true },
+      });
+
+      mockQueryFirst
+        .mockResolvedValueOnce({ id: '1', slug: 'book-1' })
+        .mockResolvedValueOnce({ id: 'file-1', storage_key: 'missing.epub' });
+      mockGenerateSignedUrl.mockResolvedValue(null);
+
+      const res = await app.fetch(
+        new Request('http://localhost/api/books/1/file-url', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer valid' },
+        }),
+        env,
+        makePassThroughContext(),
+      );
+
+      expect(res.status).toBe(404);
+    });
   });
 });

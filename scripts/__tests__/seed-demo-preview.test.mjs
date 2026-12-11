@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRequire } from 'node:module';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import {
   provisionPreviewDemo,
@@ -166,6 +166,23 @@ describe('isolated preview provisioning', () => {
     expect(await archive.file('EPUB/next.xhtml').async('string')).toContain('Try annotations');
   });
 
+  it('does not insert book file metadata when R2 read-back fails', async () => {
+    const operations = await database();
+    operations.put.mockRejectedValue(new Error('R2 read-back integrity check failed'));
+
+    await expect(
+      provisionPreviewDemo({
+        rawConfig: config(),
+        operations,
+        hasPassword: async () => 'argon2id-test-hash',
+        log: silent,
+      }),
+    ).rejects.toThrow(/R2 read-back integrity check failed/);
+
+    const files = await operations.client.execute('SELECT * FROM book_files');
+    expect(files.rows).toHaveLength(0);
+  });
+
   it('enables the preview administrator only on deliberate opt-in', async () => {
     const operations = await database();
     await provisionPreviewDemo({
@@ -246,9 +263,13 @@ describe('preview transport boundaries', () => {
   });
 
   it('uses explicit local preview state and invokes Wrangler without a shell', async () => {
-    const runFile = vi.fn(async () => ({
-      stdout: JSON.stringify([{ success: true, results: [] }]),
-    }));
+    const bytes = Buffer.from('sample');
+    const runFile = vi.fn(async (_command, args) => {
+      if (args.includes('get')) {
+        await writeFile(args[args.indexOf('--file') + 1], bytes);
+      }
+      return { stdout: JSON.stringify([{ success: true, results: [] }]) };
+    });
     const operations = createPreviewOperations({
       target: selectPreviewTarget(config()),
       configPath: '/config/wrangler.toml',
@@ -259,7 +280,7 @@ describe('preview transport boundaries', () => {
     });
     await operations.migrate();
     await operations.db('SELECT ?', ['$(untrusted)']);
-    await operations.put('books/demo/sample.epub', Buffer.from('sample'));
+    await operations.put('books/demo/sample.epub', bytes);
     for (const [, args, options] of runFile.mock.calls) {
       expect(args).toEqual(
         expect.arrayContaining(['--env', 'preview', '--local', '--persist-to', '/tmp/demo state']),
@@ -268,6 +289,30 @@ describe('preview transport boundaries', () => {
       expect(args).not.toContain('--remote');
     }
     expect(runFile.mock.calls[2][1]).toContain('preview-books/books/demo/sample.epub');
+    expect(runFile.mock.calls[3][1]).toEqual(
+      expect.arrayContaining(['r2', 'object', 'get', 'preview-books/books/demo/sample.epub']),
+    );
+  });
+
+  it('rejects an R2 read-back whose size or SHA-256 differs from the uploaded bytes', async () => {
+    const runFile = vi.fn(async (_command, args) => {
+      if (args.includes('get')) {
+        await writeFile(args[args.indexOf('--file') + 1], Buffer.from('corrupt'));
+      }
+      return { stdout: '' };
+    });
+    const operations = createPreviewOperations({
+      target: selectPreviewTarget(config()),
+      configPath: '/config/wrangler.toml',
+      local: true,
+      runFile,
+      env: {},
+    });
+
+    await expect(operations.put('books/demo/sample.epub', Buffer.from('sample'))).rejects.toThrow(
+      /R2 read-back integrity check failed/,
+    );
+    expect(runFile).toHaveBeenCalledTimes(2);
   });
 
   it('redacts child command output when a transport fails', async () => {

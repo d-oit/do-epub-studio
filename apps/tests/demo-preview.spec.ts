@@ -30,6 +30,40 @@ async function openStartChapter(page: Page): Promise<void> {
 test.describe('Provisioned demo preview', () => {
   test.describe.configure({ mode: 'serial' });
 
+  test('read-only demo EPUB smoke renders chapter text from the R2 object', async ({ page }) => {
+    await page.goto('/login');
+    const fileUrlResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        response.url().includes('/api/books/') &&
+        response.url().includes('/file-url'),
+    );
+    const fileResponse = page
+      .waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' && response.url().includes('/api/files/'),
+      )
+      .catch(() => null);
+
+    await page.getByRole('button', { name: 'Try the demo', exact: true }).click();
+    await expect(page).toHaveURL(/\/read\/demo$/);
+
+    const fileUrl = await fileUrlResponse;
+    expect(fileUrl.status()).toBe(200);
+    const file = await fileResponse;
+    expect(file).not.toBeNull();
+    if (!file) throw new Error('Expected the reader to fetch its signed EPUB URL');
+    expect(file.status()).toBe(200);
+    expect(new URL(file.url()).origin).toBe(new URL(page.url()).origin);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.querySelector('iframe')?.contentDocument?.body.textContent ?? '',
+        ),
+      )
+      .toMatch(/Welcome to the demo|Select this sentence to add a highlight or comment\./);
+  });
+
   test('reader demo opens a real EPUB on the preview origin', async ({ page }) => {
     await page.goto('/login');
     const fileResponse = page.waitForResponse((response) => {

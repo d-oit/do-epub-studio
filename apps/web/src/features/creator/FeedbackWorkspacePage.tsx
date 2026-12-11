@@ -14,20 +14,16 @@ import {
   type CreatorBook,
   type Disposition,
 } from '../../lib/api/creator';
-import type {
-  FeedbackCategory,
-  FeedbackItem,
-  FeedbackStatus,
-  FeedbackAnchorState,
-} from '../../lib/api/feedback';
+import type { FeedbackCategory, FeedbackItem, FeedbackStatus } from '../../lib/api/feedback';
 import { createTraceId } from '@do-epub-studio/shared';
 import { logClientEvent } from '../../lib/client-logger';
-import type { TFunction } from '../../hooks/useTranslation';
 import { ReferencesPanel } from './ReferencesPanel';
 import { AssistancePanel } from './AssistancePanel';
 import { useCreatorBooks } from './hooks/useCreatorBooks';
+import { ApplyToDraftButton } from './ApplyToDraftButton';
+import { FeedbackDetailPanel } from './FeedbackDetailPanel';
+import { STATUSES, statusLabel } from './feedback-labels';
 
-const STATUSES: FeedbackStatus[] = ['open', 'accepted', 'declined', 'resolved'];
 const CATEGORIES: FeedbackCategory[] = [
   'general',
   'grammar',
@@ -36,29 +32,6 @@ const CATEGORIES: FeedbackCategory[] = [
   'logic',
   'style',
 ];
-
-/** Read-time anchor states, labelled for the reviewer looking at provenance. */
-const ANCHOR_STATE_LABEL: Record<
-  FeedbackAnchorState,
-  'ref.anchorResolved' | 'ref.anchorSourceChanged' | 'ref.anchorUnresolved'
-> = {
-  resolved: 'ref.anchorResolved',
-  source_changed: 'ref.anchorSourceChanged',
-  unresolved: 'ref.anchorUnresolved',
-};
-
-function statusLabel(t: TFunction, status: string): string {
-  switch (status) {
-    case 'accepted':
-      return t('feedback.statusAccepted');
-    case 'declined':
-      return t('feedback.statusDeclined');
-    case 'resolved':
-      return t('feedback.statusResolved');
-    default:
-      return t('feedback.statusOpen');
-  }
-}
 
 export function FeedbackWorkspacePage(): React.JSX.Element {
   const { t } = useTranslation();
@@ -237,13 +210,28 @@ export function FeedbackWorkspacePage(): React.JSX.Element {
           </select>
         </label>
         {selected.size > 0 && (
-          <button
-            type="button"
-            onClick={() => void exportSelected()}
-            className="rounded-lg bg-accent px-3 py-1 text-sm text-white hover:opacity-90"
-          >
-            {t('creator.exportSelected')} ({selected.size})
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => void exportSelected()}
+              className="rounded-lg bg-accent px-3 py-1 text-sm text-white hover:opacity-90"
+            >
+              {t('creator.exportSelected')} ({selected.size})
+            </button>
+            {items.some((item) => selected.has(item.id) && item.status === 'accepted') && (
+              <ApplyToDraftButton
+                bookId={bookId}
+                sessionToken={sessionToken}
+                ids={[...selected].filter(
+                  (id) => items.find((item) => item.id === id)?.status === 'accepted',
+                )}
+              >
+                {t('creator.applySelected')} (
+                {items.filter((item) => selected.has(item.id) && item.status === 'accepted').length}
+                )
+              </ApplyToDraftButton>
+            )}
+          </>
         )}
       </div>
 
@@ -320,117 +308,15 @@ export function FeedbackWorkspacePage(): React.JSX.Element {
               <p className="text-sm text-foreground-muted">{t('creator.referencesLabel')}</p>
             )}
             {selected2 && (
-              <article>
-                <h2 className="text-sm text-foreground-muted">
-                  {selected2.kind} · {selected2.category} · {statusLabel(t, selected2.status)}
-                </h2>
-                <section
-                  aria-label={t('creator.referencesLabel')}
-                  className="mt-2 rounded-lg bg-background-secondary p-3 text-sm"
-                >
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-foreground-muted">
-                    <span
-                      aria-label={t(ANCHOR_STATE_LABEL[selected2.anchorState ?? 'unresolved'])}
-                      className={`rounded-full px-2 py-0.5 ${selected2.anchorState === 'resolved' ? 'bg-background-tertiary' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}`}
-                    >
-                      {t(ANCHOR_STATE_LABEL[selected2.anchorState ?? 'unresolved'])}
-                    </span>
-                    {selected2.referencesDrifted && (
-                      <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-amber-700 dark:text-amber-300">
-                        {t('ref.revisionDrifted')}
-                      </span>
-                    )}
-                  </div>
-                  {selected2.anchor.chapterRef && (
-                    <p>{`${t('creator.referencesLabel')}: ${selected2.anchor.chapterRef}`}</p>
-                  )}
-                  {selected2.anchor.cfi && (
-                    <p className="break-all font-mono text-xs">{selected2.anchor.cfi}</p>
-                  )}
-                  {selected2.anchor.selectedText && (
-                    <blockquote className="mt-1 border-l-2 border-accent pl-2">
-                      {selected2.anchor.selectedText}
-                    </blockquote>
-                  )}
-                </section>
-                <p className="mt-3 text-sm">{selected2.body}</p>
-                {selected2.proposedText && (
-                  <p className="mt-2 text-sm">
-                    <span className="font-medium">{t('creator.proposedLabel')}: </span>
-                    {selected2.proposedText}
-                  </p>
-                )}
-
-                {selected2.replies.length > 0 && (
-                  <ul className="mt-3 space-y-1 border-l-2 border-border pl-3">
-                    {selected2.replies.map((reply) => (
-                      <li key={reply.id} className="text-sm">
-                        <span className="text-xs text-foreground-muted">{reply.authorRole} · </span>
-                        {reply.body}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                <div className="mt-3 flex gap-2">
-                  <input
-                    value={replyText}
-                    onChange={(e) => setReplyText(e.target.value)}
-                    placeholder={t('creator.replyPlaceholder')}
-                    aria-label={t('creator.replyPlaceholder')}
-                    className="min-w-0 flex-1 rounded-lg border border-border bg-background px-2 py-1 text-sm"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void sendReply()}
-                    disabled={!replyText.trim()}
-                    className="rounded-lg bg-accent px-3 py-1 text-sm text-white disabled:opacity-50"
-                  >
-                    {t('feedback.submit')}
-                  </button>
-                </div>
-
-                {selected2.status !== 'withdrawn' && (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {selected2.kind === 'suggestion' && selected2.status === 'open' && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => void applyDisposition('accepted')}
-                          className="rounded-lg border border-border px-3 py-1 text-sm hover:bg-background-secondary"
-                        >
-                          {t('creator.accept')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void applyDisposition('declined')}
-                          className="rounded-lg border border-border px-3 py-1 text-sm hover:bg-background-secondary"
-                        >
-                          {t('creator.decline')}
-                        </button>
-                      </>
-                    )}
-                    {selected2.kind === 'comment' && selected2.status === 'open' && (
-                      <button
-                        type="button"
-                        onClick={() => void applyDisposition('resolved')}
-                        className="rounded-lg border border-border px-3 py-1 text-sm hover:bg-background-secondary"
-                      >
-                        {t('creator.resolve')}
-                      </button>
-                    )}
-                    {selected2.status !== 'open' && (
-                      <button
-                        type="button"
-                        onClick={() => void applyDisposition('open')}
-                        className="rounded-lg border border-border px-3 py-1 text-sm hover:bg-background-secondary"
-                      >
-                        {t('creator.reopen')}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </article>
+              <FeedbackDetailPanel
+                item={selected2}
+                replyText={replyText}
+                onReplyTextChange={setReplyText}
+                onSendReply={() => void sendReply()}
+                onSetDisposition={(disposition) => void applyDisposition(disposition)}
+                bookId={bookId}
+                sessionToken={sessionToken}
+              />
             )}
           </div>
         </div>

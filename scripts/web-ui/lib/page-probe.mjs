@@ -334,53 +334,72 @@ export function pageProbe(options = {}) {
   // Stage 5: focus traversal (WCAG 2.4.7) + target size (WCAG 2.5.8).
   function focusAndTargetFindings() {
     const findings = [];
-    const tabbables = Array.from(
-      document.body.querySelectorAll(
-        "a[href], button, input, select, textarea, [tabindex]:not([tabindex='-1'])",
-      ),
-    ).slice(0, MAX_TABBABLES);
+    const root = document.documentElement;
+    const previousScrollBehavior = root.style.getPropertyValue('scroll-behavior');
+    const previousScrollPriority = root.style.getPropertyPriority('scroll-behavior');
     const previousFocus = document.activeElement;
-    for (const el of tabbables) {
-      // sr-only / clip-pattern elements are hidden-by-design until focused.
-      if (el.classList.contains('sr-only')) continue;
-      const style = getComputedStyle(el);
-      const clip = style.clipPath;
-      if (clip && clip.includes('inset(50')) continue;
-      // WCAG 2.5.8 exempts inline targets (links inside a sentence or block
-      // of text); flagging them would fail virtually every real page.
-      if (style.display === 'inline') continue;
-      const rect = rectOf(el);
-      if (rect.width <= 0 || rect.height <= 0) continue;
-      if (rect.width < MIN_TARGET_PX || rect.height < MIN_TARGET_PX) {
-        findings.push({
-          stage: 'target-size',
-          selector: selectorPath(el),
-          reason: `target is ${Math.round(rect.width)}x${Math.round(rect.height)}px < ${MIN_TARGET_PX}px (WCAG 2.5.8)`,
-          rect,
-        });
+    // Measure the destination of native focus scrolling, not an intermediate
+    // frame from the page's smooth-scroll animation.
+    root.style.setProperty('scroll-behavior', 'auto', 'important');
+    try {
+      const tabbables = Array.from(
+        document.body.querySelectorAll(
+          "a[href], button, input, select, textarea, [tabindex]:not([tabindex='-1'])",
+        ),
+      ).slice(0, MAX_TABBABLES);
+      for (const el of tabbables) {
+        // sr-only / clip-pattern elements are hidden-by-design until focused.
+        if (el.classList.contains('sr-only')) continue;
+        const style = getComputedStyle(el);
+        const clip = style.clipPath;
+        if (clip && clip.includes('inset(50')) continue;
+        // WCAG 2.5.8 exempts inline targets (links inside a sentence or block
+        // of text); flagging them would fail virtually every real page.
+        if (style.display === 'inline') continue;
+        const rect = rectOf(el);
+        if (rect.width <= 0 || rect.height <= 0) continue;
+        if (rect.width < MIN_TARGET_PX || rect.height < MIN_TARGET_PX) {
+          findings.push({
+            stage: 'target-size',
+            selector: selectorPath(el),
+            reason: `target is ${Math.round(rect.width)}x${Math.round(rect.height)}px < ${MIN_TARGET_PX}px (WCAG 2.5.8)`,
+            rect,
+          });
+        }
+        if (options.checkFocusVisibility === false) continue;
+        el.focus();
+        const focusedStyle = getComputedStyle(el);
+        const focusRect = rectOf(el);
+        const top = document.elementsFromPoint(
+          focusRect.x + focusRect.width / 2,
+          focusRect.y + focusRect.height / 2,
+        )[0];
+        const visibleAfterFocus =
+          focusRect.y >= 0 &&
+          focusRect.x >= 0 &&
+          focusedStyle.visibility !== 'hidden' &&
+          focusedStyle.opacity !== '0' &&
+          top !== undefined &&
+          (top === el || el.contains(top) || top.contains(el));
+        if (!visibleAfterFocus) {
+          findings.push({
+            stage: 'focus-visibility',
+            selector: selectorPath(el),
+            reason:
+              top && !(top === el || el.contains(top) || top.contains(el))
+                ? 'focused element is occluded at its center (WCAG 2.4.7)'
+                : 'focused element is outside the viewport or invisible',
+          });
+        }
       }
-      if (options.checkFocusVisibility === false) continue;
-      el.focus({ preventScroll: true });
-      const top = document.elementsFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)[0];
-      const visibleAfterFocus =
-        rect.y >= 0 &&
-        rect.x >= 0 &&
-        style.visibility !== 'hidden' &&
-        style.opacity !== '0' &&
-        top !== undefined &&
-        (top === el || el.contains(top) || top.contains(el));
-      if (!visibleAfterFocus) {
-        findings.push({
-          stage: 'focus-visibility',
-          selector: selectorPath(el),
-          reason:
-            top && !(top === el || el.contains(top) || top.contains(el))
-              ? 'focused element is occluded at its center (WCAG 2.4.7)'
-              : 'focused element is outside the viewport or invisible',
-        });
+    } finally {
+      if (previousScrollBehavior) {
+        root.style.setProperty('scroll-behavior', previousScrollBehavior, previousScrollPriority);
+      } else {
+        root.style.removeProperty('scroll-behavior');
       }
+      if (previousFocus && previousFocus.focus) previousFocus.focus({ preventScroll: true });
     }
-    if (previousFocus && previousFocus.focus) previousFocus.focus({ preventScroll: true });
     return findings;
   }
 

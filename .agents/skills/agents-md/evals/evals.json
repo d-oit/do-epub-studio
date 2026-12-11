@@ -1,0 +1,27 @@
+{
+  "skill_name": "agents-md",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Update a repository's agent instructions to use do-harness as the complete coding workflow. Which steps and guardrails belong in the contract?",
+      "expected_output": "Link to one canonical workflow; select profiles, skills, sensors, and commands from task intent and changed paths; load all selected skills before editing; run affected sensors plus recorded feedback and strict verification; inspect status and run the full quality gate; preserve exact evidence. Warnings, pre-existing findings, and skipped/unconfigured sensors cannot be treated as green.",
+      "files": [],
+      "assertions": [
+        "Selects and loads skills from the task and changed paths before edits",
+        "Requires recorded do-harness feedback and strict verification plus the full gate",
+        "Treats warnings and skipped or unconfigured sensors as non-green"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "CI reports an actionable pre-existing warning outside the agent's diff. What should the repository instructions require?",
+      "expected_output": "Fix the warning at its root cause in the current workstream; do not defer it to a plan, suppress it, or wait for an owner. If an external blocker truly prevents the fix, report exact evidence and leave the task incomplete, without committing or merging.",
+      "files": [],
+      "assertions": [
+        "Requires fixing the pre-existing warning regardless of diff ownership",
+        "Rejects plans, suppressions, or owner wait as substitutes for resolution",
+        "Requires stopping without completion or commit for a genuine external blocker"
+      ]
+    }
+  ]
+}

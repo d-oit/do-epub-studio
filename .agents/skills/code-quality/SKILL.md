@@ -5,7 +5,7 @@ description: >
   Review and improve inline code quality. Activate for code smells,
   refactoring, DRY violations, and best-practice fixes in active files.
 category: quality
-allowed-tools: Read Grep Glob
+allowed-tools: Read Write Edit Glob Grep Bash
 license: MIT
 ---
 
@@ -78,6 +78,13 @@ Use named constants instead of bare numbers like `30000`.
 - [ ] Error handling complete
 - [ ] Tests cover edge cases
 - [ ] No code smells
+
+## Issue Closure
+
+- Fix every actionable issue this review surfaces, including warnings and pre-existing/unrelated findings; scope and ownership are not exemptions.
+- Use the matching domain skill for cross-file, security, or test findings; keep each repair minimal and root-cause-based.
+- Never suppress a diagnostic, weaken a sensor, or skip a test to get green. If an external blocker makes resolution impossible, report exact evidence and leave the task incomplete.
+- Use the path/profile selector and recorded do-harness verification described in `agents-docs/HARNESS-WORKFLOW.md`; a clean partial run is not release evidence.
 
 ## Best Practices
 

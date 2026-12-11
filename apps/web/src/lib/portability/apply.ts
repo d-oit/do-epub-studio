@@ -1,5 +1,6 @@
 import { apiRequest } from '../api/core';
-import type { ImportPlan, PortabilityPreview } from './import';
+import type { PortabilityPreview } from './import';
+import type { ImportPlan } from './plan';
 
 export interface ApplyResult {
   applied: number;

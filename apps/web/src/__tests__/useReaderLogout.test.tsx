@@ -3,13 +3,13 @@ import { renderHook, act } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
 
-const clearAllEncryptedData = vi.fn<() => Promise<void>>();
+const clearEncryptedDataOnAuthLoss = vi.fn<() => Promise<void>>();
 const logClientEvent = vi.fn();
 const apiRequest = vi.fn<() => Promise<unknown>>();
 const cancelPendingRetry = vi.fn();
 
-vi.mock('../lib/offline/db', () => ({
-  clearAllEncryptedData: () => clearAllEncryptedData(),
+vi.mock('../lib/offline/auth-loss-cleanup', () => ({
+  clearEncryptedDataOnAuthLoss: () => clearEncryptedDataOnAuthLoss(),
 }));
 vi.mock('../lib/client-logger', () => ({
   logClientEvent: (entry: unknown) => logClientEvent(entry),
@@ -58,7 +58,7 @@ describe('S1: useReaderLogout device-data teardown', () => {
   });
 
   it('reports a purge failure as reader.logout_cleanup_failed and still signs out', async () => {
-    clearAllEncryptedData.mockRejectedValue(new Error('IDB blocked'));
+    clearEncryptedDataOnAuthLoss.mockRejectedValue(new Error('IDB blocked'));
 
     const { result } = renderLogout();
     await act(async () => {
@@ -77,7 +77,7 @@ describe('S1: useReaderLogout device-data teardown', () => {
   });
 
   it('redirects to /login?cleanup=failed when the device purge fails', async () => {
-    clearAllEncryptedData.mockRejectedValue(new Error('IDB blocked'));
+    clearEncryptedDataOnAuthLoss.mockRejectedValue(new Error('IDB blocked'));
 
     const { result, currentLocation } = renderLogout();
     await act(async () => {
@@ -88,7 +88,7 @@ describe('S1: useReaderLogout device-data teardown', () => {
   });
 
   it('redirects to plain /login when the purge succeeds', async () => {
-    clearAllEncryptedData.mockResolvedValue(undefined);
+    clearEncryptedDataOnAuthLoss.mockResolvedValue(undefined);
 
     const { result, currentLocation } = renderLogout();
     await act(async () => {
@@ -114,7 +114,7 @@ describe('S1: useReaderLogout device-data teardown', () => {
     cancelPendingRetry.mockImplementation(() => {
       order.push('cancel-retry');
     });
-    clearAllEncryptedData.mockImplementation(() => {
+    clearEncryptedDataOnAuthLoss.mockImplementation(() => {
       order.push('purge');
       return Promise.resolve();
     });

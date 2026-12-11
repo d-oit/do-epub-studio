@@ -1,7 +1,8 @@
 // ADR-1014: external I/O for the explicit preview seed; no shell interpolation.
+import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -9,15 +10,20 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const executeFile = promisify(execFile);
 
-async function withTemporaryFile(name, bytes, action) {
+async function withTemporaryPath(name, action) {
   const directory = await mkdtemp(join(tmpdir(), 'epub-demo-'));
   try {
-    const file = join(directory, name);
-    await writeFile(file, bytes, { mode: 0o600 });
-    return await action(file);
+    return await action(join(directory, name));
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+}
+
+async function withTemporaryFile(name, bytes, action) {
+  return withTemporaryPath(name, async (file) => {
+    await writeFile(file, bytes, { mode: 0o600 });
+    return action(file);
+  });
 }
 
 /** SQL literals are used only by Wrangler's local CLI, which has no params API. */
@@ -99,6 +105,7 @@ export function createPreviewOperations({
       return { rows: body.result[0].results ?? [] };
     },
     put: async (key, bytes) => {
+      const expectedHash = createHash('sha256').update(bytes).digest('hex');
       await withTemporaryFile('demo.epub', bytes, (file) =>
         run([
           'r2',
@@ -113,6 +120,25 @@ export function createPreviewOperations({
           'application/epub+zip',
         ]),
       );
+      await withTemporaryPath('verified-demo.epub', async (file) => {
+        await run([
+          'r2',
+          'object',
+          'get',
+          `${target.bucket}/${key}`,
+          ...common,
+          ...mode,
+          '--file',
+          file,
+        ]);
+        const storedBytes = await readFile(file);
+        const storedHash = createHash('sha256').update(storedBytes).digest('hex');
+        if (storedBytes.length !== bytes.length || storedHash !== expectedHash) {
+          throw new Error(
+            `Preview R2 read-back integrity check failed for ${key}: expected ${bytes.length} bytes and SHA-256 ${expectedHash}, received ${storedBytes.length} bytes and SHA-256 ${storedHash}.`,
+          );
+        }
+      });
     },
   };
 }

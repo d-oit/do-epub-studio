@@ -155,7 +155,7 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   const updateSW = registerSW({
     immediate: true,
     onNeedRefresh() {
-      useSwUpdateStore.getState().setNeedRefresh(() => updateSW);
+      useSwUpdateStore.getState().setNeedRefresh(updateSW);
     },
     onOfflineReady() {
       useSwUpdateStore.getState().setOfflineReady(true);

@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useReaderDataLoader } from './useReaderDataLoader';
 import type { Highlight, Comment, Bookmark, ReadingProgress } from '../../../stores';
@@ -303,5 +303,28 @@ describe('useReaderDataLoader', () => {
         }),
       );
     });
+  });
+  it('does not warn for a server failure after loader cancellation', async () => {
+    let rejectHighlights!: (reason: unknown) => void;
+    const pendingHighlights = new Promise<Awaited<ReturnType<typeof fetchHighlights>>>(
+      (_, reject) => {
+        rejectHighlights = reject;
+      },
+    );
+    vi.mocked(fetchHighlights).mockReturnValue(pendingHighlights);
+    const setters = createMockSetters();
+    const { unmount } = renderHook(() => {
+      useReaderDataLoader({ sessionToken: 'token', bookId: 'book1', ...setters });
+    });
+
+    unmount();
+    await act(async () => {
+      rejectHighlights(new DOMException('The operation was aborted', 'AbortError'));
+      await pendingHighlights.catch(() => undefined);
+    });
+
+    expect(logClientEvent).not.toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'reader.load_failed' }),
+    );
   });
 });

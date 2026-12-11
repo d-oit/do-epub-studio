@@ -109,6 +109,28 @@ bindings when running the browser lane locally. A successful account seed,
 health response or reader toolbar alone is insufficient evidence of readable
 book content.
 
+## Protect and verify the active demo object
+
+The repository does not declare R2 lifecycle rules. Do not configure bucket-wide
+expiry or cleanup that removes the active demo EPUB while its D1 `book_files`
+row still references it. After any manual cleanup or object replacement, run
+the remote provisioning command and the live content smoke before treating the
+demo as ready.
+
+`seed-demo-preview.mjs` now reads the uploaded object back and checks its byte
+length and SHA-256 before inserting file metadata. The Render-origin smoke runs
+on pushes to `main` and every six hours; run it manually after out-of-band
+changes:
+
+```bash
+E2E_DEMO_PREVIEW_URL=https://do-epub-studio.onrender.com \
+  pnpm exec playwright test --project=demo-preview --grep "read-only demo EPUB smoke"
+```
+
+Do not use the bucket's reported `object_count` as proof that the demo key
+exists. The remote read-back and rendered chapter assertion verify the key
+used by the actual reader.
+
 ## Diagnose failures
 
 - `403 DEMO_DISABLED`: verify preview runtime flags, marked demo users, account

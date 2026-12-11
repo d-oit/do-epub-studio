@@ -27,7 +27,7 @@ Create comprehensive AGENTS.md files that serve as the single source of truth fo
 1. **Named Constants** - Project-specific limits and configurations
 2. **TIER 1 — CRITICAL** - Non-negotiable security/safety rules
 3. **TIER 2 — QUALITY GATES** - Blocking checks before merge
-4. **TIER 3 — STYLE** - Guidelines (non-blocking but reviewed)
+4. **TIER 3 — STYLE** - Preferences are non-blocking, but every tool-reported warning or error is blocking until fixed.
 5. **TIER 4 — REFERENCE** - Links to detailed documentation
 6. **Compliance Self-Check** - Checklist for agents to run before responding
 
@@ -66,6 +66,17 @@ readonly MAX_COMMIT_SUBJECT_LENGTH=72
 2. Use atomic commit workflow: `./scripts/atomic-commit/run.sh`
 3. Commit messages MUST follow: `type(scope): description`
 ```
+
+## Agentic Coding Workflow
+
+Root `AGENTS.md` must link to the canonical `agents-docs/HARNESS-WORKFLOW.md`.
+Keep scoped adapters thin; do not duplicate the root contract. The workflow
+must select profiles, skills, and sensors from changed paths, load every
+selected skill before edits, run recorded do-harness verification, and retain
+evidence. Every actionable failure or warning—including pre-existing and
+unrelated findings—must be fixed; never skip, suppress, weaken, or claim green
+from partial/unconfigured sensors. An external blocker means the task remains
+incomplete and cannot be committed or merged.
 
 ## TIER 3 — STYLE Examples
 

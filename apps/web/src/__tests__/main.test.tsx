@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
+const mockSwUpdateActions = vi.hoisted(() => ({
+  setNeedRefresh: vi.fn(),
+  setOfflineReady: vi.fn(),
+}));
+
 const mockRender = vi.fn();
 const mockCreateRoot = vi.fn((_el: HTMLElement) => ({
   render: mockRender,
@@ -51,8 +56,8 @@ vi.mock('../stores/sw-update', () => ({
   useSwUpdateStore: Object.assign(
     (selector: (s: Record<string, unknown>) => unknown) => {
       const state = {
-        setNeedRefresh: vi.fn(),
-        setOfflineReady: vi.fn(),
+        setNeedRefresh: mockSwUpdateActions.setNeedRefresh,
+        setOfflineReady: mockSwUpdateActions.setOfflineReady,
         dismiss: vi.fn(),
         needRefresh: false,
         offlineReady: false,
@@ -60,7 +65,7 @@ vi.mock('../stores/sw-update', () => ({
       };
       return selector(state);
     },
-    { getState: () => ({ setNeedRefresh: vi.fn(), setOfflineReady: vi.fn() }) },
+    { getState: () => mockSwUpdateActions },
   ),
 }));
 
@@ -79,6 +84,7 @@ describe('main.tsx', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockRegisterSW.mockReset();
     document.body.innerHTML = '<div id="root"></div>';
     vi.resetModules();
     delete (window as unknown as Record<string, unknown>).__errorHandlerRegistered;
@@ -207,8 +213,10 @@ describe('main.tsx', () => {
   });
 
   describe('service worker', () => {
-    it('registers service worker with registerSW and callbacks', async () => {
+    it('registers service worker with refresh callback and activation handling', async () => {
       document.body.innerHTML = '<div id="root"></div>';
+      const updateServiceWorker = vi.fn().mockResolvedValue(undefined);
+      mockRegisterSW.mockReturnValue(updateServiceWorker);
       await import('../main');
 
       expect(mockRegisterSW).toHaveBeenCalledWith(
@@ -221,6 +229,11 @@ describe('main.tsx', () => {
 
       const registeredCall = mockRegisterSW.mock.calls[0]?.[0];
       expect(registeredCall).toBeDefined();
+
+      if (registeredCall && typeof registeredCall.onNeedRefresh === 'function') {
+        registeredCall.onNeedRefresh();
+        expect(mockSwUpdateActions.setNeedRefresh).toHaveBeenCalledWith(updateServiceWorker);
+      }
 
       if (registeredCall && typeof registeredCall.onRegistered === 'function') {
         const mockSyncRegister = vi.fn().mockResolvedValue(undefined);

@@ -1,4 +1,5 @@
 import { escapeXml } from './serializer';
+import { type EpubPackageDocument, type EpubPackageUpdate } from './annotation-export-xml';
 import {
   attribute,
   closeTagStart,
@@ -9,9 +10,7 @@ import {
   parseXml,
   relativeArchiveHref,
   resolvePackageHref,
-  type EpubPackageDocument,
-  type EpubPackageUpdate,
-} from './annotation-export-xml';
+} from './annotation-export-xml-utils';
 
 const XHTML_MEDIA_TYPE = 'application/xhtml+xml';
 

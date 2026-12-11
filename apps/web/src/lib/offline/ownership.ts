@@ -4,9 +4,9 @@
  * - user: irreplaceable user-generated data (annotations, progress, sync
  *   queue, …). Never evicted, never touched by quota cleanup.
  * - book-package: verified offline book downloads (manifest metadata + the
- *   `dl/<bookId>` serving caches). Evicted only as a whole book via LRU.
+ *   `dl/<bookId>/<attemptId>` serving caches. Evicted only as a whole book by LRU.
  * - derived: render/work assets (cover/image caches, EPUB content caches,
- *   in-flight staging caches). Evictable at any time.
+ *   in-flight and legacy staging caches). Evictable at any time.
  * - transient: plain HTTP caches (API responses, external assets). Evictable
  *   at any time.
  */
@@ -57,28 +57,7 @@ export function tierOfCacheName(cacheName: string): Tier | null {
   return null;
 }
 
-/** Cache name that serves a verified offline book. */
-export function bookCacheName(bookId: string): string {
-  return `${BOOK_PACKAGE_CACHE_PREFIX}${bookId}`;
-}
-
-/** Cache name a download attempt writes into before verification. */
-export function stagingCacheName(bookId: string, attemptId: string): string {
-  return `${STAGING_CACHE_PREFIX}${bookId}/${attemptId}`;
-}
-
-/** Parse `<bookId>` out of a staging cache name, or null. */
-export function parseStagingCacheName(cacheName: string): string | null {
-  if (!cacheName.startsWith(STAGING_CACHE_PREFIX)) return null;
-  const rest = cacheName.slice(STAGING_CACHE_PREFIX.length);
-  const slash = rest.indexOf('/');
-  if (slash <= 0) return null;
-  return rest.slice(0, slash);
-}
-
-/** Parse `<bookId>` out of a serving cache name, or null. */
-export function parseBookCacheName(cacheName: string): string | null {
-  if (!cacheName.startsWith(BOOK_PACKAGE_CACHE_PREFIX)) return null;
-  const bookId = cacheName.slice(BOOK_PACKAGE_CACHE_PREFIX.length);
-  return bookId.length > 0 ? bookId : null;
+/** Cache name owned by a specific download attempt. */
+export function bookCacheName(bookId: string, attemptId: string): string {
+  return `${BOOK_PACKAGE_CACHE_PREFIX}${bookId}/${attemptId}`;
 }

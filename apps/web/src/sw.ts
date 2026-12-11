@@ -48,7 +48,8 @@ precacheAndRoute(precacheEntries);
 // Control the page that triggered the first install without waiting for a
 // reload; until then, fetches on that first visit bypass the worker, so an
 // offline reload after a first visit failed with an uncontrolled document.
-// Updates still wait for the user's refresh prompt (no `skipWaiting`).
+// Updates wait for the user's prompt; only an accepted refresh sends the
+// SKIP_WAITING message handled below.
 self.addEventListener('activate', (event: ExtendableEvent) => {
   event.waitUntil(self.clients.claim());
   // Reconcile offline storage (interrupted staging, orphan caches, stale or
@@ -274,6 +275,10 @@ self.addEventListener('sync', (event: Event) => {
 // Message handler for cache invalidation
 self.addEventListener('message', (event) => {
   const data = event.data as { type?: string; cacheName?: string } | undefined;
+  if (data?.type === 'SKIP_WAITING') {
+    event.waitUntil(self.skipWaiting());
+    return;
+  }
   if (data && data.type === 'CLEAR_CACHE') {
     const traceId = createTraceId();
     const cacheName = data.cacheName;

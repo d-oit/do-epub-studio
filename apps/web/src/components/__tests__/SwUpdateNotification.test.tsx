@@ -42,7 +42,7 @@ describe('SwUpdateNotification', () => {
   it('renders update banner when needRefresh is true', () => {
     useSwUpdateStore.setState({
       needRefresh: true,
-      updateServiceWorker: () => {},
+      updateServiceWorker: vi.fn().mockResolvedValue(undefined),
     });
 
     render(<SwUpdateNotification />);
@@ -72,7 +72,7 @@ describe('SwUpdateNotification', () => {
   });
 
   it('calls updateServiceWorker when Update is clicked', () => {
-    const updateMock = vi.fn();
+    const updateMock = vi.fn().mockResolvedValue(undefined);
     useSwUpdateStore.setState({
       needRefresh: true,
       updateServiceWorker: updateMock,
@@ -88,7 +88,7 @@ describe('SwUpdateNotification', () => {
     const originalDismiss = useSwUpdateStore.getState().dismiss;
     useSwUpdateStore.setState({
       needRefresh: true,
-      updateServiceWorker: () => {},
+      updateServiceWorker: vi.fn().mockResolvedValue(undefined),
       dismiss: dismissSpy,
     });
 

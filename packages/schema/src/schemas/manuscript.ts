@@ -27,6 +27,17 @@ export const AuthorPublicationSchema = z
     coverImageAssetId: z.string().uuid().nullable().optional(),
     stylesheetAssetIds: z.array(z.string().uuid()).max(20).default([]),
     chapters: z.array(ChapterDraftSchema).min(1).max(100),
+    feedbackProvenance: z
+      .array(
+        z.object({
+          feedbackId: z.string().uuid(),
+          chapterId: z.string(),
+          appliedAt: z.string(),
+          kind: z.enum(['suggestion', 'comment']),
+        }),
+      )
+      .max(500)
+      .optional(),
   })
   .superRefine((publication, ctx) => {
     const chapterIds = new Set<string>();

@@ -185,13 +185,13 @@ npm test -- --bail
 
 ## Debugging Tips
 
-### When Tests Fail
+### Failure Closure Loop
 
-1. **Read the error** - Don't scan, read fully
-2. **Check the stack trace** - Find your code
-3. **Reproduce locally** - Run single test
-4. **Check test isolation** - Are tests independent?
-5. **Verify mocks** - Are mocks accurate?
+1. Read full output and collect every failure and warning; the first diagnostic is not the whole result.
+2. Select/load the matching skill with `node scripts/harness/select.mjs --explain` before fixing.
+3. Fix all actionable findings, including pre-existing/unrelated ones; no retries, timeouts, snapshots, skips, or suppressions may mask root causes.
+4. Rerun the failed sensor/test and affected callers, then recorded do-harness verification and the full quality gate.
+5. An inconclusive run or external blocker is not green; diagnose or stop without claiming completion.
 
 ### Common Issues
 

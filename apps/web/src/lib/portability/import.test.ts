@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { buildPortabilityEnvelope, stringifyPortabilityEnvelope } from './build';
 import {
   analyzeImport,
-  planImport,
   classifyAnchorQuality,
   buildReanchorReport,
   type ReadinessBookState,
 } from './import';
+import { planImport } from './plan';
 
 const source = {
   bookId: 'book-1',

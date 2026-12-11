@@ -17,3 +17,4 @@ export { exportRouter } from './export';
 export { demoRouter } from './demo';
 export { authorRouter } from './author';
 export { authorAssetsRouter } from './author-assets';
+export { authorRoundTripRouter } from './author-round-trip';

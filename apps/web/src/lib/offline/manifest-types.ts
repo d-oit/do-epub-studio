@@ -41,13 +41,13 @@ export interface DownloadManifest {
   /** Expected size from the server (0 when unknown) — used as a sanity bound. */
   expectedBytes: number;
   /**
-   * Serving cache name (`dl/<bookId>`). Reading traffic is served from here
-   * only when the manifest is complete.
+   * Attempt-specific cache namespace. Its resources are served only when this
+   * manifest is `complete`.
    */
   cacheName: string;
   /**
-   * Staging cache name of the current/last attempt (`dl-staging/<bookId>/<attemptId>`).
-   * Kept until the staging cache is deleted, so recovery can clean leftovers.
+   * Legacy staging cache reference, retained only to clean persisted rows
+   * created before downloads wrote directly to their attempt namespace.
    */
   stagingCacheName: string | null;
   /** LRU timestamp for book-package eviction (updated on access/read). */

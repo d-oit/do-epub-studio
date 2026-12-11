@@ -5,122 +5,16 @@ import type { AuthContext } from '../auth/middleware';
 import { queryAll, queryFirst } from '../db/client';
 import { readerAuth } from '../middleware/auth';
 import { assertBookAccess } from '../lib/tenant-isolation';
-import { getRequestTraceId, apiError } from '../lib/api-error';
-import { ExportQuerySchema } from '@do-epub-studio/schema';
-import { EpubAnnotationExportError } from '@do-epub-studio/reader-core/packager';
-import {
-  EpubAnnotationExportFailure,
-  createValidatedAnnotationEpub,
-} from '../lib/epub-annotation-export';
+import { getRequestTraceId } from '../lib/api-error';
+import { ExportQuerySchema, type ExportFormat } from '@do-epub-studio/schema';
+import { createValidatedAnnotationEpub } from '../lib/epub-annotation-export';
+import { epubExportErrorResponse } from '../lib/epub-export-error';
 
 /** Maximum rows per entity type to prevent unbounded memory usage on large exports. */
 const MAX_EXPORT_ROWS = 10_000;
 
 export const exportRouter = new Hono<{ Bindings: Env; Variables: { auth: AuthContext } }>();
-function epubExportErrorResponse(c: Context, error: unknown): Response | null {
-  if (error instanceof EpubAnnotationExportError) {
-    switch (error.code) {
-      case 'SOURCE_TOO_LARGE':
-        return apiError(
-          c,
-          413,
-          'EXPORT_SOURCE_TOO_LARGE',
-          'The EPUB source exceeds the export size limit.',
-        );
-      case 'ANNOTATIONS_TOO_LARGE':
-        return apiError(
-          c,
-          413,
-          'EXPORT_ANNOTATIONS_TOO_LARGE',
-          'The annotations exceed the EPUB export limits.',
-        );
-      case 'OUTPUT_TOO_LARGE':
-        return apiError(
-          c,
-          413,
-          'EXPORT_OUTPUT_TOO_LARGE',
-          'The generated EPUB exceeds the export size limit.',
-        );
-      case 'SIGNATURES_UNSUPPORTED':
-        return apiError(
-          c,
-          422,
-          'EXPORT_UNSUPPORTED_SIGNATURE',
-          'Signed EPUB sources cannot be re-exported.',
-        );
-      case 'ENCRYPTION_UNSUPPORTED':
-        return apiError(
-          c,
-          422,
-          'EXPORT_UNSUPPORTED_ENCRYPTION',
-          'Encrypted EPUB sources cannot be re-exported.',
-        );
-      default:
-        return apiError(
-          c,
-          422,
-          'EXPORT_SOURCE_INVALID',
-          'The EPUB source or annotations are not safe to export.',
-        );
-    }
-  }
-  if (!(error instanceof EpubAnnotationExportFailure)) return null;
-
-  switch (error.code) {
-    case 'SOURCE_NOT_FOUND':
-      return apiError(c, 404, 'NOT_FOUND', 'No EPUB revision is available for this book.');
-    case 'SOURCE_UNAVAILABLE':
-      return apiError(
-        c,
-        409,
-        'EXPORT_SOURCE_UNAVAILABLE',
-        'The EPUB source is not available for export.',
-      );
-    case 'EPUBCHECK_UNAVAILABLE':
-      return apiError(
-        c,
-        503,
-        'EXPORT_VALIDATION_UNAVAILABLE',
-        'EPUB validation is temporarily unavailable.',
-      );
-    case 'EPUBCHECK_TIMEOUT':
-      return apiError(
-        c,
-        504,
-        'EXPORT_VALIDATION_TIMEOUT',
-        'EPUB validation did not finish in time.',
-      );
-    case 'EPUBCHECK_INVALID_RESPONSE':
-      return apiError(
-        c,
-        502,
-        'EXPORT_VALIDATION_INVALID',
-        'EPUB validation could not verify the exported file.',
-      );
-    case 'EPUBCHECK_INTEGRITY_ERROR':
-      return apiError(
-        c,
-        502,
-        'EXPORT_VALIDATION_MISMATCH',
-        'EPUB validation verified different bytes.',
-      );
-    case 'EPUBCHECK_SAFETY_REJECTED':
-      return apiError(
-        c,
-        422,
-        'EXPORT_OUTPUT_UNSAFE',
-        'The generated EPUB failed archive safety validation.',
-      );
-    case 'EPUBCHECK_CONFORMANCE_FAILED':
-      return apiError(
-        c,
-        422,
-        'EXPORT_VALIDATION_FAILED',
-        'The generated EPUB did not pass EPUBCheck validation.',
-      );
-  }
-  return null;
-}
+type ExportRouterContext = Context<{ Bindings: Env; Variables: { auth: AuthContext } }>;
 
 /**
  * Build an RFC 5987 attachment disposition with an ASCII-safe fallback stem.
@@ -230,84 +124,96 @@ exportRouter.get(
       getRequestTraceId(c),
     );
     if (mismatch) return mismatch.response;
-    if (format === 'epub') {
-      try {
-        const epub = await createValidatedAnnotationEpub(c.env, bookId, auth.email);
-        const book = await queryFirst<{ title: string }>(
-          c.env,
-          `SELECT title FROM books WHERE id = ?`,
-          [bookId],
-        );
-        return new Response(epub, {
-          status: 200,
-          headers: {
-            'content-type': 'application/epub+zip',
-            'content-disposition': exportAttachmentDisposition(book?.title ?? 'Untitled'),
-            'cache-control': 'no-store',
-            'content-length': String(epub.byteLength),
-          },
-        });
-      } catch (error) {
-        const response = epubExportErrorResponse(c, error);
-        if (response) return response;
-        throw error;
-      }
-    }
 
-    // The three queries are independent (separate tables, each with its own
-    // internal ORDER BY and a bounded LIMIT), so they can run concurrently.
-    // Each result is a complete, ordered array — the Markdown/Html generator
-    // combines them downstream without relying on cross-query interleaving, so
-    // concurrent execution preserves the output exactly.
-    const [highlights, comments, bookmarks] = await Promise.all([
-      queryAll<HighlightRow>(
-        c.env,
-        `SELECT id, selected_text, color, note, chapter_ref, cfi_range, created_at
-         FROM highlights WHERE book_id = ? AND user_email = ? ORDER BY created_at ASC LIMIT ?`,
-        [bookId, auth.email, MAX_EXPORT_ROWS],
-      ),
-      queryAll<CommentRow>(
-        c.env,
-        `SELECT id, body, selected_text, chapter_ref, cfi_range, status, parent_comment_id, created_at
-         FROM comments WHERE book_id = ? AND user_email = ? AND status != 'deleted' ORDER BY created_at ASC LIMIT ?`,
-        [bookId, auth.email, MAX_EXPORT_ROWS],
-      ),
-      queryAll<BookmarkRow>(
-        c.env,
-        `SELECT id, label, locator_json, created_at
-         FROM bookmarks WHERE book_id = ? AND user_email = ? ORDER BY created_at ASC LIMIT ?`,
-        [bookId, auth.email, MAX_EXPORT_ROWS],
-      ),
-    ]);
+    if (format === 'epub') return handleEpubExport(c, bookId, auth);
+    return handleTextExport(c, bookId, auth, format);
+  },
+);
 
+/**
+ * Build the validated EPUB attachment response, mapping export failures to the
+ * standard error envelope.
+ */
+async function handleEpubExport(
+  c: ExportRouterContext,
+  bookId: string,
+  auth: AuthContext,
+): Promise<Response> {
+  try {
+    const epub = await createValidatedAnnotationEpub(c.env, bookId, auth.email);
     const book = await queryFirst<{ title: string }>(
       c.env,
       `SELECT title FROM books WHERE id = ?`,
       [bookId],
     );
-
-    const bookTitle = book?.title ?? 'Untitled';
-
-    // Prepare (thread) the rows once; each generator is a pure renderer over
-    // the prepared data, so neither re-derives the parent/reply structure.
-    const data = prepareExport(highlights, comments, bookmarks);
-
-    if (format === 'html') {
-      return c.json({
-        ok: true,
-        data: { format: 'html', title: bookTitle, content: generateHtmlExport(bookTitle, data) },
-      });
-    }
-    return c.json({
-      ok: true,
-      data: {
-        format: 'markdown',
-        title: bookTitle,
-        content: generateMarkdownExport(bookTitle, data),
+    return new Response(epub, {
+      status: 200,
+      headers: {
+        'content-type': 'application/epub+zip',
+        'content-disposition': exportAttachmentDisposition(book?.title ?? 'Untitled'),
+        'cache-control': 'no-store',
+        'content-length': String(epub.byteLength),
       },
     });
-  },
-);
+  } catch (error) {
+    const response = epubExportErrorResponse(c, error);
+    if (response) return response;
+    throw error;
+  }
+}
+
+/**
+ * Fetch the three annotation row sets concurrently and render the requested
+ * text format (Markdown or HTML) as the `{ ok, data }` envelope.
+ */
+async function handleTextExport(
+  c: ExportRouterContext,
+  bookId: string,
+  auth: AuthContext,
+  format: ExportFormat,
+): Promise<Response> {
+  const [highlights, comments, bookmarks] = await Promise.all([
+    queryAll<HighlightRow>(
+      c.env,
+      `SELECT id, selected_text, color, note, chapter_ref, cfi_range, created_at
+       FROM highlights WHERE book_id = ? AND user_email = ? ORDER BY created_at ASC LIMIT ?`,
+      [bookId, auth.email, MAX_EXPORT_ROWS],
+    ),
+    queryAll<CommentRow>(
+      c.env,
+      `SELECT id, body, selected_text, chapter_ref, cfi_range, status, parent_comment_id, created_at
+       FROM comments WHERE book_id = ? AND user_email = ? AND status != 'deleted' ORDER BY created_at ASC LIMIT ?`,
+      [bookId, auth.email, MAX_EXPORT_ROWS],
+    ),
+    queryAll<BookmarkRow>(
+      c.env,
+      `SELECT id, label, locator_json, created_at
+       FROM bookmarks WHERE book_id = ? AND user_email = ? ORDER BY created_at ASC LIMIT ?`,
+      [bookId, auth.email, MAX_EXPORT_ROWS],
+    ),
+  ]);
+
+  const book = await queryFirst<{ title: string }>(c.env, `SELECT title FROM books WHERE id = ?`, [
+    bookId,
+  ]);
+
+  const bookTitle = book?.title ?? 'Untitled';
+
+  // Thread the rows once; each generator renders over the prepared data.
+  const data = prepareExport(highlights, comments, bookmarks);
+
+  return c.json({
+    ok: true,
+    data: {
+      format,
+      title: bookTitle,
+      content:
+        format === 'html'
+          ? generateHtmlExport(bookTitle, data)
+          : generateMarkdownExport(bookTitle, data),
+    },
+  });
+}
 
 function generateMarkdownExport(title: string, data: ExportData): string {
   const lines: string[] = [`# ${escMd(title)}`, '', `> Exported on ${today()}`, ''];

@@ -1,10 +1,10 @@
 import { escapeXml } from './serializer';
+import { type EpubSpineTarget } from './annotation-export-xml';
 import {
   normalizeArchivePath,
   relativeArchiveHref,
   resolvePackageHref,
-  type EpubSpineTarget,
-} from './annotation-export-xml';
+} from './annotation-export-xml-utils';
 import { parseCfiSpine } from './annotation-export-cfi';
 import { isValidLanguageTag, type EpubExportAnnotation } from './annotation-export-validate';
 

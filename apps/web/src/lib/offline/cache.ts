@@ -35,3 +35,33 @@ export function isQuotaError(error: unknown): boolean {
       error.name === 'QuotaExceededError')
   );
 }
+/**
+ * Delete both caches owned by a manifest. Keep trying the legacy staging
+ * namespace if deletion of the serving namespace fails, then surface the
+ * first storage error to the caller.
+ */
+export async function deleteDownloadCaches(
+  cacheStorage: CacheStorageLike,
+  manifest: { cacheName: string; stagingCacheName: string | null },
+): Promise<void> {
+  let failed = false;
+  let firstError: unknown;
+  try {
+    await cacheStorage.delete(manifest.cacheName);
+  } catch (error) {
+    failed = true;
+    firstError = error;
+  }
+
+  const stagingCacheName = manifest.stagingCacheName;
+  if (stagingCacheName && stagingCacheName !== manifest.cacheName) {
+    try {
+      await cacheStorage.delete(stagingCacheName);
+    } catch (error) {
+      if (!failed) firstError = error;
+      failed = true;
+    }
+  }
+
+  if (failed) throw firstError;
+}

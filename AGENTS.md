@@ -42,9 +42,9 @@ readonly MAX_PR_TITLE_LENGTH=72
 - **MUST verify git worktree branch matches PR head branch before pushing.** Use `git branch --show-current` (in worktree) + `gh pr view <N> --json headRefName` to confirm. Pushing to a wrong branch won't trigger CI for the PR. Use `git push origin <worktree-branch>:<pr-head-branch> --force` to target the correct branch.**
 - **MUST use semantic design tokens (\`text-foreground\`, \`bg-background\`, etc.) from \`globals.css\` for all UI components to ensure WCAG 2.1 AA accessibility compliance per ADR-063.**
 - **NEVER merge a PR with failing CI checks.** Before merging, verify ALL required checks pass via `gh pr checks <N>`. NEVER use `--admin` to bypass branch protection or merge with failing checks. If a check fails, fix the failure first — no exceptions.
-- **MUST always fix pre-existing issues when encountered.** Whenever you touch a file (or surface an issue via analysis, lint, typecheck, test, security audit, or review), you MUST fix the pre-existing issue in the same change set — regardless of whether it is in the diff scope. Deferral is not allowed. If a pre-existing issue is too large for the current change, open a follow-up GOAP plan + ADR + tracking issue and link it from the current PR description; the current PR is not mergeable until the follow-up exists. Pre-existing issues in unrelated files are addressed by either: (a) fixing them in the current PR, or (b) opening a follow-up GOAP plan that is actively worked on. "Leave it for later" with no follow-up is a violation.
-  - **CI check failures are pre-existing issues.** When `gh pr checks` shows failing checks (test failures, lint errors, build errors, Codacy issues, bundle budget violations, Lighthouse failures), you MUST investigate and fix them in the current PR. Never dismiss a CI failure as "pre-existing" to avoid the work. Diagnose each failure: if the failure exists on `main` before your changes, it is pre-existing and MUST be fixed in the same changeset. If you cannot fix it (e.g., environment-specific), document it in a GOAP plan with an ADR explaining the policy and link it from the PR. The PR is NOT mergeable until all CI failures are either fixed or have a documented ADR with active follow-up.
-  - **Gate warnings count as issues.** A diagnostic the gate prints is fixed in the change that surfaces it, warnings included: `check-loc`'s 450–500 "extract before it crosses 500" zone, `check-adr-index` status-drift rows, the design detector's warning-severity findings, and config-loader/bundler warnings each get the same treatment (extract the offender, reconcile the status, repair the fixture, stop the warning at its source). "Pre-existing" is not an exemption and warnings are not a "not now" list; only a genuinely unfixable finding may be deferred, documented per the rule above.
+- **MUST resolve every actionable finding surfaced by analysis, lint, typecheck, tests, build, security, CI, or review—including warnings and pre-existing/unrelated issues—in the same workstream.** Scope and ownership are not exemptions; fix root causes without suppressing or weakening sensors.
+  - **No deferral:** plans/ADRs record durable policy or architecture, not substitutes for fixing actionable diagnostics. If a genuine external blocker prevents resolution, stop and report evidence; do not claim completion, commit, or merge.
+  - **Warnings are failures:** zero exit with diagnostics, skipped checks, or an empty sensor suite is not green; resolve every warning and run real sensors.
 - **MUST pass Codacy Static Code Analysis before merge.** The `Codacy Static Code Analysis` row in `gh pr checks <PR>` is treated as a required check on this repo. New issues from `codacy pull-request gh <org> <repo> <pr>` MUST be fixed in code; suppressions are last-resort and require an inline justification. Local ESLint does NOT cover root-level configs (`vite.config.ts`, `vitest.config.ts`, `playwright.config.ts`) — Codacy does, so a green local `pnpm lint` does not guarantee Codacy green. Always re-check `gh pr checks` after pushing. **Engine names in `.codacy.yml` must use current tool names (e.g., `eslint-8` not `eslint`)** — deprecated names silently break `exclude_paths`. See `.agents/skills/codacy/SKILL.md`.
 - **MUST use static imports over `readFileSync` for repo-bundled assets.** When a Vite/webpack/rollup config or a Node-bundled source needs a JSON file or a static text file (e.g. `VERSION`), prefer `import x from './file.json'` (Vite) or `path.join(__dirname, 'literal')` (Node) over `readFileSync(new URL(..., import.meta.url))`. The `new URL` pattern trips Codacy's `security/detect-non-literal-fs-filename` rule (OWASP path-traversal guard) because the URL is non-literal at the call site. See `.agents/skills/security-code-auditor/SKILL.md` § "File-System Path Patterns".
 - **MUST test security headers (HSTS, CSP defaults) on all responses.** CSP must not be overridden on static file responses.
@@ -67,12 +67,12 @@ readonly MAX_PR_TITLE_LENGTH=72
 5. **Validate commit message:** Run `./scripts/validate-commit-message.sh` or ensure format matches `type(scope): description` (max 72 chars).
 6. **NEVER ignore lint warnings, typecheck errors, or test failures.** Enforced, not aspirational: every package `lint` script runs `eslint … --max-warnings 0`, so a warning alone fails the command, and `scripts/quality_gate.sh` additionally scans lint **and** build output for diagnostics and fails on a zero exit code that still printed them — bundlers and compilers routinely do exactly that. The build pattern is anchored on tool markers (`(!)`, `[rolldown:`, `[plugin:`, `EMPTY_IMPORT_META`, `warning:`, `deprecated:`), never the bare word "warning", which also appears in benign output like `Built with 0 warnings`.
    - **`@typescript-eslint/require-await` fires only on a body with a statement and no `await`** (an empty `async () => {}` is exempt). The mechanical fix — adding `await Promise.resolve()` — can therefore silently change what a test measures; where a test exists to observe an empty async callback, use a scoped `eslint-disable` instead (see `apps/web/src/__tests__/scratch-act-probe.test.tsx`).
-   - **"Pre-existing" is not an exemption.** Every failure **and warning** the gate prints is fixed in the change that surfaces it — your own line, a restored file, or an unrelated diagnostic elsewhere in the log get the same treatment (extract the LOC offender, reconcile a drifted index row, repair the fixture, stop the warning at its source). Only a finding that is genuinely unfixable here may be deferred, and then as a GOAP plan per rule 9 with the blocker named — never left silent.
+   - **"Pre-existing" is not an exemption.** Fix every failure and warning in the complete gate output, including unrelated findings, at its source. A genuine external blocker requires stopping with exact evidence; do not claim completion or commit. A follow-up plan never makes an actionable diagnostic green.
 7. **If a lint rule is disabled, add inline comment explaining why.**
    - **ESLint flat-config plugin scoping rule:** A `rules` override block that references `@typescript-eslint/*` rules MUST either (a) be nested inside a config object that also declares `plugins: { '@typescript-eslint': tseslint }`, or (b) not re-declare those rules at all (inherit from the parent config object). Adding `'@typescript-eslint/some-rule': 'error'` to a bare `{ files, rules }` override block without a `plugins` key causes an ESLint crash ("could not find plugin") in packages that inherit the root config. To enforce a `@typescript-eslint` rule uniformly across all files including tests, set it once in the main config object (which already has `plugins`) — do not duplicate it in a file-glob override. To **relax** a rule for tests, set it to `'off'` in the test-files override. To **tighten** it, simply remove the `'off'` line (the parent `'error'` setting is inherited automatically).
    - **Always run `pnpm lint` across ALL packages (via `turbo run lint`) before committing** — not just `pnpm --filter <app> lint`. A change to the root `eslint.config.js` affects every package; a local lint pass on one package can hide breakage in others.
 8. **MUST load `goap-agent` skill for any analysis, planning, or multi-step task.** Use GOAP methodology (analyze → decompose → strategize → coordinate → execute → synthesize).
-9. **Document ALL issues as GOAP plans + ADRs in `plans/`.** Warnings, pre-existing issues, and unfixable items each get a GOAP plan with an ADR defining policy. Do NOT edit KNOWN-ISSUES.md directly — that is a reference mirror of monitor-tier items only.
+9. **Use GOAP plans + ADRs for durable decisions, not to defer actionable failures or warnings.** Fix every actionable diagnostic before completion. Do NOT edit KNOWN-ISSUES.md directly — it is a reference mirror of monitor-tier items only.
 10. **Releases MUST be cut via the `release-management` skill — no manual tags, no direct CHANGELOG edits.** Tags are pushed exclusively via `scripts/release/create-release-tag.sh <version>`; the pre-push hook blocks all other `v*` tag pushes.
 11. **CI MUST enforce Lighthouse mobile preset with route-specific performance budgets** for catalog, admin, auth, and offline routes.
 12. **MUST run the `learn` skill after every non-trivial change.** Capture non-obvious learnings in the same PR that produced them, using the scoping rules in `agents-docs/LEARNINGS.md` (project-wide → `agents-docs/LEARNINGS.md`, script → `scripts/AGENTS.md`, skill → `.agents/skills/<name>/AGENTS.md`). A PR is not complete until its learnings are recorded or explicitly none exist.
@@ -124,8 +124,8 @@ Run this before finalizing ANY response:
 - [ ] Did I check Named Constants for any values I used?
 - [ ] Did I verify no secrets/tokens in my output?
 - [ ] Did I load `goap-agent` skill for analysis/planning tasks?
-- [ ] Did I document all warnings/issues as GOAP plans + ADRs (not direct KNOWN-ISSUES.md edits)?
-- [ ] Did I fix every failure and warning in the gate output, pre-existing included (rule 6) — deferring only genuinely unfixable findings as GOAP plans (rule 9)?
+- [ ] Did I select/load relevant skills and run recorded do-harness verification for the changed paths?
+- [ ] Did I resolve all failures and warnings, including pre-existing/unrelated findings, before commit; if externally blocked, did I stop without claiming completion?
 - [ ] Did I run quality gate before commit?
 - [ ] Is my commit message under 72 chars with correct format?
 - [ ] Did I use feature branch (not main) for changes?
@@ -170,17 +170,14 @@ codacy pull-request gh d-oit do-epub-studio <PR> --output json
 
 ## Agent Completion Contract (do-harness)
 
-Computational agent-loop verification runs via do-harness (generic pack; ADR-246 / GOAP-269). Sensors wrap the same pnpm scripts as the gates. Repo git hooks are NOT managed by do-harness (they live in `scripts/hooks/`).
-
-```bash
-DO_HARNESS_AUTO_REPORT=off do-harness verify --set feedback --since origin/main --record
-DO_HARNESS_AUTO_REPORT=off do-harness verify --set verification --since origin/main --strict --record
-DO_HARNESS_AUTO_REPORT=off do-harness status --set verification
-```
-
-Never weaken a sensor to obtain a passing result; fix the underlying cause.
-
-CI enforces this contract (ADR-1008): the `Agent Completion Contract (do-harness)` job installs the pinned binary, runs the `verification` set strict and recorded, asserts the evidence (`git_sha`, `signal_set`) and uploads the artifact.
+Follow `agents-docs/HARNESS-WORKFLOW.md`: select task/path profiles with
+`node scripts/harness/select.mjs --explain`, load every selected skill, and
+reselect as paths change. Run affected sensors, then recorded `feedback` and
+strict `verification` via do-harness; inspect status and run the full quality
+gate before commit. Resolve every failure and warning, including
+pre-existing/unrelated findings; no skipped or unconfigured sensor is green.
+Attach exact commands and evidence to the PR. CI enforces ADR-1008: pinned
+binary, strict recorded verification, matching `git_sha`/`signal_set`, artifact.
 
 ---
 

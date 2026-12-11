@@ -185,6 +185,9 @@ booksRouter.post('/:id/file-url', readerAuth, async (c) => {
     book.id as string,
     file.storage_key as string,
   );
+  if (!signedResponse) {
+    throw new NotFoundError('BookFile');
+  }
 
   return c.json({
     ok: true,

@@ -129,6 +129,52 @@ the encrypted `bookFiles` store. On an offline reload:
    by the service worker's `book-content` route in production; the
    `external-assets` route serves any cross-origin book URL it has cached.
 
+Library downloads (issue #1485) also persist the signed URL to encrypted
+`bookFiles` before package publication. This write is required for the first
+offline reader launch; the complete manifest still gates resource serving, so
+URL persistence alone never marks a package ready.
+
+#### Offline package publication and cleanup (issue #1485)
+
+A download replaces the current manifest with a `staging` attempt, then writes
+the full EPUB once to `dl/<bookId>/<attemptId>`. The package is not servable
+until the stored bytes pass size and SHA-256 verification and that same attempt
+wins `commitDownload`'s IndexedDB compare-and-swap. A failed attempt deletes
+only its own namespace; a stale write or rollback cannot erase a newer package.
+
+The verified EPUB ZIP also carries its packaged XHTML, stylesheets, images,
+and fonts; epub.js resolves those internal resources from the archive.
+External URLs referenced by a book remain separate Workbox caches and are
+not part of the package guarantee.
+
+The PWA regression in `apps/tests/offline-reader.spec.ts` downloads through the
+library, opens the book cold while offline, verifies its embedded image and
+font, and follows an intra-publication CFI link to a second chapter.
+
+The worker-update regression in `apps/tests/offline-service-worker-update.spec.ts`
+serves the built worker through a loopback proxy, changes one trailing comment
+to trigger a browser update, clicks the update prompt, and verifies the complete
+package plus encrypted progress and annotation records survive recovery.
+
+The previous package is superseded immediately and is not a fallback if its
+replacement fails. Recovery and quota cleanup remove a referenced cache only
+after the matching manifest attempt is failed or removed. Orphan cleanup
+enumerates CacheStorage names before reloading manifest references, so legacy
+`dl/<bookId>` and `dl-staging/<bookId>/<attemptId>` caches remain recoverable
+without aliasing new generations.
+
+#### Browser persistence and quota status
+
+The Settings storage panel treats `navigator.storage.estimate()` as a
+browser-reported usage/quota estimate, not a reservation. It displays the
+current result of [`StorageManager.persisted()`](https://developer.mozilla.org/en-US/docs/Web/API/StorageManager/persisted)
+and requests persistence from the user-triggered settings action with
+[`StorageManager.persist()`](https://developer.mozilla.org/en-US/docs/Web/API/StorageManager/persist).
+The browser can deny that request; a false result means offline books may be
+evicted under storage pressure, but does not prevent downloading them. Missing
+APIs or estimate failures are surfaced as unsupported rather than treated as
+permission granted.
+
 #### Reading-position restore ordering (GOAP-1007)
 
 `reader.progress_loaded` marks the end of the initial progress load — the

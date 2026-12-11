@@ -69,37 +69,41 @@ curl -fsSL "https://raw.githubusercontent.com/d-o-hub/do-harness/${version}/scri
 DO_HARNESS_AUTO_REPORT=off do-harness init-db
 ```
 
+If the state store reports a schema newer than the pinned binary, preserve
+`.do-harness/agent_state.db`; never reset or downgrade it. Run pinned
+verification in a fresh isolated worktree/root, or explicitly upgrade
+`.do-harness-version` together with its CI and documentation checks. Do not
+claim verification from a newer unpinned binary.
+
 Git hooks are the repo's own `scripts/hooks/*`: `do-harness hook install`
 stays forbidden (ADR-246), and the quality gate plus CI remain the
 merge-blocking source of truth.
 
-## Self-Correction Protocol
+## Complete Agent Workflow
 
-When a computational sensor fires:
-1. Read the full error message — it includes a fix hint.
-2. Classify the error: lint / typecheck / test / build / schema.
-3. Apply the minimal fix — do not refactor unrelated code.
-4. Re-run the specific sensor.
-5. Only proceed when the sensor is green.
-6. If the fix was non-obvious, capture it with the `learn` skill in
-   `agents-docs/LEARNINGS.md`.
+1. **Inspect:** read root/scoped `AGENTS.md`, the task/plan, and relevant learnings.
+2. **Select skills + sensors:** run `node scripts/harness/select.mjs --explain`; read every selected skill before editing and reselect when paths change. Load any mandatory domain skill even if selection misses it.
+3. **Implement:** use small, correct slices and assign non-overlapping files to parallel agents.
+4. **Run:** execute `node scripts/harness/select.mjs --run --json`; inspect `DO_HARNESS_AUTO_REPORT=off do-harness explain --set verification --changed`.
+5. **Fix every finding:** all errors and warnings—including pre-existing/unrelated diagnostics—are actionable. Ownership and diff scope are not exemptions. Use the matching skill and fix the root cause; never suppress, skip, or weaken a sensor.
+6. **Verify:** rerun the failed sensor and affected callers, then recorded `feedback`, strict recorded `verification`, `status`, and `./scripts/quality_gate.sh`; continue until all required checks are green.
+7. **Report:** include selected skills/sensors, exact commands and exit codes, and recorded evidence. A genuine external blocker means stop; do not claim completion, commit, or merge.
 
-The same protocol closes the loop at CI level, where the sensor is a
-GitHub check rather than a local command: `scripts/atomic-commit/verify.sh`
-exits `1` for a failed check (fix → verify locally → stage explicit paths →
-re-run the flow) and `2` for an inconclusive run (stop and diagnose
-manually — never retry). The canonical procedure, including the
-never-`git add -A` staging rule, is `scripts/AGENTS.md` § "CI self-fix
-loop".
+For CI, `scripts/atomic-commit/verify.sh` exit `1` is a failure to fix; exit
+`2` is inconclusive and must be diagnosed, not retried unchanged. The
+never-`git add -A` staging rule is in `scripts/AGENTS.md` § "CI self-fix loop".
 
-## Fail-Fast Policy
+## Repeated Failure Policy
 
-If the same subtask fails a sensor 3 consecutive times: halt and surface a
-diagnostic to the developer. Strikes and beats only persist when verify
-runs with `--record`, so an unrecorded run leaves nothing to halt on.
-Signatures live in `.do-harness/agent_state.db`: inspect them with
-`DO_HARNESS_AUTO_REPORT=off do-harness errors list`, clear one with
-`DO_HARNESS_AUTO_REPORT=off do-harness errors clear sensor:<name>`.
+Three consecutive failures require a strategy change, not abandonment. Stop
+repeating the same patch; inspect the recorded error, load the domain skill,
+and pursue a different root cause. Keep working until the actionable finding
+is fixed. If an external/tooling blocker makes that impossible, report exact
+evidence and leave the task incomplete; do not commit or merge.
+
+Signatures live in `.do-harness/agent_state.db`: inspect with
+`DO_HARNESS_AUTO_REPORT=off do-harness errors list`; clear only after fixing
+the cause with `DO_HARNESS_AUTO_REPORT=off do-harness errors clear sensor:<name>`.
 
 ## Steering Loop
 
@@ -138,7 +142,7 @@ Using the harness in another codebase is proven, never assumed:
 
 ## Gotchas
 - Never trust LLM self-assessment over a computational sensor's exit code.
-- Fix the sensor that fired; do not refactor unrelated code in the same pass.
+- Fix every actionable finding the sensor reports, including pre-existing/unrelated issues; keep each root-cause change minimal rather than using scope as a reason to leave a failure.
 - An empty sensor suite passes vacuously; that is not evidence.
 - **Deploy-platform limits are not bundler limits**: vite will happily emit a 25.6 MiB wasm that Cloudflare Pages rejects at upload (>25 MiB/file) *after* every local gate is green — SW `globIgnores` excludes the precache, never the upload. The sensor is `check-bundle-budget.mjs`'s all-files platform-cap walk (quality gate + bundle-size CI); fix at emit time (vite `generateBundle` drop), never by weakening the sensor.
 
@@ -149,13 +153,13 @@ Using the harness in another codebase is proven, never assumed:
 | "The verify pass exited 0, so that's my evidence." | An empty or unconfigured sensor suite passes vacuously (the generic pack ships zero sensors); only a recorded run of real `[[sensors]]` from `do-harness.toml` is evidence. |
 | "I'll paste the sensor list into the doc so nobody has to run the CLI." | `do-harness.toml` is the single source of truth — a copied list drifts; query it with `DO_HARNESS_AUTO_REPORT=off do-harness list` / `explain --set verification`. |
 | "I'll just run `do-harness hook install` to get the hooks." | Forbidden by ADR-246; hooks are the repo's own `scripts/hooks/*`. |
-| "Same subtask failed twice, third try will land." | 3 consecutive sensor failures must halt and surface a diagnostic, and strikes/beats only persist when verify ran with `--record`. |
+| "Same subtask failed twice, third try will land." | Three failures require a different diagnosis and fix strategy; they never waive the sensor or permit an incomplete task to be reported as done. |
 | "Every local gate is green, so the bundle is deployable." | Cloudflare Pages rejects >25 MiB files *after* local gates pass; only `check-bundle-budget.mjs`'s platform-cap walk sees it. |
 
 ## Red Flags
 
 - [ ] A sensor run reported as evidence when no `[[sensors]]` are configured or the run was unrecorded (`--record` absent).
-- [ ] Third consecutive failure of the same subtask with no halt and no diagnostic surfaced.
+- [ ] A third sensor failure treated as permission to abandon an actionable issue, or any unresolved issue reported as complete.
 - [ ] A guide edited to quiet a sensor fire while `do-harness.toml` / the sensor itself stays untouched.
 - [ ] Swarm handoff accepted from an empty agent result (treated as success instead of a failed handoff).
 - [ ] Weakening `check-bundle-budget.mjs` or the platform-cap check instead of dropping the artifact at emit time.

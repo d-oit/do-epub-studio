@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../../../lib/api';
 import { useAuthStore } from '../../../stores/auth';
+import { saveBookFile } from '../../../lib/offline/db';
 import { downloadBookForOffline, OfflineDownloadError } from '../../../lib/offline/download';
-import { getCacheStorage } from '../../../lib/offline/cache';
+import { deleteDownloadCaches, getCacheStorage } from '../../../lib/offline/cache';
 import { getManifest, removeManifest } from '../../../lib/offline/manifest-store';
 import { isBookOfflineReady } from '../../../lib/offline/offline-state';
 
@@ -25,11 +26,13 @@ export function useOfflineBook(bookId: string | undefined) {
   const [status, setStatus] = useState<OfflineBookStatus>({ kind: 'not-downloaded' });
   const [busy, setBusy] = useState(false);
   const mountedRef = useRef(true);
+  const activeDownloadRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      activeDownloadRef.current?.abort();
     };
   }, []);
 
@@ -69,20 +72,47 @@ export function useOfflineBook(bookId: string | undefined) {
 
   const download = useCallback(async () => {
     if (!bookId || !sessionToken || busy) return;
+    const controller = new AbortController();
+    const capturedToken = sessionToken;
+    const unsubscribe = useAuthStore.subscribe((state) => {
+      if (state.sessionToken !== capturedToken) controller.abort();
+    });
+    activeDownloadRef.current = controller;
+    if (useAuthStore.getState().sessionToken !== capturedToken) controller.abort();
     setBusy(true);
     setStatus({ kind: 'downloading', percent: null });
+
     try {
+      if (controller.signal.aborted) {
+        await refresh();
+        return;
+      }
       await downloadBookForOffline({
         bookId,
+        signal: controller.signal,
         resolveFileUrl: async () => {
           const data = await apiRequest<{ url: string; fileId?: string; fileSize?: number }>(
             `/api/books/${bookId}/file-url`,
             {
               method: 'POST',
-              token: sessionToken,
+              token: capturedToken,
               body: JSON.stringify({}),
+              signal: controller.signal,
             },
           );
+          controller.signal.throwIfAborted();
+          if (useAuthStore.getState().sessionToken !== capturedToken) {
+            controller.abort();
+            controller.signal.throwIfAborted();
+          }
+          // A complete package needs this encrypted URL for its first offline
+          // reader launch, so persist it before the downloader can publish.
+          await saveBookFile({
+            bookId,
+            url: data.url,
+            fileId: data.fileId ?? null,
+            cachedAt: Date.now(),
+          });
           return { url: data.url, fileId: data.fileId, fileSize: data.fileSize };
         },
         onProgress: (received, total) => {
@@ -99,6 +129,8 @@ export function useOfflineBook(bookId: string | undefined) {
       }
       await refresh();
     } finally {
+      unsubscribe();
+      if (activeDownloadRef.current === controller) activeDownloadRef.current = null;
       if (mountedRef.current) setBusy(false);
     }
   }, [bookId, sessionToken, busy, refresh]);
@@ -108,21 +140,32 @@ export function useOfflineBook(bookId: string | undefined) {
     setBusy(true);
     try {
       const manifest = await getManifest(bookId);
+      if (!manifest || manifest.state !== 'complete') {
+        await refresh();
+        return;
+      }
+      const removed = await removeManifest(bookId, manifest.attemptId);
+      if (!removed) {
+        await refresh();
+        return;
+      }
       const cacheStorage = getCacheStorage();
-      if (manifest && cacheStorage) {
-        await cacheStorage.delete(manifest.cacheName);
-        if (manifest.stagingCacheName) {
-          await cacheStorage.delete(manifest.stagingCacheName);
-        }
+      if (!cacheStorage) {
+        await refresh();
+        return;
       }
-      if (manifest) {
-        await removeManifest(bookId);
+      try {
+        await deleteDownloadCaches(cacheStorage, manifest);
+        if (mountedRef.current) setStatus({ kind: 'not-downloaded' });
+      } catch {
+        await refresh();
       }
-      if (mountedRef.current) setStatus({ kind: 'not-downloaded' });
+    } catch {
+      await refresh();
     } finally {
       if (mountedRef.current) setBusy(false);
     }
-  }, [bookId, busy]);
+  }, [bookId, busy, refresh]);
 
   return { status, busy, download, remove, refresh };
 }

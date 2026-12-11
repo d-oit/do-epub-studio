@@ -27,7 +27,7 @@ import { getRequestTraceId } from '../lib/api-error';
 import { readerAuth } from '../middleware/auth';
 import { NotFoundError, ForbiddenError, AppError } from '../lib/http-errors';
 import type { JsonRow } from '../lib/env';
-
+import { LEGAL_TRANSITIONS } from '../lib/feedback-transitions';
 export const creatorRouter = new Hono<{ Bindings: Env; Variables: { auth: AuthContext } }>();
 
 interface CreatorBookRow extends JsonRow {
@@ -196,17 +196,6 @@ async function threadFor(
   );
   return { replies, events };
 }
-
-const LEGAL_TRANSITIONS: Record<string, string[]> = {
-  // Suggestion lifecycle
-  'open|suggestion': ['accepted', 'declined'],
-  // Comment lifecycle
-  'open|comment': ['resolved'],
-  // Reopen paths (withdrawn is terminal)
-  'accepted|suggestion': ['open'],
-  'declined|suggestion': ['open'],
-  'resolved|comment': ['open'],
-};
 
 creatorRouter.get('/creator/books', readerAuth, async (c) => {
   const auth = c.get('auth');

@@ -8,7 +8,8 @@ import {
   parsePortabilityFile,
   type BookStateData,
 } from '../lib/portability/service';
-import { analyzeImport, planImport, type PortabilityPreview } from '../lib/portability/import';
+import { analyzeImport, type PortabilityPreview } from '../lib/portability/import';
+import { planImport } from '../lib/portability/plan';
 import { applyImportPlan } from '../lib/portability/apply';
 import type { ReadinessBookState } from '../lib/portability/import';
 import { useTranslation } from './useTranslation';
