@@ -969,6 +969,9 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
   'reader.renditions.title': 'الإصدارات',
   'reader.renditions.select': 'اختر الإصدار أو طريقة العرض',
   'reader.renditions.active': 'الإصدار النشط: {label}',
+  'reader.footnote.heading': 'حاشية سفلية',
+  'reader.footnote.close': 'إغلاق الحاشية السفلية',
+  'reader.glossary.heading': 'المسرد',
   'portability.title': 'Data portability',
   'portability.subtitle': 'Export, back up, or restore your library and reading state',
   'portability.description':

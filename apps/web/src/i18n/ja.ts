@@ -958,6 +958,9 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'reader.renditions.title': 'レンディション',
   'reader.renditions.select': 'レンディションを選択',
   'reader.renditions.active': '現在のレンディション: {label}',
+  'reader.footnote.heading': '脚注',
+  'reader.footnote.close': '脚注を閉じる',
+  'reader.glossary.heading': '用語集',
   'portability.title': 'Data portability',
   'portability.subtitle': 'Export, back up, or restore your library and reading state',
   'portability.description':

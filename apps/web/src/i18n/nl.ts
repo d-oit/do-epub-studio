@@ -960,6 +960,9 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   'reader.renditions.title': 'Weergaven',
   'reader.renditions.select': 'Selecteer editie of weergave',
   'reader.renditions.active': 'Actieve weergave: {label}',
+  'reader.footnote.heading': 'Voetnoot',
+  'reader.footnote.close': 'Voetnoot sluiten',
+  'reader.glossary.heading': 'Woordenlijst',
   'portability.title': 'Data portability',
   'portability.subtitle': 'Export, back up, or restore your library and reading state',
   'portability.description':

@@ -979,6 +979,9 @@ export const ru: Record<TranslationKeys, TranslationValue> = {
   'reader.renditions.title': 'Версии оформления',
   'reader.renditions.select': 'Выберите версию оформления',
   'reader.renditions.active': 'Активная версия: {label}',
+  'reader.footnote.heading': 'Сноска',
+  'reader.footnote.close': 'Закрыть сноску',
+  'reader.glossary.heading': 'Глоссарий',
   'portability.title': 'Data portability',
   'portability.subtitle': 'Export, back up, or restore your library and reading state',
   'portability.description':

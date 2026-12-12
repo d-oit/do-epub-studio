@@ -1103,6 +1103,9 @@ export const en = {
   'reader.renditions.title': 'Renditions',
   'reader.renditions.select': 'Select edition or rendition',
   'reader.renditions.active': 'Active rendition: {label}',
+  'reader.footnote.heading': 'Footnote',
+  'reader.footnote.close': 'Close footnote',
+  'reader.glossary.heading': 'Glossary',
   'portability.title': 'Data portability',
   'portability.subtitle': 'Export, back up, or restore your library and reading state',
   'portability.description':

@@ -12,7 +12,7 @@ import { openDB, type IDBPDatabase } from 'idb';
  * version after an upgrade is a plain open.
  */
 export const OFFLINE_DB_NAME = 'do-epub-studio';
-export const OFFLINE_DB_VERSION = 6;
+export const OFFLINE_DB_VERSION = 7;
 
 /** Store names (kept in sync with db.ts's clear list). */
 export const USER_DATA_STORES = [
@@ -24,6 +24,7 @@ export const USER_DATA_STORES = [
   'conflicts',
   'bookFiles',
   'feedbackDrafts',
+  'glossary',
 ] as const;
 
 export const DOWNLOAD_MANIFEST_STORE = 'downloadManifests';
@@ -81,6 +82,11 @@ export function upgradeOfflineDb(db: IDBPDatabase<unknown>, oldVersion: number):
     });
     manifestStore.createIndex('state', 'state');
     manifestStore.createIndex('lastAccess', 'lastAccess');
+  }
+
+  // v6→v7 (GOAP-1434, issue #1545): per-book creator-verified glossary cache.
+  if (oldVersion < 7 && !db.objectStoreNames.contains('glossary')) {
+    db.createObjectStore('glossary', { keyPath: 'bookId' });
   }
 }
 

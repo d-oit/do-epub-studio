@@ -21,9 +21,9 @@ Let readers open sanitized footnote content in a popover without losing their re
 
 | Phase | Scope                                                                                                                                                          | Status | Gate                                            |
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------- |
-| 1a    | `packages/reader-core/src/footnotes.ts`: noteref detection + footnote extraction + fragment sanitizer, exported from `index.ts`; unit tests incl. hostile HTML | [ ]    | reader-core profile: typecheck, lint, test-unit |
-| 1b    | `GET /api/books/:bookId/glossary` (readerAuth + assertBookAccess, Zod schemas, contract registry + `api-contract.json` regen, auth-negative tests)             | [ ]    | worker-api profile                              |
-| 2     | Web: glossary API client + offline cache (IDB v7 store), `FootnotePopover` dual-path popover (`popover="auto"` + fallback), selection→glossary match, i18n ×13 | [ ]    | pwa-offline + accessibility profiles            |
+| 1a    | `packages/reader-core/src/footnotes.ts`: noteref detection + footnote extraction + fragment sanitizer, exported from `index.ts`; unit tests incl. hostile HTML | [x]    | reader-core profile: typecheck, lint, test-unit |
+| 1b    | `GET /api/books/:bookId/glossary` (readerAuth + assertBookAccess, Zod schemas, contract registry + `api-contract.json` regen, auth-negative tests)             | [x]    | worker-api profile                              |
+| 2     | Web: glossary API client + offline cache (IDB v7 store), `FootnotePopover` dual-path popover (`popover="auto"` + fallback), selection→glossary match, i18n ×13 | [x]    | pwa-offline + accessibility profiles            |
 | 3     | Playwright: keyboard open/Escape, focus restore, CFI unchanged, sandbox attr assertion                                                                         | [ ]    | integration-e2e profile                         |
 | 4     | Capability-matrix rows, full `quality_gate.sh`, do-harness strict verification, PR                                                                             | [ ]    | release gate                                    |
 

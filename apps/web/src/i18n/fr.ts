@@ -1076,6 +1076,9 @@ export const fr: Record<TranslationKeys, TranslationValue> = {
   'reader.renditions.title': 'Rendus',
   'reader.renditions.select': "Sélectionner l'édition ou le rendu",
   'reader.renditions.active': 'Rendu actif : {label}',
+  'reader.footnote.heading': 'Note de bas de page',
+  'reader.footnote.close': 'Fermer la note de bas de page',
+  'reader.glossary.heading': 'Glossaire',
   'portability.title': 'Data portability',
   'portability.subtitle': 'Export, back up, or restore your library and reading state',
   'portability.description':
