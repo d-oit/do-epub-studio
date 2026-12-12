@@ -31,14 +31,13 @@ function dayKey(date: Date = new Date()): string {
   return date.toISOString().slice(0, 10);
 }
 
-// jsdom never has focus/visibility transitions, so ReadingTimer's startTicking
-// is never reached via events. Driving the real interval directly (via its own
-// private startTicking) still exercises the genuine flushTick per-chapter
-// accumulation, which is the behavior under test. No production code is touched.
+// jsdom starts visible and focused, so constructing a timer and calling the
+// public markLoaded() is enough to reach the active state. Visibility and
+// focus transitions below are driven through real document/window events so
+// the lifecycle under test is the same one production code runs.
 function makeActiveTimer(bookId: string, href?: string, wordCount?: number): ReadingTimer {
   const timer = new ReadingTimer(bookId);
   timer.markLoaded();
-  (timer as unknown as { startTicking(): void }).startTicking();
   if (href !== undefined) timer.setChapter(href, wordCount);
   return timer;
 }
@@ -58,62 +57,36 @@ describe('ReadingTimer', () => {
     timer.destroy();
   });
 
-  it('marks as loaded', () => {
+  it('persists two active minutes through the public lifecycle', async () => {
     const timer = new ReadingTimer('book-123');
     timer.markLoaded();
+
+    vi.advanceTimersByTime(2 * 60 * 1000);
+
+    await timer.flush();
+    const entry = await getReadingInsight('book-123', dayKey());
+    expect(entry?.activeMinutes).toBe(2);
     timer.destroy();
   });
 
-  it('flush saves active minutes and pages', async () => {
+  it('counts a page read while active', async () => {
     const timer = new ReadingTimer('book-123');
     timer.markLoaded();
 
-    vi.advanceTimersByTime(61000);
+    vi.advanceTimersByTime(60 * 1000);
+    timer.markPageRead();
     timer.markPageRead();
 
     await timer.flush();
+    const entry = await getReadingInsight('book-123', dayKey());
+    expect(entry?.activeMinutes).toBe(1);
+    expect(entry?.activePages).toBe(2);
     timer.destroy();
   });
 
-  it('pauses on idle', async () => {
+  it('marks as loaded', () => {
     const timer = new ReadingTimer('book-123');
     timer.markLoaded();
-
-    // Move time forward by 4 minutes
-    vi.advanceTimersByTime(4 * 60 * 1000);
-
-    // Idle after 5 minutes
-    vi.advanceTimersByTime(1.1 * 60 * 1000);
-
-    // Should have 5 minutes tracked, but then paused
-    vi.advanceTimersByTime(5 * 60 * 1000);
-
-    await timer.flush();
-    timer.destroy();
-  });
-
-  it('resumes on activity', async () => {
-    const timer = new ReadingTimer('book-123');
-    timer.markLoaded();
-
-    vi.advanceTimersByTime(6 * 60 * 1000); // Become idle
-    window.dispatchEvent(new MouseEvent('mousemove')); // Resume
-
-    vi.advanceTimersByTime(60 * 1000);
-
-    await timer.flush();
-    timer.destroy();
-  });
-
-  it('pauses on blur', async () => {
-    const timer = new ReadingTimer('book-123');
-    timer.markLoaded();
-
-    vi.advanceTimersByTime(30 * 1000);
-    window.dispatchEvent(new Event('blur'));
-    vi.advanceTimersByTime(60 * 1000);
-
-    await timer.flush();
     timer.destroy();
   });
 
@@ -123,7 +96,115 @@ describe('ReadingTimer', () => {
     vi.advanceTimersByTime(61000);
 
     await timer.flush();
+    const entry = await getReadingInsight('book-123', dayKey());
+    expect(entry).toBeUndefined();
     timer.destroy();
+  });
+
+  it('stops counting after the idle timeout fires', async () => {
+    const timer = new ReadingTimer('book-123');
+    timer.markLoaded();
+
+    vi.advanceTimersByTime(5 * 60 * 1000); // Become idle
+    vi.advanceTimersByTime(5 * 60 * 1000); // Idle gap must not count
+
+    await timer.flush();
+    const entry = await getReadingInsight('book-123', dayKey());
+    expect(entry?.activeMinutes).toBe(5);
+    timer.destroy();
+  });
+
+  it('resumes on activity without charging the idle gap', async () => {
+    const timer = new ReadingTimer('book-123');
+    timer.markLoaded();
+
+    vi.advanceTimersByTime(60 * 1000); // One active minute
+    vi.advanceTimersByTime(5 * 60 * 1000); // Reach the idle timeout
+    vi.advanceTimersByTime(2 * 60 * 1000); // Idle gap must not count
+    window.dispatchEvent(new MouseEvent('mousemove')); // Resume
+    vi.advanceTimersByTime(60 * 1000); // One more active minute
+
+    await timer.flush();
+    const entry = await getReadingInsight('book-123', dayKey());
+    expect(entry?.activeMinutes).toBe(6);
+    timer.destroy();
+  });
+
+  it('pauses on blur', async () => {
+    const timer = new ReadingTimer('book-123');
+    timer.markLoaded();
+
+    vi.advanceTimersByTime(60 * 1000);
+    window.dispatchEvent(new Event('blur'));
+    vi.advanceTimersByTime(5 * 60 * 1000);
+
+    await timer.flush();
+    const entry = await getReadingInsight('book-123', dayKey());
+    expect(entry?.activeMinutes).toBe(1);
+    timer.destroy();
+  });
+
+  it('pauses while the tab is hidden and resumes when visible again', async () => {
+    const original = document.visibilityState;
+    const timer = new ReadingTimer('book-123');
+    timer.markLoaded();
+
+    vi.advanceTimersByTime(60 * 1000);
+    Object.defineProperty(document, 'visibilityState', {
+      value: 'hidden',
+      configurable: true,
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(5 * 60 * 1000);
+    Object.defineProperty(document, 'visibilityState', {
+      value: 'visible',
+      configurable: true,
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(60 * 1000);
+
+    await timer.flush();
+    const entry = await getReadingInsight('book-123', dayKey());
+    expect(entry?.activeMinutes).toBe(2);
+    Object.defineProperty(document, 'visibilityState', {
+      value: original,
+      configurable: true,
+    });
+    timer.destroy();
+  });
+
+  it('repeated focus and load events never double count', async () => {
+    const timer = new ReadingTimer('book-123');
+    timer.markLoaded();
+    window.dispatchEvent(new Event('focus'));
+    window.dispatchEvent(new Event('focus'));
+    timer.markLoaded();
+
+    vi.advanceTimersByTime(2 * 60 * 1000);
+
+    await timer.flush();
+    const entry = await getReadingInsight('book-123', dayKey());
+    expect(entry?.activeMinutes).toBe(2);
+    timer.destroy();
+  });
+
+  it('a book switch never moves activity into the next book', async () => {
+    const timerA = new ReadingTimer('book-a');
+    timerA.markLoaded();
+    vi.advanceTimersByTime(60 * 1000);
+    await timerA.flush();
+    timerA.destroy();
+
+    const timerB = new ReadingTimer('book-b');
+    timerB.markLoaded();
+    vi.advanceTimersByTime(60 * 1000);
+    await timerB.flush();
+    timerB.destroy();
+
+    const entryA = await getReadingInsight('book-a', dayKey());
+    const entryB = await getReadingInsight('book-b', dayKey());
+    expect(entryA?.activeMinutes).toBe(1);
+    expect(entryB?.activeMinutes).toBe(1);
   });
 
   it('setChapter accumulates per-chapter minutes into the entry on flush', async () => {
@@ -163,6 +244,19 @@ describe('ReadingTimer', () => {
 
     const entry = await getReadingInsight('book-123', dayKey());
     expect(entry?.chapterWords).toEqual({ ch1: 420 });
+  });
+
+  it('destroy leaves no active timer counting further time', async () => {
+    const timer = new ReadingTimer('book-123');
+    timer.markLoaded();
+
+    vi.advanceTimersByTime(60 * 1000);
+    timer.destroy();
+    vi.advanceTimersByTime(5 * 60 * 1000);
+
+    await timer.flush();
+    const entry = await getReadingInsight('book-123', dayKey());
+    expect(entry?.activeMinutes).toBe(1);
   });
 });
 
