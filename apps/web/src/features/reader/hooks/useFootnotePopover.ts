@@ -5,6 +5,7 @@ import {
   extractFootnoteFromRawChapterHtml,
   footnoteHrefTarget,
   isNoterefAnchor,
+  sanitizeFootnoteContent,
 } from '@do-epub-studio/reader-core';
 import {
   fetchGlossaryTerms,
@@ -205,15 +206,23 @@ export function useFootnotePopover({ rendition, book, bookId }: UseFootnotePopov
             });
           })
           .catch(() => {
-            // Archive read failed: navigation fallback already attempted
-            // only on the null-content path; a thrown read leaves the click
-            // consumed — log for diagnosis.
+            // Archive read failed: the click is already consumed, so preserve
+            // the default navigation behavior here too.
             logClientEvent({
               level: 'warn',
               traceId: createTraceId(),
               spanId: createSpanId(),
               event: 'reader.footnote_popover_extract_failed',
               metadata: { hrefLength: href.length },
+            });
+            return rendition.display(href).catch(() => {
+              logClientEvent({
+                level: 'warn',
+                traceId: createTraceId(),
+                spanId: createSpanId(),
+                event: 'reader.footnote_popover_fallback_nav_failed',
+                metadata: { hrefLength: href.length },
+              });
             });
           });
       };
@@ -237,9 +246,13 @@ export function useFootnotePopover({ rendition, book, bookId }: UseFootnotePopov
         if (!term) return;
         const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
         if (!range) return;
+        // Glossary content is creator-authored API data, never trusted raw:
+        // it goes through the same fragment sanitizer as footnote HTML.
+        const content = sanitizeFootnoteContent(term.content);
+        if (!content) return;
         openPopover(
           'glossary',
-          { html: term.content, text: term.content },
+          content,
           range.getBoundingClientRect(),
           contentsIframe,
           term.title,

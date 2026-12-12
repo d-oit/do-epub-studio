@@ -232,8 +232,11 @@ export async function clearPermissionCache(bookId: string): Promise<void> {
 const GLOSSARY_PLAINTEXT = ['bookId'] as const;
 
 export async function cacheGlossary(cache: GlossaryCache): Promise<void> {
+  const expectedToken = captureSessionToken();
   const db = await getDB();
+  assertSessionToken(expectedToken);
   const stored = await encryptEntry(cache, GLOSSARY_PLAINTEXT);
+  assertSessionToken(expectedToken);
   await db.put('glossary', stored);
 }
 
