@@ -19,13 +19,13 @@ Let readers open sanitized footnote content in a popover without losing their re
 
 ## Progress Summary
 
-| Phase | Scope                                                                                                                                                          | Status | Gate                                            |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------- |
-| 1a    | `packages/reader-core/src/footnotes.ts`: noteref detection + footnote extraction + fragment sanitizer, exported from `index.ts`; unit tests incl. hostile HTML | [x]    | reader-core profile: typecheck, lint, test-unit |
-| 1b    | `GET /api/books/:bookId/glossary` (readerAuth + assertBookAccess, Zod schemas, contract registry + `api-contract.json` regen, auth-negative tests)             | [x]    | worker-api profile                              |
-| 2     | Web: glossary API client + offline cache (IDB v7 store), `FootnotePopover` dual-path popover (`popover="auto"` + fallback), selection→glossary match, i18n ×13 | [x]    | pwa-offline + accessibility profiles            |
-| 3     | Playwright: keyboard open/Escape, focus restore, CFI unchanged, sandbox attr assertion                                                                         | [ ]    | integration-e2e profile                         |
-| 4     | Capability-matrix rows, full `quality_gate.sh`, do-harness strict verification, PR                                                                             | [ ]    | release gate                                    |
+| Phase | Scope                                                                                                                                                           | Status | Gate                                            |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------- |
+| 1a    | `packages/reader-core/src/footnotes.ts`: noteref detection + footnote extraction + fragment sanitizer, exported from `index.ts`; unit tests incl. hostile HTML  | [x]    | reader-core profile: typecheck, lint, test-unit |
+| 1b    | `GET /api/books/:bookId/glossary` (readerAuth + assertBookAccess, Zod schemas, contract registry + `api-contract.json` regen, auth-negative tests)              | [x]    | worker-api profile                              |
+| 2     | Web: glossary API client + offline cache (IDB v7 store), `FootnotePopover` dual-path popover (`popover="auto"` + fallback), selection→glossary match, i18n ×13  | [x]    | pwa-offline + accessibility profiles            |
+| 3     | Playwright: keyboard open/Escape, focus restore, CFI unchanged, sandbox attr assertion; click-driven lanes `test.skip` on WebKit (platform envelope, see notes) | [x]    | integration-e2e profile                         |
+| 4     | Capability-matrix rows, full `quality_gate.sh`, do-harness strict verification, PR; dead `clearGlossaryCache` export removed (gate finding)                     | [x]    | release gate                                    |
 
 ## Execution notes
 
@@ -35,3 +35,4 @@ Let readers open sanitized footnote content in a popover without losing their re
 - Any regex over footnote/noteref input uses `matchBounded`/`testBounded` from `@do-epub-studio/shared` (ADR-034) with a length guard.
 - Glossary offline cache follows the `permissions.ts` fetch→IDB→fallback triad; new IDB store requires `OFFLINE_DB_VERSION` bump with an upgrade block.
 - `epub:type`-only books without role attributes or `aside` targets keep default browser fragment navigation (no popover); recorded as a capability-matrix caveat, not a sanitizer change.
+- **WebKit platform envelope (Phase 3 finding):** WebKit does not invoke event listeners inside a `sandbox="allow-same-origin"` iframe lacking `allow-scripts` — including listeners the parent registers on the frame's own document (verified with a minimal srcdoc repro: clicks fire parent listeners on Chromium/Firefox, zero on WebKit). Since `allow-scripts` is banned (`docs/banned-patterns.md`), every parent-side frame interaction (popover, glossary selection, and the pre-existing CFI-link interception) is inert on Safari; the spec skips WebKit with that reason and `docs/epub-capability-matrix.md` records the caveat rather than weakening the sandbox. Also captured in `agents-docs/LEARNINGS.md` alongside the squash-merge-dropped-fix lesson (the Phase 2 Escape-in-frame hook fix existed only as a working-tree edit when PR #1605 merged and had to be re-carried into this phase's commit).

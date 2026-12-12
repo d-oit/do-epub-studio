@@ -282,5 +282,31 @@ export function useFootnotePopover({ rendition, book, bookId }: UseFootnotePopov
     setPopover(null);
   }, []);
 
+  // Escape must close the popover while focus is inside the sandboxed frame:
+  // keydown events there never reach the parent window, and the native
+  // popover light dismiss only fires when focus is inside the popover itself.
+  const closeRef = useRef<() => void>(close);
+  closeRef.current = close;
+
+  useEffect(() => {
+    if (!rendition) return;
+
+    const escapeHook = (contents: Contents): void => {
+      const document_ = contents.document;
+      if (!document_) return;
+
+      const handleKeyDown = (event: KeyboardEvent): void => {
+        if (event.key === 'Escape') closeRef.current();
+      };
+
+      document_.addEventListener('keydown', handleKeyDown, true);
+    };
+
+    rendition.hooks.content.register(escapeHook);
+    return () => {
+      rendition.hooks.content.deregister(escapeHook);
+    };
+  }, [rendition]);
+
   return { popover, close };
 }
