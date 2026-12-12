@@ -248,11 +248,6 @@ export async function getCachedGlossary(bookId: string): Promise<GlossaryCache |
   return entry ?? undefined;
 }
 
-export async function clearGlossaryCache(bookId: string): Promise<void> {
-  const db = await getDB();
-  await db.delete('glossary', bookId);
-}
-
 export async function getAllCachedPermissions(): Promise<PermissionCache[]> {
   const db = await getDB();
   const all = await db.getAll('permissions');
