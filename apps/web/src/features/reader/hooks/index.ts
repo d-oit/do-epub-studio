@@ -9,3 +9,4 @@ export { useBookFileUrl } from './useBookFileUrl';
 export { useOptimisticAnnotationStore } from './useOptimisticAnnotations';
 export { useMediaOverlay } from './useMediaOverlay';
 export { useIframeSelectionObserver } from './useIframeSelectionObserver';
+export { useFootnotePopover } from './useFootnotePopover';

@@ -962,6 +962,9 @@ export const pt: Record<TranslationKeys, TranslationValue> = {
   'reader.renditions.title': 'Versões',
   'reader.renditions.select': 'Selecionar edição ou versão',
   'reader.renditions.active': 'Versão ativa: {label}',
+  'reader.footnote.heading': 'Nota de rodapé',
+  'reader.footnote.close': 'Fechar nota de rodapé',
+  'reader.glossary.heading': 'Glossário',
   'portability.title': 'Data portability',
   'portability.subtitle': 'Export, back up, or restore your library and reading state',
   'portability.description':

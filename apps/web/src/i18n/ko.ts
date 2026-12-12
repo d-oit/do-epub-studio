@@ -947,6 +947,9 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'reader.renditions.title': '렌디션',
   'reader.renditions.select': '렌디션 선택',
   'reader.renditions.active': '활성 렌디션: {label}',
+  'reader.footnote.heading': '각주',
+  'reader.footnote.close': '각주 닫기',
+  'reader.glossary.heading': '용어집',
   'portability.title': 'Data portability',
   'portability.subtitle': 'Export, back up, or restore your library and reading state',
   'portability.description':

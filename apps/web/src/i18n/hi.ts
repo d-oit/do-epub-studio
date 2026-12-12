@@ -959,6 +959,9 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
   'reader.renditions.title': 'संस्करण',
   'reader.renditions.select': 'संस्करण चुनें',
   'reader.renditions.active': 'सक्रिय संस्करण: {label}',
+  'reader.footnote.heading': 'फुटनोट',
+  'reader.footnote.close': 'फुटनोट बंद करें',
+  'reader.glossary.heading': 'शब्दावली',
   'portability.title': 'Data portability',
   'portability.subtitle': 'Export, back up, or restore your library and reading state',
   'portability.description':

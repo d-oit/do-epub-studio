@@ -1077,6 +1077,9 @@ export const de: Record<TranslationKeys, TranslationValue> = {
   'reader.renditions.title': 'Ausgaben',
   'reader.renditions.select': 'Ausgabe oder Rendition wählen',
   'reader.renditions.active': 'Aktive Ausgabe: {label}',
+  'reader.footnote.heading': 'Fußnote',
+  'reader.footnote.close': 'Fußnote schließen',
+  'reader.glossary.heading': 'Glossar',
   'portability.title': 'Data portability',
   'portability.subtitle': 'Export, back up, or restore your library and reading state',
   'portability.description':

@@ -916,6 +916,9 @@ export const zh: Record<TranslationKeys, TranslationValue> = {
   'reader.renditions.title': '版式版本',
   'reader.renditions.select': '选择版式版本',
   'reader.renditions.active': '当前版式：{label}',
+  'reader.footnote.heading': '脚注',
+  'reader.footnote.close': '关闭脚注',
+  'reader.glossary.heading': '术语表',
   'portability.title': 'Data portability',
   'portability.subtitle': 'Export, back up, or restore your library and reading state',
   'portability.description':

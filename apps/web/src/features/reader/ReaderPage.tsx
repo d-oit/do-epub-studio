@@ -17,6 +17,7 @@ import {
   useBookFileUrl,
   useMediaOverlay,
   useIframeSelectionObserver,
+  useFootnotePopover,
 } from './hooks';
 import { useFeedbackComposer } from './hooks/useFeedbackComposer';
 import { useFlushInsightsOnExit, useOpenInfoPanel } from './hooks/useInsightFlushes';
@@ -36,6 +37,7 @@ const MediaOverlayBar = lazy(() =>
   import('./components/toolbar/MediaOverlayBar').then((m) => ({ default: m.MediaOverlayBar })),
 );
 import { AnnotationInterchangeBar } from './components/toolbar/AnnotationInterchangeBar';
+import { FootnotePopover } from './components/footnotes/FootnotePopover';
 import { PortabilityDialog } from '../../components/portability/PortabilityDialog';
 import { NotificationPanel } from './components/notifications/NotificationPanel';
 import { ConflictResolutionPanel } from './components/conflicts/ConflictResolutionPanel';
@@ -215,6 +217,19 @@ export function ReaderPage() {
     isCommentMode,
     setSelection,
   });
+
+  // Transient footnote/glossary popover — not a ReaderPanel (ADR-082a union
+  // untouched); closed on panel open and on rendition relocation (inside the
+  // hook). The popover never navigates, so the reading position is preserved.
+  const { popover: footnotePopover, close: closeFootnotePopover } = useFootnotePopover({
+    rendition: renditionRef.current,
+    book: bookRef.current,
+    bookId,
+  });
+
+  useEffect(() => {
+    if (activePanel) closeFootnotePopover();
+  }, [activePanel, closeFootnotePopover]);
 
   useEffect(() => {
     if (!bookId || !sessionToken) return;
@@ -401,6 +416,18 @@ export function ReaderPage() {
         onCancel={resetSelection}
         onFeedbackCleared={() => setSelection(null)}
       />
+      {footnotePopover && (
+        <FootnotePopover
+          popover={footnotePopover}
+          heading={t(
+            footnotePopover.kind === 'glossary'
+              ? 'reader.glossary.heading'
+              : 'reader.footnote.heading',
+          )}
+          closeLabel={t('reader.footnote.close')}
+          onClose={closeFootnotePopover}
+        />
+      )}
       {activePanel === 'bookmarks' && (
         <BookmarksPanel
           isOpen

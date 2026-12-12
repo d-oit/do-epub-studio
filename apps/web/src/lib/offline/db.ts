@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth';
 import type {
   BookFileEntry,
   ConflictRecord,
+  GlossaryCache,
   PermissionCache,
   ProgressEntry,
   ReadingInsightEntry,
@@ -226,6 +227,30 @@ export async function getCachedPermission(bookId: string): Promise<PermissionCac
 export async function clearPermissionCache(bookId: string): Promise<void> {
   const db = await getDB();
   await db.delete('permissions', bookId);
+}
+
+const GLOSSARY_PLAINTEXT = ['bookId'] as const;
+
+export async function cacheGlossary(cache: GlossaryCache): Promise<void> {
+  const expectedToken = captureSessionToken();
+  const db = await getDB();
+  assertSessionToken(expectedToken);
+  const stored = await encryptEntry(cache, GLOSSARY_PLAINTEXT);
+  assertSessionToken(expectedToken);
+  await db.put('glossary', stored);
+}
+
+export async function getCachedGlossary(bookId: string): Promise<GlossaryCache | undefined> {
+  const db = await getDB();
+  const stored = (await db.get('glossary', bookId)) as Record<string, unknown> | undefined;
+  if (!stored) return undefined;
+  const entry = await decryptEntry<GlossaryCache>(stored, GLOSSARY_PLAINTEXT);
+  return entry ?? undefined;
+}
+
+export async function clearGlossaryCache(bookId: string): Promise<void> {
+  const db = await getDB();
+  await db.delete('glossary', bookId);
 }
 
 export async function getAllCachedPermissions(): Promise<PermissionCache[]> {

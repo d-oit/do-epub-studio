@@ -140,6 +140,29 @@ export async function fetchReferences(
   });
 }
 
+/** Reader-visible glossary term (provenance fields omitted by the worker DTO). */
+export interface GlossaryTerm {
+  id: string;
+  title: string | null;
+  content: string;
+  attribution: string | null;
+  updatedAt: string;
+}
+
+export async function fetchGlossary(
+  bookId: string,
+  token: string,
+  term?: string,
+): Promise<GlossaryTerm[]> {
+  const params = new URLSearchParams();
+  if (term) params.set('term', term);
+  const suffix = params.size > 0 ? `?${params.toString()}` : '';
+  return apiRequest<GlossaryTerm[]>(`/api/books/${bookId}/glossary${suffix}`, {
+    method: 'GET',
+    token,
+  });
+}
+
 export async function createReference(
   bookId: string,
   data: ReferenceCreateInput,

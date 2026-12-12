@@ -83,6 +83,24 @@ export interface BookFileEntry {
 }
 
 /**
+ * Per-book creator-verified glossary cache (GOAP-1434). Book-derived content,
+ * not user PII, so only the key stays plaintext; `content` is encrypted at
+ * rest like the other offline payloads.
+ */
+export interface GlossaryCache {
+  bookId: string;
+  terms: Array<{
+    id: string;
+    title: string | null;
+    content: string;
+    attribution: string | null;
+    updatedAt: string;
+  }>;
+  cachedAt: number;
+  expiresAt: number;
+}
+
+/**
  * Offline conflict categories (value + type merged). Kept as a value/type pair
  * (not an enum) so `db.ts` can type the conflicts store without importing the
  * domain module; `conflict-resolution.ts` re-exports it so external modules
