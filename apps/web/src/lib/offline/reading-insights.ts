@@ -106,6 +106,9 @@ export class ReadingTimer {
    * section's rough token count) is retained for the reading-speed estimate.
    */
   setChapter(href: string | null, wordCount?: number): void {
+    if (href !== this.chapterHref) {
+      this.flushTick();
+    }
     this.chapterHref = href;
     if (href && wordCount !== undefined && wordCount > 0) {
       this.wordsByChapter[href] = wordCount;
@@ -113,12 +116,12 @@ export class ReadingTimer {
   }
 
   private updateActiveState(): void {
-    const wasActive = this.isActive();
-    const nowActive = this.isVisible && this.isFocused && this.isLoaded && !this.isIdle;
+    const eligible = this.isActive();
+    const running = this.lastTick !== null;
 
-    if (nowActive && !wasActive) {
+    if (eligible && !running) {
       this.startTicking();
-    } else if (!nowActive && wasActive) {
+    } else if (!eligible && running) {
       this.stopTicking();
     }
   }
