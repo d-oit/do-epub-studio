@@ -56,4 +56,40 @@ describe('auth-loss cleanup (issue #1485)', () => {
     expect(await getManifest('book-1')).toBeUndefined();
     expect(await caches.keys()).toEqual([]);
   });
+
+  it('a newer session keeps its data: the superseded teardown does not wipe it', async () => {
+    // The teardown captures the token it authenticated with ('old'); by wipe
+    // time the store has moved on to a newer session.
+    useAuthStore.setState({ sessionToken: 'newer-session-token' });
+    await saveProgress({
+      id: 'p2b',
+      bookId: 'b1',
+      cfi: 'epubcfi(/6/1)',
+      percentage: 50,
+      lastRead: 1,
+      synced: false,
+      mutationId: 'm2b',
+    });
+
+    await clearEncryptedDataOnAuthLoss('old-session-token');
+
+    expect(await getProgress('b1')).toBeDefined();
+  });
+
+  it('the owning session token still allows the wipe (same token re-check)', async () => {
+    await saveProgress({
+      id: 'p3',
+      bookId: 'b1',
+      cfi: 'epubcfi(/6/1)',
+      percentage: 50,
+      lastRead: 1,
+      synced: false,
+      mutationId: 'm3',
+    });
+
+    useAuthStore.setState({ sessionToken: 'same-session-token' });
+    await clearEncryptedDataOnAuthLoss('same-session-token');
+
+    expect(await getProgress('b1')).toBeUndefined();
+  });
 });
