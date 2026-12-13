@@ -112,4 +112,22 @@ describe('matchGlossaryTerm', () => {
     expect(matchGlossaryTerm([TERM], 'unrelated')).toBeNull();
     expect(matchGlossaryTerm([{ ...TERM, title: null }], 'warp threshold')).toBeNull();
   });
+
+  it('matches Unicode titles case-insensitively across NFC/NFD forms', () => {
+    const german: GlossaryTerm = { ...TERM, id: 'g2', title: 'Überblick' };
+    const french: GlossaryTerm = { ...TERM, id: 'g3', title: 'École' };
+
+    expect(matchGlossaryTerm([german], 'überblick')).toEqual(german);
+    expect(matchGlossaryTerm([german], 'ÜBERBLICK')).toEqual(german);
+    expect(matchGlossaryTerm([french], 'école')).toEqual(french);
+    expect(matchGlossaryTerm([german], 'u\u0308berblick')).toEqual(german);
+  });
+
+  it('keeps distinct accented titles distinct', () => {
+    const accented: GlossaryTerm = { ...TERM, id: 'g4', title: 'École' };
+    const plain: GlossaryTerm = { ...TERM, id: 'g5', title: 'Ecole' };
+
+    expect(matchGlossaryTerm([accented, plain], 'ecole')).toEqual(plain);
+    expect(matchGlossaryTerm([accented, plain], 'école')).toEqual(accented);
+  });
 });
