@@ -4,6 +4,7 @@ import type { Env } from '../../lib/env';
 import type { AuthContext } from '../../auth/middleware';
 import { queryAll } from '../../db/client';
 import { GlossaryTermQuerySchema } from '@do-epub-studio/schema';
+import { normalizeTitleKey } from '@do-epub-studio/shared';
 import { readerAuth } from '../../middleware/auth';
 import { assertBookAccess } from '../../lib/tenant-isolation';
 import { getRequestTraceId } from '../../lib/api-error';
@@ -66,8 +67,13 @@ glossaryRouter.get(
     let sql = `SELECT id, title, content, attribution, updated_at FROM book_references
       WHERE book_id = ? AND kind = 'glossary_term' AND verified = 1`;
     if (term) {
-      sql += ` AND lower(title) LIKE ? ESCAPE '\\'`;
-      args.push(`%${escapeLike(term.toLowerCase())}%`);
+      // Normalize in JavaScript (SQLite lower() folds only ASCII), escape the
+      // LIKE wildcards after normalization, and match against the persisted
+      // normalized key. Rows backfilled before migration 0029 keep the legacy
+      // lower(title) comparison until their key is filled.
+      const likePattern = `%${escapeLike(normalizeTitleKey(term))}%`;
+      sql += ` AND (title_normalized LIKE ? ESCAPE '\\' OR (title_normalized IS NULL AND lower(title) LIKE ? ESCAPE '\\'))`;
+      args.push(likePattern, likePattern);
     }
     sql += ` ORDER BY lower(COALESCE(title, content)) ASC, id ASC LIMIT ? OFFSET ?`;
     args.push(limit, offset);
