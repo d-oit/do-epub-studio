@@ -84,12 +84,6 @@ describe('ReadingTimer', () => {
     timer.destroy();
   });
 
-  it('marks as loaded', () => {
-    const timer = new ReadingTimer('book-123');
-    timer.markLoaded();
-    timer.destroy();
-  });
-
   it('does not track time before markLoaded', async () => {
     const timer = new ReadingTimer('book-123');
 
