@@ -382,6 +382,134 @@ describe('sync', () => {
       }
     });
 
+    it('a write burst before a deferred item deadline does not re-attempt it', async () => {
+      vi.mocked(apiRequest)
+        .mockRejectedValueOnce(Object.assign(new Error('boom'), { status: 503 }))
+        .mockResolvedValue({ revision: 1, updatedAt: '2025-01-01T00:00:00Z' });
+      vi.mocked(db.getSyncQueue)
+        .mockResolvedValueOnce([
+          {
+            id: 'item-a',
+            type: 'progress',
+            payload: { bookId: 'b1', cfi: 'a-cfi', percentage: 50, mutationId: 'mA' },
+            mutationId: 'mA',
+            createdAt: 100,
+            attempts: 0,
+          },
+        ])
+        .mockResolvedValueOnce([
+          {
+            id: 'item-a',
+            type: 'progress',
+            payload: { bookId: 'b1', cfi: 'a-cfi', percentage: 50, mutationId: 'mA' },
+            mutationId: 'mA',
+            createdAt: 100,
+            attempts: 1,
+            nextAttemptAt: Date.now() + 30_000,
+          },
+          {
+            id: 'item-b',
+            type: 'progress',
+            payload: { bookId: 'b1', cfi: 'b-cfi', percentage: 60, mutationId: 'mB' },
+            mutationId: 'mB',
+            createdAt: 200,
+            attempts: 0,
+          },
+          {
+            id: 'item-c',
+            type: 'progress',
+            payload: {
+              bookId: 'b1',
+              cfi: 'c-cfi',
+              percentage: 70,
+              mutationId: 'mC',
+              dependsOnMutationId: 'mA',
+            },
+            mutationId: 'mC',
+            createdAt: 300,
+            attempts: 0,
+          },
+        ])
+        .mockResolvedValue([]);
+
+      // A fails once; its persisted deadline is in the future.
+      await queueSync(
+        'progress',
+        { bookId: 'b1', cfi: 'a-cfi', percentage: 50, mutationId: 'mA' },
+        'mA',
+      );
+      await vi.waitFor(() => {
+        expect(db.updateSyncQueueItem).toHaveBeenCalledWith(
+          expect.objectContaining({
+            mutationId: 'mA',
+            attempts: 1,
+            nextAttemptAt: expect.any(Number),
+          }),
+        );
+      });
+      expect(apiRequest).toHaveBeenCalledTimes(1);
+
+      // Burst: B and its dependent C land while A's timer is still pending.
+      await queueSync(
+        'progress',
+        { bookId: 'b1', cfi: 'b-cfi', percentage: 60, mutationId: 'mB' },
+        'mB',
+      );
+      await queueSync(
+        'progress',
+        {
+          bookId: 'b1',
+          cfi: 'c-cfi',
+          percentage: 70,
+          mutationId: 'mC',
+          dependsOnMutationId: 'mA',
+        },
+        'mC',
+      );
+
+      await vi.waitFor(() => {
+        expect(db.removeSyncQueueItem).toHaveBeenCalledWith('item-b');
+      });
+      await new Promise((r) => setTimeout(r, 50));
+
+      const attemptedMutations = vi.mocked(apiRequest).mock.calls.map((call) => {
+        const init = call[1] as { body?: string } | undefined;
+        return JSON.parse(init?.body ?? '{}').mutationId as string;
+      });
+      // A attempted exactly once (no re-attempt before its deadline);
+      // independent B succeeded; dependent C is held behind deferred A.
+      expect(attemptedMutations).toEqual(['mA', 'mB']);
+    });
+
+    it('reload before the deadline preserves the remaining delay and settles future-only queues', async () => {
+      vi.mocked(db.getSyncQueue).mockResolvedValue([
+        {
+          id: 'item-future',
+          type: 'progress',
+          payload: { bookId: 'b1', cfi: 'future-cfi', percentage: 50, mutationId: 'mF' },
+          mutationId: 'mF',
+          createdAt: 100,
+          attempts: 2,
+          nextAttemptAt: Date.now() + 60_000,
+        },
+      ]);
+
+      const timerSpy = vi.spyOn(globalThis, 'setTimeout');
+      try {
+        // Startup drain after reload: the persisted queue is future-only, so
+        // the item is skipped and its remaining delay becomes the wake timer.
+        await syncAll();
+
+        expect(apiRequest).not.toHaveBeenCalled();
+        const scheduled = timerSpy.mock.calls.find(
+          ([, delay]) => typeof delay === 'number' && delay > 50_000,
+        );
+        expect(scheduled).toBeDefined();
+      } finally {
+        timerSpy.mockRestore();
+      }
+    });
+
     it('retains queued work and stops the drain when a session expires', async () => {
       vi.mocked(db.getSyncQueue).mockResolvedValue([
         {
