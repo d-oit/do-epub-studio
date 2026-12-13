@@ -15,7 +15,7 @@ import { clearAllPermissions } from './permissions';
 import { createTraceId, createSpanId } from '@do-epub-studio/shared';
 import { logClientEvent } from '../client-logger';
 import { clearResolvedConflicts } from './conflict-resolution';
-import { MAX_RETRY_ATTEMPTS, calculateRetryDelay } from './sync-policy';
+import { MAX_RETRY_ATTEMPTS, calculateRetryDelay, minRetryDelayMs } from './sync-policy';
 import { sortByMutationDependency } from './sync-order';
 import { buildCanonicalAnnotationEntry } from './sync-canonical-entry';
 
@@ -153,6 +153,19 @@ async function attemptSync(): Promise<void> {
     if (!navigator.onLine) return;
     if (!isCurrentSyncSession(capturedToken, capturedBookId)) return;
     if (processed.has(item.id) || item.permanentError) continue;
+
+    // Backoff gate: mid-pass wakes, online events, and SW messages can start
+    // a pass while a retryably failed item's retry timer is still pending;
+    // skip such items until the lower bound of their scheduled backoff has
+    // elapsed, so an immediate re-drain cannot burn attempts into a
+    // permanentError before the timer fires (PR #1610 review).
+    if (
+      item.attempts > 0 &&
+      item.lastAttempt !== undefined &&
+      Date.now() - item.lastAttempt < minRetryDelayMs(item.attempts)
+    ) {
+      continue;
+    }
 
     const annotationCreation = isAnnotationCreation(item);
     if (item.attempts >= MAX_RETRY_ATTEMPTS) {

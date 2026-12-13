@@ -1084,6 +1084,56 @@ describe('sync', () => {
       });
       expect(db.getSyncQueue).toHaveBeenCalledTimes(2);
     });
+    it('a mid-pass wake does not retry a failed item before its backoff elapses', async () => {
+      const failing = progressItem('item-a', 'm1', 50);
+      const fresh = progressItem('item-b', 'm2', 60);
+
+      const firstSnapshot = deferred<SyncQueueItem[]>();
+      const reSnapshot = deferred<SyncQueueItem[]>();
+      vi.mocked(db.getSyncQueue)
+        .mockImplementationOnce(() => firstSnapshot.promise)
+        .mockImplementationOnce(() => reSnapshot.promise)
+        .mockResolvedValue([]);
+
+      let rejectA!: (error: Error) => void;
+      const uploadA = new Promise<never>((_, reject) => {
+        rejectA = reject;
+      });
+      vi.mocked(apiRequest).mockImplementation(((_url: string, init?: { body?: string }) => {
+        const mutationId = JSON.parse(init?.body ?? '{}').mutationId as string;
+        if (mutationId === 'm1') return uploadA;
+        return Promise.resolve({ revision: 1, updatedAt: '2025-01-01T00:00:00Z' });
+      }) as typeof apiRequest);
+      vi.mocked(db.getUnsyncedProgress).mockResolvedValue([]);
+
+      // A starts the drain; its upload is held in flight.
+      await queueSync('progress', failing.payload, 'm1');
+      firstSnapshot.resolve([failing]);
+      await vi.waitFor(() => {
+        expect(uploadsAll(apiRequest)).toEqual(['m1']);
+      });
+
+      // B is committed while A's upload is pending → a wake is recorded.
+      await queueSync('progress', fresh.payload, 'm2');
+
+      // A fails retryably: attempts=1, lastAttempt=now, retry timer scheduled.
+      rejectA(new Error('Network error'));
+
+      // The wake re-drain observes A persisted with a fresh backoff; it must
+      // deliver B in the same pass without retrying A, which would exhaust
+      // MAX_RETRY_ATTEMPTS into a permanentError before the timer fires.
+      const persisted = { ...failing, attempts: 1, lastAttempt: Date.now() };
+      reSnapshot.resolve([persisted, fresh]);
+
+      await vi.waitFor(() => {
+        expect(db.removeSyncQueueItem).toHaveBeenCalledWith('item-b');
+      });
+
+      expect(uploadsAll(apiRequest)).toEqual(['m1', 'm2']);
+      expect(db.updateSyncQueueItem).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'item-a', attempts: 1, error: 'Network error' }),
+      );
+    });
   });
 });
 
