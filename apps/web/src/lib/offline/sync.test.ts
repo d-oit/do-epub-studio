@@ -980,62 +980,166 @@ describe('sync', () => {
   });
 
   describe('single-flight drain', () => {
-    it('only runs one drain for rapid concurrent queueSync calls', async () => {
-      let resolveQueue!: (value: SyncQueueItem[]) => void;
-      const queueDeferred = new Promise<SyncQueueItem[]>((resolve) => {
-        resolveQueue = resolve;
+    function progressItem(id: string, mutationId: string, percentage: number): SyncQueueItem {
+      return {
+        id,
+        type: 'progress',
+        payload: { bookId: 'b1', cfi: 'cfi', percentage, mutationId },
+        mutationId,
+        createdAt: 100,
+        attempts: 0,
+      };
+    }
+
+    function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+      let resolve!: (value: T) => void;
+      const promise = new Promise<T>((r) => {
+        resolve = r;
+      });
+      return { promise, resolve };
+    }
+
+    it('delivers a mutation queued during an active drain without another event', async () => {
+      const a = progressItem('item-a', 'm1', 50);
+      const b = progressItem('item-b', 'm2', 60);
+
+      const firstSnapshot = deferred<SyncQueueItem[]>();
+      const reSnapshot = deferred<SyncQueueItem[]>();
+      const snapshotQueue = [firstSnapshot.promise, reSnapshot.promise];
+
+      let readsInFlight = 0;
+      let maxConcurrentReads = 0;
+      vi.mocked(db.getSyncQueue).mockImplementation(() => {
+        readsInFlight += 1;
+        maxConcurrentReads = Math.max(maxConcurrentReads, readsInFlight);
+        const next = snapshotQueue.shift() ?? Promise.resolve<SyncQueueItem[]>([]);
+        return next.finally(() => {
+          readsInFlight -= 1;
+        });
       });
 
-      vi.mocked(db.getSyncQueue).mockImplementation(() => queueDeferred);
+      const uploadA = deferred<{ revision: number; updatedAt: string }>();
+      const uploads: string[] = [];
+      vi.mocked(apiRequest).mockImplementation(((_url: string, init?: { body?: string }) => {
+        const mutationId = JSON.parse(init?.body ?? '{}').mutationId as string;
+        uploads.push(mutationId);
+        if (mutationId === 'm1') return uploadA.promise;
+        return Promise.resolve({ revision: 1, updatedAt: '2025-01-01T00:00:00Z' });
+      }) as typeof apiRequest);
+      vi.mocked(db.getUnsyncedProgress).mockResolvedValue([]);
+
+      // A starts the drain; its upload is held in flight.
+      await queueSync('progress', a.payload, 'm1');
+      firstSnapshot.resolve([a]);
+      await vi.waitFor(() => {
+        expect(uploads).toEqual(['m1']);
+      });
+
+      // B is committed while A's upload is still pending: it must be picked
+      // up by the same drain once A settles, without another event.
+      await queueSync('progress', b.payload, 'm2');
+      expect(db.getSyncQueue).toHaveBeenCalledTimes(1);
+
+      uploadA.resolve({ revision: 1, updatedAt: '2025-01-01T00:00:00Z' });
+      reSnapshot.resolve([b]);
+
+      await vi.waitFor(() => {
+        expect(uploads).toEqual(['m1', 'm2']);
+      });
+
+      await vi.waitFor(() => {
+        expect(db.removeSyncQueueItem).toHaveBeenCalledWith('item-a');
+        expect(db.removeSyncQueueItem).toHaveBeenCalledWith('item-b');
+      });
+
+      // Both deliveries are exactly-once and never concurrent.
+      expect(uploads).toEqual(['m1', 'm2']);
+      expect(maxConcurrentReads).toBe(1);
+    });
+
+    it('a burst enqueued during a drain is coalesced into one follow-up pass', async () => {
+      const a = progressItem('item-a', 'm1', 50);
+      const b = progressItem('item-b', 'm2', 60);
+      const c = progressItem('item-c', 'm3', 70);
+
+      const firstSnapshot = deferred<SyncQueueItem[]>();
+      vi.mocked(db.getSyncQueue)
+        .mockImplementationOnce(() => firstSnapshot.promise)
+        .mockResolvedValueOnce([b, c])
+        .mockResolvedValue([]);
       vi.mocked(apiRequest).mockResolvedValue({
         revision: 1,
         updatedAt: '2025-01-01T00:00:00Z',
       });
       vi.mocked(db.getUnsyncedProgress).mockResolvedValue([]);
 
-      // First queueSync starts the drain (getSyncQueue called once)
-      await queueSync(
-        'progress',
-        { bookId: 'b1', cfi: 'cfi', percentage: 50, mutationId: 'm1' },
-        'm1',
-      );
+      await queueSync('progress', a.payload, 'm1');
+      await queueSync('progress', b.payload, 'm2');
+      await queueSync('progress', c.payload, 'm3');
 
-      // Rapid subsequent calls — ensureDrain returns existing promise, no new drain
-      await queueSync(
-        'progress',
-        { bookId: 'b1', cfi: 'cfi', percentage: 60, mutationId: 'm2' },
-        'm2',
-      );
-      await queueSync(
-        'progress',
-        { bookId: 'b1', cfi: 'cfi', percentage: 70, mutationId: 'm3' },
-        'm3',
-      );
-
-      // All 3 items added to IndexedDB
-      expect(db.addToSyncQueue).toHaveBeenCalledTimes(3);
-
-      // Only 1 drain started — getSyncQueue called once (pending)
-      expect(db.getSyncQueue).toHaveBeenCalledTimes(1);
-
-      // Resolve the drain to let it process all queued items
-      resolveQueue([
-        {
-          id: 'item-1',
-          type: 'progress',
-          payload: { bookId: 'b1', cfi: 'cfi', percentage: 50, mutationId: 'm1' },
-          mutationId: 'm1',
-          createdAt: 100,
-          attempts: 0,
-        },
-      ]);
+      firstSnapshot.resolve([a]);
 
       await vi.waitFor(() => {
-        expect(apiRequest).toHaveBeenCalled();
+        expect(uploadsAll(apiRequest)).toEqual(['m1', 'm2', 'm3']);
+      });
+      expect(db.getSyncQueue).toHaveBeenCalledTimes(2);
+    });
+    it('a mid-pass wake does not retry a failed item before its backoff elapses', async () => {
+      const failing = progressItem('item-a', 'm1', 50);
+      const fresh = progressItem('item-b', 'm2', 60);
+
+      const firstSnapshot = deferred<SyncQueueItem[]>();
+      const reSnapshot = deferred<SyncQueueItem[]>();
+      vi.mocked(db.getSyncQueue)
+        .mockImplementationOnce(() => firstSnapshot.promise)
+        .mockImplementationOnce(() => reSnapshot.promise)
+        .mockResolvedValue([]);
+
+      let rejectA!: (error: Error) => void;
+      const uploadA = new Promise<never>((_, reject) => {
+        rejectA = reject;
+      });
+      vi.mocked(apiRequest).mockImplementation(((_url: string, init?: { body?: string }) => {
+        const mutationId = JSON.parse(init?.body ?? '{}').mutationId as string;
+        if (mutationId === 'm1') return uploadA;
+        return Promise.resolve({ revision: 1, updatedAt: '2025-01-01T00:00:00Z' });
+      }) as typeof apiRequest);
+      vi.mocked(db.getUnsyncedProgress).mockResolvedValue([]);
+
+      // A starts the drain; its upload is held in flight.
+      await queueSync('progress', failing.payload, 'm1');
+      firstSnapshot.resolve([failing]);
+      await vi.waitFor(() => {
+        expect(uploadsAll(apiRequest)).toEqual(['m1']);
       });
 
-      // Still only one drain ran
-      expect(db.getSyncQueue).toHaveBeenCalledTimes(1);
+      // B is committed while A's upload is pending → a wake is recorded.
+      await queueSync('progress', fresh.payload, 'm2');
+
+      // A fails retryably: attempts=1, lastAttempt=now, retry timer scheduled.
+      rejectA(new Error('Network error'));
+
+      // The wake re-drain observes A persisted with a fresh backoff; it must
+      // deliver B in the same pass without retrying A, which would exhaust
+      // MAX_RETRY_ATTEMPTS into a permanentError before the timer fires.
+      const persisted = { ...failing, attempts: 1, lastAttempt: Date.now() };
+      reSnapshot.resolve([persisted, fresh]);
+
+      await vi.waitFor(() => {
+        expect(db.removeSyncQueueItem).toHaveBeenCalledWith('item-b');
+      });
+
+      expect(uploadsAll(apiRequest)).toEqual(['m1', 'm2']);
+      expect(db.updateSyncQueueItem).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'item-a', attempts: 1, error: 'Network error' }),
+      );
     });
   });
 });
+
+function uploadsAll(apiRequestMock: typeof apiRequest): string[] {
+  return vi.mocked(apiRequestMock).mock.calls.map((call) => {
+    const init = call[1] as { body?: string } | undefined;
+    return (JSON.parse(init?.body ?? '{}').mutationId as string) ?? '';
+  });
+}

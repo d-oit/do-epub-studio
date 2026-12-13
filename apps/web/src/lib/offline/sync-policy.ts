@@ -13,3 +13,15 @@ export function calculateRetryDelay(attempt: number): number {
   const jitter = (randomFraction * 2 - 1) * (capped * 0.25);
   return Math.min(MAX_DELAY_MS, Math.floor(capped + jitter));
 }
+
+/**
+ * Lower bound of calculateRetryDelay(attempt): the jitter is capped at ±25%
+ * of the delay, so an item scheduled for retry at `attempt` can never have
+ * been scheduled sooner than this. Used as the backoff gate for immediate
+ * re-drains (mid-pass wakes, online events, SW messages), which must not
+ * retry a failed item before its scheduled timer fires.
+ */
+export function minRetryDelayMs(attempt: number): number {
+  const delay = BASE_DELAY_MS * Math.pow(2, attempt);
+  return Math.floor((Math.min(delay, MAX_DELAY_MS) * 3) / 4);
+}

@@ -15,13 +15,14 @@ import { clearAllPermissions } from './permissions';
 import { createTraceId, createSpanId } from '@do-epub-studio/shared';
 import { logClientEvent } from '../client-logger';
 import { clearResolvedConflicts } from './conflict-resolution';
-import { MAX_RETRY_ATTEMPTS, calculateRetryDelay } from './sync-policy';
+import { MAX_RETRY_ATTEMPTS, calculateRetryDelay, minRetryDelayMs } from './sync-policy';
 import { sortByMutationDependency } from './sync-order';
 import { buildCanonicalAnnotationEntry } from './sync-canonical-entry';
 
 let onPermissionRevoked: ((bookId: string) => void) | null = null;
 let retryTimeoutId: ReturnType<typeof setTimeout> | null = null;
 let drainPromise: Promise<void> | null = null;
+let drainWakeRequested = false;
 
 export function setPermissionRevokedCallback(callback: (bookId: string) => void): void {
   onPermissionRevoked = callback;
@@ -36,6 +37,7 @@ export function cancelPendingRetry(): void {
 
 export function resetDrainPromise(): void {
   drainPromise = null;
+  drainWakeRequested = false;
 }
 
 export function generateMutationId(): string {
@@ -64,8 +66,11 @@ export async function queueFeedbackSubmission(payload: FeedbackSyncPayload): Pro
 }
 
 function ensureDrain(): Promise<void> {
-  if (drainPromise) return drainPromise;
-  const drain = async (): Promise<void> => {
+  if (drainPromise) {
+    drainWakeRequested = true;
+    return drainPromise;
+  }
+  const run = async (): Promise<void> => {
     if (typeof navigator !== 'undefined' && 'locks' in navigator && navigator.locks?.request) {
       await navigator.locks.request('offline-sync-queue', async () => {
         await attemptSync();
@@ -74,7 +79,19 @@ function ensureDrain(): Promise<void> {
       await attemptSync();
     }
   };
-  drainPromise = drain().finally(() => {
+  // A write committed while a pass is active records a wake (via the
+  // drainPromise branch above); follow-up passes re-run inside THIS tracked
+  // promise so every caller awaiting the drain — act() scopes in tests
+  // included — also observes the deliveries. Only a wake recorded in the
+  // microtask gap between the final wake check and this cleanup is left for
+  // the next ensureDrain() caller to pick up.
+  drainPromise = (async () => {
+    await run();
+    while (drainWakeRequested) {
+      drainWakeRequested = false;
+      await run();
+    }
+  })().finally(() => {
     drainPromise = null;
   });
   return drainPromise;
@@ -136,6 +153,19 @@ async function attemptSync(): Promise<void> {
     if (!navigator.onLine) return;
     if (!isCurrentSyncSession(capturedToken, capturedBookId)) return;
     if (processed.has(item.id) || item.permanentError) continue;
+
+    // Backoff gate: mid-pass wakes, online events, and SW messages can start
+    // a pass while a retryably failed item's retry timer is still pending;
+    // skip such items until the lower bound of their scheduled backoff has
+    // elapsed, so an immediate re-drain cannot burn attempts into a
+    // permanentError before the timer fires (PR #1610 review).
+    if (
+      item.attempts > 0 &&
+      item.lastAttempt !== undefined &&
+      Date.now() - item.lastAttempt < minRetryDelayMs(item.attempts)
+    ) {
+      continue;
+    }
 
     const annotationCreation = isAnnotationCreation(item);
     if (item.attempts >= MAX_RETRY_ATTEMPTS) {
