@@ -129,7 +129,7 @@ function handleUnauthorized(rejectedToken: string | null) {
   // Load teardown code only when auth expires; it keeps IndexedDB out of the
   // shell's static dependency graph.
   void import('../offline/auth-loss-cleanup')
-    .then(({ clearEncryptedDataOnAuthLoss }) => clearEncryptedDataOnAuthLoss())
+    .then(({ clearEncryptedDataOnAuthLoss }) => clearEncryptedDataOnAuthLoss(rejectedToken))
     .catch((err) => {
       const errorObj = err instanceof Error ? err : new Error(String(err));
       logClientEvent({

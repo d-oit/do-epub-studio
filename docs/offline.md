@@ -221,11 +221,26 @@ entry is retained as a failed item for export or retry.
 
 - `syncItem()` treats 401 as `session_expired` and 403 (or a `revoked` error
   message) as `permission_revoked`.
-- Both clear cached permissions. A 401 pauses the drain and keeps queued work
-  for reauthentication; a 403 item remains queued as a terminal failure, and
-  later items continue.
+- Both clear cached permissions. A 401 response also tears the session down
+  (see the matrix below); a 403 item is removed from the queue as a terminal
+  failure, and later items continue.
 - `onPermissionRevoked` is called for permission-level revocation so the UI can
   show the access change.
+
+### Auth-loss events and queued work
+
+| Event                  | Trigger                                                      | Queued unsent work                                                                                  | Encryption key                                                         | Recovery path                                                                   |
+| ---------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Session expiry (401)   | API client rejects the request with 401 on the current token | Local rows stay in place; the sync queue is wiped with the session (`clearEncryptedDataOnAuthLoss`) | Key derived from the expired session token; rows unreadable without it | Sign in again; unsent offline work from the expired session is **not** replayed |
+| Manual logout          | User signs out (`useReaderLogout`)                           | Same wipe as expiry                                                                                 | Same                                                                   | Same                                                                            |
+| Grant revocation (403) | Worker rejects the resource                                  | Queue items marked terminal/removed per policy; the session stays alive                             | Unchanged                                                              | Re-grant restores access; no replay of failed items                             |
+| Stale 401 (old token)  | A late response for a superseded session                     | Queue untouched; only the stale request is discarded                                                | Unchanged                                                              | None needed                                                                     |
+| Account change         | New credentials sign in over an old session                  | Old rows are dropped on read (`decryptEntry` rejects foreign ciphertext)                            | New key per session                                                    | Fresh session data only                                                         |
+
+Unsent work is deliberately not retained across teardowns: replaying it after
+reauthentication could resubmit mutations the user can no longer prove, and
+session-keyed encryption means retained ciphertext is unreadable without the
+original session anyway. Reauthentication always starts from an empty queue.
 
 ## Service Worker Lifecycle
 
