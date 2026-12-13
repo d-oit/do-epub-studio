@@ -4,6 +4,14 @@ import type { ReadingInsightEntry } from './db';
 const IDLE_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
 const POLL_INTERVAL_MS = 60 * 1000; // 1 minute (for rounding)
 
+const AUTH_REQUIRED_MESSAGE = 'Authentication required for sensitive offline storage';
+
+function isAuthTeardownError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const status = (error as Error & { status?: number }).status;
+  return status === 401 || error.message === AUTH_REQUIRED_MESSAGE;
+}
+
 function todayKey(): string {
   return new Date().toISOString().slice(0, 10);
 }
@@ -34,6 +42,7 @@ export class ReadingTimer {
   private chapterHref: string | null = null;
   private chapterSeconds: Record<string, number> = {};
   private wordsByChapter: Record<string, number> = {};
+  private flushChain: Promise<void> | null = null;
 
   constructor(bookId: string) {
     this.bookId = bookId;
@@ -181,45 +190,80 @@ export class ReadingTimer {
     }
   }
 
+  /**
+   * Persist the unacknowledged activity delta. Writes are serialized per
+   * timer so a flush always reads the row state left by the previous write.
+   * The delta is claimed synchronously at call time, so activity arriving
+   * while a write is in flight belongs to the next flush and is never
+   * counted twice or dropped.
+   */
   async flush(): Promise<void> {
     this.flushTick();
+
     const fullMinutes = Math.floor(this.activeSeconds / 60);
     const pagesToSave = this.activePages;
-
     if (fullMinutes <= 0 && pagesToSave <= 0) return;
 
-    const date = todayKey();
-    const existing = await getReadingInsight(this.bookId, date);
-    const totalMinutes = (existing?.activeMinutes ?? 0) + fullMinutes;
-    const totalPages = (existing?.activePages ?? 0) + pagesToSave;
-
-    // Merge per-chapter minutes (rounded to whole minutes) and word counts.
-    const chapterMinutes = { ...(existing?.chapterMinutes ?? {}) };
-    for (const [href, seconds] of Object.entries(this.chapterSeconds)) {
-      const mins = Math.floor(seconds / 60);
-      if (mins <= 0) continue;
-      chapterMinutes[href] = (chapterMinutes[href] ?? 0) + mins;
-      this.chapterSeconds[href] = seconds - mins * 60;
-    }
-    const chapterWords = { ...(existing?.chapterWords ?? {}), ...this.wordsByChapter };
-
-    try {
-      await saveReadingInsight({
-        bookId: this.bookId,
-        date,
-        activeMinutes: totalMinutes,
-        activePages: totalPages,
-        lastUpdated: Date.now(),
-        chapterMinutes,
-        chapterWords,
-      });
-    } catch {
-      // If auth is already torn down on logout, saveReadingInsight fails fail-closed
-    }
-
-    this.activeSeconds -= fullMinutes * 60;
+    const secondsToSave = this.activeSeconds;
+    const chapterSecondsSnapshot = { ...this.chapterSeconds };
+    const wordsSnapshot = { ...this.wordsByChapter };
     this.activePages = 0;
+    this.activeSeconds = 0;
+    this.chapterSeconds = {};
     this.wordsByChapter = {};
+
+    const prev = this.flushChain;
+    const run = (async () => {
+      try {
+        if (prev) await prev;
+
+        const date = todayKey();
+        const existing = await getReadingInsight(this.bookId, date);
+
+        // Merge per-chapter minutes (rounded to whole minutes) and word counts.
+        const chapterMinutes = { ...(existing?.chapterMinutes ?? {}) };
+        for (const [href, seconds] of Object.entries(chapterSecondsSnapshot)) {
+          const mins = Math.floor(seconds / 60);
+          if (mins <= 0) continue;
+          chapterMinutes[href] = (chapterMinutes[href] ?? 0) + mins;
+        }
+        const chapterWords = { ...(existing?.chapterWords ?? {}), ...wordsSnapshot };
+
+        await saveReadingInsight({
+          bookId: this.bookId,
+          date,
+          activeMinutes: (existing?.activeMinutes ?? 0) + fullMinutes,
+          activePages: (existing?.activePages ?? 0) + pagesToSave,
+          lastUpdated: Date.now(),
+          chapterMinutes,
+          chapterWords,
+        });
+
+        // Acknowledge the committed write; fractional time stays in play.
+        this.activeSeconds += secondsToSave - fullMinutes * 60;
+        for (const [href, seconds] of Object.entries(chapterSecondsSnapshot)) {
+          const remainder = seconds % 60;
+          if (remainder > 0) {
+            this.chapterSeconds[href] = (this.chapterSeconds[href] ?? 0) + remainder;
+          }
+        }
+      } catch (error) {
+        // Merge the claimed delta back so a retry saves it exactly once.
+        this.activePages += pagesToSave;
+        this.activeSeconds += secondsToSave;
+        for (const [href, seconds] of Object.entries(chapterSecondsSnapshot)) {
+          this.chapterSeconds[href] = (this.chapterSeconds[href] ?? 0) + seconds;
+        }
+        for (const [href, count] of Object.entries(wordsSnapshot)) {
+          this.wordsByChapter[href] ??= count;
+        }
+        if (isAuthTeardownError(error)) return;
+        throw error;
+      }
+    })();
+
+    this.flushChain = run.catch(() => undefined);
+    await run;
   }
 
   destroy(): void {

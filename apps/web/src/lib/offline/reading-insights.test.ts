@@ -252,6 +252,115 @@ describe('ReadingTimer', () => {
     const entry = await getReadingInsight('book-123', dayKey());
     expect(entry?.activeMinutes).toBe(1);
   });
+
+  it('a delayed write plus another page saves two pages', async () => {
+    const timer = new ReadingTimer('book-123');
+    timer.markLoaded();
+
+    // Page 1 counted, then a flush whose storage write is held in flight.
+    vi.advanceTimersByTime(60 * 1000);
+    timer.markPageRead();
+    let releaseSave!: () => void;
+    const saveGate = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
+    vi.mocked(saveReadingInsight).mockImplementationOnce((entry) =>
+      saveGate.then(() => {
+        insightStore.set(`${entry.bookId}:${entry.date}`, { ...entry });
+      }),
+    );
+
+    const firstFlush = timer.flush();
+
+    // Page 2 arrives while the first write is still pending.
+    vi.advanceTimersByTime(60 * 1000);
+    timer.markPageRead();
+    releaseSave();
+    await firstFlush;
+    await timer.flush();
+
+    const entry = await getReadingInsight('book-123', dayKey());
+    expect(entry?.activePages).toBe(2);
+    timer.destroy();
+  });
+
+  it('a failed save merges its delta back so a retry saves it exactly once', async () => {
+    const timer = new ReadingTimer('book-123');
+    timer.markLoaded();
+
+    vi.advanceTimersByTime(60 * 1000);
+    timer.markPageRead();
+
+    vi.mocked(saveReadingInsight).mockRejectedValueOnce(new Error('storage failure'));
+    await expect(timer.flush()).rejects.toThrow('storage failure');
+
+    // The rejected flush must not have acknowledged its delta: the retry
+    // flush saves the same page exactly once.
+    await timer.flush();
+    const entry = await getReadingInsight('book-123', dayKey());
+    expect(entry?.activePages).toBe(1);
+    timer.destroy();
+  });
+
+  it('concurrent flushes serialize and preserve totals', async () => {
+    const timer = new ReadingTimer('book-123');
+    timer.markLoaded();
+
+    vi.advanceTimersByTime(60 * 1000);
+    timer.markPageRead();
+    const first = timer.flush();
+    vi.advanceTimersByTime(60 * 1000);
+    timer.markPageRead();
+    await timer.flush();
+    await first;
+
+    const entry = await getReadingInsight('book-123', dayKey());
+    expect(entry?.activePages).toBe(2);
+    timer.destroy();
+  });
+
+  it('a chapter switch during a held write attributes totals to the right chapters', async () => {
+    const timer = makeActiveTimer('book-123', 'ch1', 500);
+
+    vi.advanceTimersByTime(60 * 1000);
+    timer.markPageRead();
+    const first = timer.flush();
+    timer.setChapter('ch2', 300);
+    vi.advanceTimersByTime(60 * 1000);
+    timer.markPageRead();
+    await timer.flush();
+    await first;
+
+    const entry = await getReadingInsight('book-123', dayKey());
+    // Totals must match wall-clock activity: one minute on ch1 and one on
+    // ch2, even though the ch1 write was still in flight during the switch.
+    expect(entry?.chapterMinutes).toEqual({ ch1: 1, ch2: 1 });
+    expect(entry?.activeMinutes).toBe(2);
+    expect(entry?.activePages).toBe(2);
+    timer.destroy();
+  });
+
+  it('a book switch never moves activity into the next book', async () => {
+    const timerA = new ReadingTimer('book-a');
+    timerA.markLoaded();
+    vi.advanceTimersByTime(60 * 1000);
+    timerA.markPageRead();
+    const flushA = timerA.flush();
+
+    const timerB = new ReadingTimer('book-b');
+    timerB.markLoaded();
+    vi.advanceTimersByTime(60 * 1000);
+    timerB.markPageRead();
+    await timerB.flush();
+    await flushA;
+
+    const entryA = await getReadingInsight('book-a', dayKey());
+    const entryB = await getReadingInsight('book-b', dayKey());
+    expect(entryA?.activePages).toBe(1);
+    expect(entryB?.activePages).toBe(1);
+    timerA.destroy();
+    timerB.destroy();
+  });
 });
 
 describe('computeInsightSummary', () => {
