@@ -131,7 +131,25 @@ describe('GET /api/books/:bookId/glossary (GOAP-1434)', () => {
 
     const [sql, args] = (mockQueryAll.mock.calls[0] as unknown[]).slice(1) as [string, unknown[]];
     expect(sql).toContain('LIKE ? ESCAPE');
+    expect(sql).toContain('title_normalized LIKE');
+    expect(sql).toContain('title_normalized IS NULL AND lower(title) LIKE');
     expect(args).toContain('%war\\%p\\_50%');
+  });
+
+  it('normalizes a Unicode term before matching', async () => {
+    mockRequireAuth.mockResolvedValue(READER_AUTH());
+    mockQueryAll.mockResolvedValueOnce([]);
+
+    await app.fetch(
+      new Request('http://localhost/api/books/book-1/glossary?term=%C3%9Cberblick', {
+        headers: { Authorization: 'Bearer valid' },
+      }),
+      env,
+      makePassThroughContext(),
+    );
+
+    const [, args] = (mockQueryAll.mock.calls[0] as unknown[]).slice(1) as [string, unknown[]];
+    expect(args).toContain('%überblick%');
   });
 
   it('rejects over-limit queries (400)', async () => {

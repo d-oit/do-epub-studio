@@ -14,6 +14,7 @@ import { readerAuth } from '../middleware/auth';
 import { NotFoundError, AppError } from '../lib/http-errors';
 import type { JsonRow } from '../lib/env';
 import { requireCreator, bookAccessGuard } from './creator-shared';
+import { normalizeTitleKey } from '@do-epub-studio/shared';
 
 export const referencesRouter = new Hono<{ Bindings: Env; Variables: { auth: AuthContext } }>();
 
@@ -100,13 +101,14 @@ referencesRouter.post(
     await execute(
       c.env,
       `INSERT INTO book_references
-        (id, book_id, kind, title, content, attribution, source_url, origin, verified, revision, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+        (id, book_id, kind, title, title_normalized, content, attribution, source_url, origin, verified, revision, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
       [
         id,
         bookId,
         body.kind,
         body.title ?? null,
+        normalizeTitleKey(body.title),
         body.content,
         auth.email,
         body.sourceUrl ?? null,
@@ -168,12 +170,13 @@ referencesRouter.patch(
     const now = new Date().toISOString();
     // Any edit bumps the revision: feedback that pinned the old revision
     // then shows the honest "reference updated since" drift marker.
+    const title = body.title ?? row.title;
     await execute(
       c.env,
       `UPDATE book_references
-       SET title = ?, content = ?, revision = revision + 1, updated_at = ?
+       SET title = ?, title_normalized = ?, content = ?, revision = revision + 1, updated_at = ?
        WHERE id = ? AND book_id = ?`,
-      [body.title ?? row.title, body.content ?? row.content, now, id, bookId],
+      [title, normalizeTitleKey(title), body.content ?? row.content, now, id, bookId],
     );
 
     await logAudit(
