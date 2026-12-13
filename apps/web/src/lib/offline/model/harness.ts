@@ -15,12 +15,7 @@
  */
 
 import { persistAnnotationCreation, saveAnnotation } from '../annotation-mutations';
-import {
-  getSyncQueue,
-  saveProgress,
-  updateSyncQueueItem,
-  type AnnotationEntry,
-} from '../db';
+import { getSyncQueue, saveProgress, updateSyncQueueItem, type AnnotationEntry } from '../db';
 import { queueSync, syncAll, cancelPendingRetry, resetDrainPromise } from '../sync';
 import {
   __clearConflictCache,

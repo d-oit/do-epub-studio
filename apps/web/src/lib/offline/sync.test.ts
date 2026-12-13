@@ -440,7 +440,11 @@ describe('sync', () => {
       );
       await vi.waitFor(() => {
         expect(db.updateSyncQueueItem).toHaveBeenCalledWith(
-          expect.objectContaining({ mutationId: 'mA', attempts: 1, nextAttemptAt: expect.any(Number) }),
+          expect.objectContaining({
+            mutationId: 'mA',
+            attempts: 1,
+            nextAttemptAt: expect.any(Number),
+          }),
         );
       });
       expect(apiRequest).toHaveBeenCalledTimes(1);
@@ -468,12 +472,10 @@ describe('sync', () => {
       });
       await new Promise((r) => setTimeout(r, 50));
 
-      const attemptedMutations = vi
-        .mocked(apiRequest)
-        .mock.calls.map((call) => {
-          const init = call[1] as { body?: string } | undefined;
-          return JSON.parse(init?.body ?? '{}').mutationId as string;
-        });
+      const attemptedMutations = vi.mocked(apiRequest).mock.calls.map((call) => {
+        const init = call[1] as { body?: string } | undefined;
+        return JSON.parse(init?.body ?? '{}').mutationId as string;
+      });
       // A attempted exactly once (no re-attempt before its deadline);
       // independent B succeeded; dependent C is held behind deferred A.
       expect(attemptedMutations).toEqual(['mA', 'mB']);

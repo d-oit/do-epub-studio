@@ -1,10 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
-import {
-  getSyncQueue,
-  removeSyncQueueItem,
-  updateSyncQueueItem,
-  type SyncQueueItem,
-} from './db';
+import { getSyncQueue, removeSyncQueueItem, updateSyncQueueItem, type SyncQueueItem } from './db';
 import { settleAnnotationCreation, failAnnotationCreation } from './annotation-mutations';
 import { syncItem, markAsSynced } from './sync-item';
 import { useAuthStore } from '../../stores/auth';
@@ -56,13 +51,15 @@ function scheduleRetryTimer(deadline: number): void {
     clearTimeout(retryTimeoutId);
   }
   retryTimerDeadline = deadline;
-  retryTimeoutId = setTimeout(() => {
-    retryTimeoutId = null;
-    retryTimerDeadline = null;
-    void ensureDrain();
-  }, Math.max(0, deadline - Date.now()));
+  retryTimeoutId = setTimeout(
+    () => {
+      retryTimeoutId = null;
+      retryTimerDeadline = null;
+      void ensureDrain();
+    },
+    Math.max(0, deadline - Date.now()),
+  );
 }
-
 
 export function ensureDrain(): Promise<void> {
   if (drainPromise) {
