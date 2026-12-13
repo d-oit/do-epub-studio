@@ -15,7 +15,12 @@
  */
 
 import { persistAnnotationCreation, saveAnnotation } from '../annotation-mutations';
-import { saveProgress, type AnnotationEntry } from '../db';
+import {
+  getSyncQueue,
+  saveProgress,
+  updateSyncQueueItem,
+  type AnnotationEntry,
+} from '../db';
 import { queueSync, syncAll, cancelPendingRetry, resetDrainPromise } from '../sync';
 import {
   __clearConflictCache,
@@ -306,6 +311,16 @@ export class Harness {
    */
   async quiesce(): Promise<string[]> {
     cancelPendingRetry();
+    // The harness runs outside real time: expire persisted retry deadlines so
+    // the drains below retry deferred items exactly as they would once the
+    // wake-up timer fires.
+    const queue = await getSyncQueue();
+    for (const item of queue) {
+      if (item.nextAttemptAt !== undefined) {
+        item.nextAttemptAt = undefined;
+        await updateSyncQueueItem(item);
+      }
+    }
     for (let i = 0; i < 14; i++) {
       const before = this.requests.length;
       await syncAll();

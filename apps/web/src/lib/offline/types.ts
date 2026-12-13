@@ -47,6 +47,8 @@ export interface SyncQueueItem {
   lastAttempt?: number;
   error?: string;
   permanentError?: boolean;
+  /** Persisted retry deadline (epoch ms); absent on never-failed items. */
+  nextAttemptAt?: number;
 }
 
 export interface ReadingInsightEntry {
