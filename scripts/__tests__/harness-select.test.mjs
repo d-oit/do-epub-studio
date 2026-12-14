@@ -169,6 +169,15 @@ describe('sensor profile selection', () => {
 });
 
 describe('unmatched path diagnostics', () => {
+  it.each(['unmapped/check.py', 'unmapped/check.bats'])(
+    'flags unmatched executable script path %s',
+    (path) => {
+      const plan = planFor([path]);
+      expect(plan.unmatched).toEqual([{ path, executable: true }]);
+      expect(formatText(plan)).toContain('UNMATCHED SOURCE PATH');
+    },
+  );
+
   it('flags an unmapped source path instead of returning a silent empty plan', () => {
     const plan = planFor(['apps/cli/main.ts']);
     expect(plan.selection.profiles).toEqual([]);
