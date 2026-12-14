@@ -19,7 +19,7 @@
 
 ## Browser matrix (CI only)
 
-Root `playwright.config.ts` defines projects: demo-preview, live-cloudflare, chromium, firefox, webkit, iphone, pixel, pwa-chromium. Local skill work never launches browsers; use Vitest with `pool: 'forks'` and the repo-wide flock.
+Root `playwright.config.ts` defines projects: demo-preview, live-demo, chromium, firefox, webkit, iphone, pixel, pwa-chromium. Local skill work never launches browsers; use Vitest with `pool: 'forks'` and the repo-wide flock.
 
 ## Verification
 

@@ -110,7 +110,6 @@ agents:
           - '.qwen/**'
           - '.opencode/**'
           - '.gemini/**'
-          - '.jules/**'
           - '.windsurf/**'
           - 'agents-docs/**'
           - 'skills-lock.json'

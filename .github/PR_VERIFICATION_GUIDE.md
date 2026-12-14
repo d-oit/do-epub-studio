@@ -6,8 +6,7 @@
 
 ## Why this guide?
 
-`do-epub-studio` receives a high volume of PRs from AI agents (Jules,
-Claude, Qwen, Windsurf). Mechanical code review ("does it lint?") misses
+`do-epub-studio` receives a high volume of PRs from AI agents (Claude, Qwen, Windsurf). Mechanical code review ("does it lint?") misses
 the kinds of failure modes AI-generated code tends to introduce:
 
 - Hallucinated imports / APIs that compile but don't exist at runtime

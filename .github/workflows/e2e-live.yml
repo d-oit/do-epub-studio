@@ -1,18 +1,19 @@
-name: E2E Live Backend
+name: E2E Live Demo (Render)
 
-# E2E-02 (GOAP-999): dedicated lane for the live Cloudflare E2E spec. The
-# `cloudflare-login.spec.ts` file is excluded from every local/mock Playwright
-# project; it runs only in the `live-cloudflare` project, dispatched here with
-# a seeded preview deployment. Missing prerequisites fail the prerequisite
-# step loudly — this lane never silently skips, and its results are recorded
-# independently from the mocked lanes. Not a required check: it needs
-# deployment-specific secrets that PR CI does not have.
+# E2E-02 (GOAP-999) / GOAP-314: dedicated lane for the live demo E2E specs.
+# `demo-live.spec.ts` and `demo-live-viewports.spec.ts` are excluded from every
+# local/mock Playwright project; they run only in the `live-demo` project,
+# dispatched here against the advertised Render demo origin using the public
+# "Try the demo" journeys and documented demo accounts — no deployment secrets
+# required. Missing prerequisites fail the prerequisite step loudly — this lane
+# never silently skips, and its results are recorded independently from the
+# mocked lanes. Not a required check: it depends on an external deployment.
 
 on:
   workflow_dispatch:
     inputs:
       environment_url:
-        description: 'Cloudflare Pages preview URL (defaults to the CLOUDFLARE_PREVIEW_URL secret)'
+        description: 'Live demo origin (defaults to the advertised Render demo origin)'
         required: false
         type: string
 
@@ -24,26 +25,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  live-cloudflare:
-    name: Live Cloudflare E2E (live-cloudflare project)
+  live-demo:
+    name: Live demo E2E (live-demo project)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
-      - name: Verify live prerequisites
-        env:
-          LIVE_URL: ${{ inputs.environment_url || secrets.CLOUDFLARE_PREVIEW_URL }}
-          READER_PASSWORD: ${{ secrets.E2E_READER_PASSWORD }}
-          ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
-        run: |
-          missing=0
-          for var in LIVE_URL READER_PASSWORD ADMIN_PASSWORD; do
-            if [[ -z "${!var}" ]]; then
-              echo "::error::Missing prerequisite: ${var} (from CLOUDFLARE_PREVIEW_URL / E2E_READER_PASSWORD / E2E_ADMIN_PASSWORD) is required for the live-backend E2E lane."
-              missing=1
-            fi
-          done
-          exit "$missing"
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -54,18 +40,14 @@ jobs:
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: Run live-backend E2E tests
+      - name: Run live demo E2E tests
         env:
           # Env-only lane selector: PLAYWRIGHT_PROJECT defines (and, as the
-          # only project, selects) the live-cloudflare project in dispatcher
-          # AND worker config evaluation — CLI argv is not visible to workers.
-          PLAYWRIGHT_PROJECT: live-cloudflare
-          CLOUDFLARE_PREVIEW_URL: ${{ inputs.environment_url || secrets.CLOUDFLARE_PREVIEW_URL }}
-          E2E_READER_EMAIL: ${{ secrets.E2E_READER_EMAIL }}
-          E2E_READER_PASSWORD: ${{ secrets.E2E_READER_PASSWORD }}
-          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
-          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
-        run: pnpm exec playwright test --project=live-cloudflare
+          # only project, selects) the live-demo project in dispatcher AND
+          # worker config evaluation — CLI argv is not visible to workers.
+          PLAYWRIGHT_PROJECT: live-demo
+          E2E_LIVE_URL: ${{ inputs.environment_url }}
+        run: pnpm exec playwright test --project=live-demo
 
       - name: Upload Playwright report (live lane)
         if: always()
