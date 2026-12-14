@@ -172,6 +172,8 @@ ALLOWED_SHAS=(
     "softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60"
 # Appended 2026-12-08 by scripts/allowlist-dependabot-shas.sh — verified against upstream v7.2.0 release tag (ADR-247)
     "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce"
+# Appended 2026-12-14 — verified lightweight upstream refs/tags/13.8.0 resolving to this commit (ADR-247)
+    "treosh/lighthouse-ci-action@f7e634c1119b73c70851271c2182a2be93d762a1"
 )
 
 # Function to check if an action@sha is allowed
