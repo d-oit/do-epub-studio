@@ -188,9 +188,11 @@ export function planFromPaths({ changedPaths, profiles, manifest, sensorPack, op
 
   // Direct path matches.
   const selected = new Map();
+  const covered = new Set();
   for (const path of paths) {
     for (const profile of profiles.profiles) {
       if (profile.paths.some((p) => matchGlob(p, path))) {
+        covered.add(path);
         const entry = getSel(selected, profile);
         entry.reasons.add('path-match');
         entry.triggeredBy.add(path);
@@ -204,6 +206,7 @@ export function planFromPaths({ changedPaths, profiles, manifest, sensorPack, op
     const matchedBy = paths.filter((p) => dep.from.some((g) => matchGlob(g, p)));
     if (matchedBy.length === 0) continue;
     depsApplied.push({ id: dep.id, matchedBy, targets: [...dep.to] });
+    for (const m of matchedBy) covered.add(m);
     for (const target of dep.to) {
       const profile = profiles.profiles.find((p) => p.id === target);
       if (!profile)
@@ -274,6 +277,10 @@ export function planFromPaths({ changedPaths, profiles, manifest, sensorPack, op
 
   const level = computeLevel({ options, gateSeen, manifest, sensors, selProfiles });
 
+  const unmatched = paths
+    .filter((p) => !covered.has(p))
+    .map((p) => ({ path: p, executable: isExecutableSourcePath(p) }));
+
   const universe = new Set();
   for (const p of profiles.profiles) for (const s of p.sensors) universe.add(s);
   const skipped = [];
@@ -300,10 +307,22 @@ export function planFromPaths({ changedPaths, profiles, manifest, sensorPack, op
       releaseGapChecks,
     },
     skipped,
+    unmatched,
     commands,
     verificationLevel: level,
     disclaimer,
   };
+}
+
+/**
+ * Source extensions that must never plan to zero coverage silently. Anything
+ * else (assets, lockfiles, config) is reported as informational only.
+ */
+const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts', '.sh'];
+
+function isExecutableSourcePath(path) {
+  const lower = path.toLowerCase();
+  return SOURCE_EXTENSIONS.some((ext) => lower.endsWith(ext));
 }
 
 function getSel(selected, profile) {
@@ -397,6 +416,19 @@ export function formatText(plan) {
   lines.push(`skipped sensors (${plan.skipped.length}):`);
   for (const s of plan.skipped) lines.push(`  ${s.id} — ${s.reason}`);
   lines.push('');
+  if (plan.unmatched.length > 0) {
+    lines.push(`unmatched changed paths (${plan.unmatched.length}):`);
+    for (const u of plan.unmatched) {
+      if (u.executable) {
+        lines.push(
+          `  ${u.path} — UNMATCHED SOURCE PATH: no profile covers this file, so no verification is planned for it. Extend scripts/harness/profiles.json (paths/dependencies) or verify it manually.`,
+        );
+      } else {
+        lines.push(`  ${u.path} — no profile matches (non-source path; informational)`);
+      }
+    }
+    lines.push('');
+  }
   lines.push(`commands (${plan.commands.length}):`);
   for (const c of plan.commands) lines.push(`  ${c.join(' ')}`);
   lines.push('');
@@ -412,6 +444,7 @@ export function evidenceFromPlan(plan, { root, results = [], artifacts = [], git
     changedPaths: plan.changedPaths,
     selection: plan.selection,
     skipped: plan.skipped,
+    unmatched: plan.unmatched,
     commands: plan.commands,
     results,
     artifacts,

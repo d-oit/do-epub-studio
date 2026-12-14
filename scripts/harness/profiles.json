@@ -22,12 +22,22 @@
     {
       "id": "worker-api",
       "label": "Worker / API",
-      "description": "Cloudflare Pages Functions, worker runtime, D1/R2/KV bindings, auth/access endpoints.",
-      "paths": ["apps/worker/**", "wrangler.toml", ".github/workflows/worker-*.yml"],
+      "description": "Cloudflare Pages Functions (both entry-point trees), worker runtime, D1/R2/KV bindings, auth/access endpoints.",
+      "paths": [
+        "apps/worker/**",
+        "apps/web/functions/**",
+        "functions/**",
+        "wrangler.toml",
+        ".github/workflows/worker-*.yml"
+      ],
       "sensors": ["typecheck", "lint", "test-unit", "app-identity"],
       "gateChecks": ["typecheck", "lint", "test:coverage", "build"],
       "skills": [
         { "id": "cloudflare-worker-api", "why": "route definitions / runtime work" },
+        {
+          "id": "cloudflare-deployment",
+          "why": "Pages entry points, binding changes and deployment guidance"
+        },
         { "id": "secure-invite-and-access", "why": "auth / access / permission changes" }
       ]
     },
