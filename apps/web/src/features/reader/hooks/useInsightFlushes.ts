@@ -20,7 +20,8 @@ export function useOpenInfoPanel(
 
 /**
  * Persists the session's reading insights when the reader unmounts, and pushes
- * them to the API on a best-effort basis.
+ * them to the API on a best-effort basis. The upload reads the committed rows,
+ * so it must wait until the final flush has persisted the session's delta.
  */
 export function useFlushInsightsOnExit(
   flushInsights: () => Promise<void>,
@@ -28,8 +29,10 @@ export function useFlushInsightsOnExit(
 ): void {
   useEffect(
     () => () => {
-      void flushInsights().catch(() => {});
-      void syncInsightsToServer().catch(() => {});
+      void flushInsights()
+        .catch(() => undefined)
+        .then(() => syncInsightsToServer())
+        .catch(() => undefined);
     },
     [flushInsights, syncInsightsToServer],
   );

@@ -19,6 +19,7 @@ interface InsightSummary {
 
 export function useReadingTimer(bookId: string | null) {
   const timerRef = useRef<ReadingTimer | null>(null);
+  const finalFlushRef = useRef<Promise<void> | null>(null);
   const { progress } = useReaderStore();
   const sessionToken = useAuthStore((s) => s.sessionToken);
 
@@ -26,9 +27,12 @@ export function useReadingTimer(bookId: string | null) {
     if (!bookId) return;
     timerRef.current = new ReadingTimer(bookId);
     return () => {
-      void timerRef.current?.flush();
-      timerRef.current?.destroy();
+      const timer = timerRef.current;
       timerRef.current = null;
+      if (!timer) return;
+      timer.destroy();
+      // One cleanup path owns the final flush; a later sync awaits it.
+      finalFlushRef.current = timer.flush().catch(() => undefined);
     };
   }, [bookId]);
 
@@ -45,7 +49,7 @@ export function useReadingTimer(bookId: string | null) {
   }, []);
 
   const flush = useCallback(async () => {
-    await timerRef.current?.flush();
+    await (timerRef.current?.flush() ?? finalFlushRef.current);
   }, []);
 
   const syncToServer = useCallback(async () => {
