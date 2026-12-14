@@ -13,11 +13,20 @@ const port = isPreview ? 4173 : 5173;
 // ("Project not found in the worker process"). Environment is inherited and
 // therefore deterministic. In the live lane only the live project is defined,
 // so selecting the lane is implicit (E2E-02).
+//
+// Every live test drives the public demo on the advertised Render origin
+// (GOAP-314): the lane defaults to that origin and uses the documented public
+// demo accounts, so no deployment secrets are required. E2E_LIVE_URL overrides
+// the origin.
+const liveUrl = process.env.E2E_LIVE_URL || 'https://do-epub-studio.onrender.com';
 const isLiveLane =
-  Boolean(process.env.CLOUDFLARE_PREVIEW_URL) ||
-  process.env.PLAYWRIGHT_PROJECT === 'live-cloudflare';
+  Boolean(process.env.E2E_LIVE_URL) || process.env.PLAYWRIGHT_PROJECT === 'live-demo';
 
-const LOCAL_MOCK_TEST_IGNORE = ['**/cloudflare-login.spec.ts', '**/demo-preview.spec.ts'];
+const LOCAL_MOCK_TEST_IGNORE = [
+  '**/demo-live.spec.ts',
+  '**/demo-live-viewports.spec.ts',
+  '**/demo-preview.spec.ts',
+];
 export default defineConfig({
   testDir: './apps',
   testMatch: ['**/*.spec.ts'],
@@ -78,12 +87,12 @@ export default defineConfig({
     : isLiveLane
       ? [
           {
-            name: 'live-cloudflare',
+            name: 'live-demo',
             use: {
               ...devices['Desktop Chrome'],
-              baseURL: process.env.CLOUDFLARE_PREVIEW_URL || 'http://127.0.0.1:5173',
+              baseURL: liveUrl,
             },
-            testMatch: ['**/cloudflare-login.spec.ts'],
+            testMatch: ['**/demo-live.spec.ts', '**/demo-live-viewports.spec.ts'],
             testIgnore: [],
           },
         ]
