@@ -83,7 +83,6 @@ jobs:
               - '.opencode/**'
               - '.commandcode/**'
               - '.gemini/**'
-              - '.jules/**'
               - '.windsurf/**'
               - 'plans/**'
               - 'AGENTS.md'

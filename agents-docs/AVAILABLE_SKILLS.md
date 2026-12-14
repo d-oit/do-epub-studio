@@ -4,12 +4,11 @@ Auto-generated from skill definitions. Run this script to regenerate.
 
 ## Coordination
 
-| Skill             | Description                                                                                                                                                                                                      |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `goap-agent`      | Plan, decompose, and coordinate complex multi-step tasks and parallel/swarm phases in plans/. Not for architectural contradictions (use triz).                                                                   |
-| `jules-delegator` | Delegate self-contained coding tasks to Jules sessions via the Jules CLI. Not for local multi-step orchestration (use goap-agent).                                                                               |
-| `skill-creator`   | Author, optimize, and restructure skills under .agents/skills/ per agentskills.io spec. Not for grading/benchmarking skill outputs (use skill-evaluator).                                                        |
-| `triz`            | Identify and resolve architectural contradictions using two-phase TRIZ analysis and 40 inventive principles. Not for multi-step task scheduling (use goap-agent) or routine bug fixes without design trade-offs. |
+| Skill           | Description                                                                                                                                                                                                      |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `goap-agent`    | Plan, decompose, and coordinate complex multi-step tasks and parallel/swarm phases in plans/. Not for architectural contradictions (use triz).                                                                   |
+| `skill-creator` | Author, optimize, and restructure skills under .agents/skills/ per agentskills.io spec. Not for grading/benchmarking skill outputs (use skill-evaluator).                                                        |
+| `triz`          | Identify and resolve architectural contradictions using two-phase TRIZ analysis and 40 inventive principles. Not for multi-step task scheduling (use goap-agent) or routine bug fixes without design trade-offs. |
 
 ## General
 

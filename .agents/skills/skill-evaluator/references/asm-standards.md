@@ -16,4 +16,4 @@ This document outlines key practices from `asm` (Agent Skill Manager) for skill 
   - Requires valid `name`, concise `description`, `category`, and `allowed-tools`.
   - Prohibits un-sanitized script executions (`atob()`, hardcoded credentials, suspicious base64).
 - **Multi-Provider Symlink Compatibility**:
-  - Ensures skill directories in `.agents/skills/` are symlinked cleanly across all 19 supported agent providers (`.claude/`, `.qwen/`, `.gemini/`, `.opencode/`, `.jules/`, etc.).
+  - Ensures skill directories in `.agents/skills/` are symlinked cleanly across all 18 supported agent providers (`.claude/`, `.qwen/`, `.gemini/`, `.opencode/`, etc.).

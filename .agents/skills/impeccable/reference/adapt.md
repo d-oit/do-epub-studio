@@ -161,7 +161,7 @@ Choose appropriate breakpoints:
 ### Navigation Adaptation
 
 - Transform complex nav to hamburger/drawer on mobile
-- Bottom nav bar for mobile apps
+- Bottom nav bar for mobile web
 - Persistent side navigation on desktop
 - Breadcrumbs on smaller screens for context
 
@@ -194,7 +194,7 @@ Test thoroughly across contexts:
 - **Scroll across it**: A swipe along the page's scroll axis across the control scrolls the page or container without activating it; a drag that starts on the control along its axis moves the control, not the page. Neither failure throws an error, so try both
 - **Evidence**: Say what produced the evidence: an emulated viewport, synthesized touch input through a browser tool, which engine ran it (Chromium is not Safari), or a physical device. Screenshots and resized viewports verify layout, never a gesture. Name what stayed untested and move on; unreachable hardware is a reported gap, not a blocker
 
-When the adaptation feels native to each context, hand off to `$impeccable polish` for the final pass.
+When the adaptation feels native to each context, hand off to `{{command_prefix}}impeccable polish` for the final pass.
 
 ---
 
@@ -229,7 +229,7 @@ Don't chase device sizes; let content tell you where to break. Start narrow, str
 
 /* Device supports hover */
 @media (hover: hover) {
-  .card:hover { transform: translateY(-2px); }
+  .card:hover .card-surface { transform: translateY(-2px); }  /* Lift a child; the card stays the hit area */
 }
 
 /* Device doesn't support hover (touch) */

@@ -145,10 +145,10 @@ pnpm test
 
 ## AI-Agent Verification
 
-<!-- Required for AI-generated or AI-assisted PRs (Jules, Claude, Qwen, Windsurf, etc.). Adopted per issue #448. -->
+<!-- Required for AI-generated or AI-assisted PRs (Claude, Qwen, Windsurf, etc.). Adopted per issue #448. -->
 
 - [ ] This PR was AI-assisted (skip this section if fully human-written)
-- [ ] Agent used: <!-- Jules / Claude / Qwen / Windsurf / other -->
+- [ ] Agent used: <!-- Claude / Qwen / Windsurf / other -->
 - [ ] `llms.txt` and `llms-full.txt` were consulted before writing the code
 - [ ] AI output was reviewed for semantic correctness, not just CI green
 - [ ] No hallucinated dependencies, APIs, or imports

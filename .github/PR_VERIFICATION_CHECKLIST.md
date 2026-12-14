@@ -64,7 +64,7 @@
 
 ## AI-Generated PRs
 
-If the PR was opened by an AI agent (Jules, Claude, Qwen, etc.):
+If the PR was opened by an AI agent (Claude, Qwen, etc.):
 
 - [ ] `## AI-Agent Verification` section in the PR body
 - [ ] `llms.txt` was consulted before writing the code

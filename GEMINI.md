@@ -1,9 +1,9 @@
-# GEMINI.md — Gemini / Jules thin adapter for do-epub-studio
+# GEMINI.md — Gemini thin adapter for do-epub-studio
 
 <!--
 This file is a THIN ADAPTER on top of AGENTS.md. It must:
   1. Reference AGENTS.md for shared behavior.
-  2. Add ONLY Gemini/Jules-specific notes.
+  2. Add ONLY Gemini-specific notes.
   3. Stay short. Do not duplicate AGENTS.md content.
   See plans/068 and AGENTS.md "perf: keep agent-specific files thin".
 
@@ -19,7 +19,7 @@ For the full project context, see:
 Web-based EPUB reader + editorial workspace. Cloudflare Pages + Workers
 backend. TypeScript 6 strict, React 19, EPUB.js, DOMPurify, Zustand, Vite 8.
 
-## Gemini / Jules specific notes
+## Gemini specific notes
 
 - **Forbidden in this project**: `allow-scripts` in the reader iframe sandbox,
   bcrypt/scrypt (use Argon2id), direct DOM mutation outside React, raw

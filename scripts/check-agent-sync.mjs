@@ -38,7 +38,6 @@ const ADAPTERS = [
   'CLAUDE.md',
   'GEMINI.md',
   '.gemini/README.md',
-  '.jules/README.md',
   '.windsurf/README.md',
   '.agents/AGENTS.md',
 ];
