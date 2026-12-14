@@ -16,6 +16,7 @@ import {
   matchGlob,
   planFromPaths,
   formatText,
+  evidenceFromPlan,
 } from '../harness/engine.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -112,6 +113,51 @@ describe('sensor profile selection', () => {
     expect(sensorIds).toContain('viewport-ux');
   });
 
+  it('matches literal bracket segments and nested routes without glob interpretation', () => {
+    expect(matchGlob('functions/**', 'functions/api/[[path]].ts')).toBe(true);
+    expect(matchGlob('apps/web/functions/**', 'apps/web/functions/api/[[path]].ts')).toBe(true);
+    expect(matchGlob('functions/**', 'functions/api/v2/books/[[route]].ts')).toBe(true);
+    expect(matchGlob('functions/api/[[path]].ts', 'functions/api/anything.ts')).toBe(false);
+  });
+
+  it('root Pages Functions entry point selects the worker-api profile', () => {
+    const plan = planFor(['functions/api/[[path]].ts']);
+    expect(plan.selection.profiles.map((p) => p.id)).toEqual(['worker-api']);
+    const skillIds = plan.selection.skills.map((s) => s.id);
+    expect(skillIds).toContain('cloudflare-worker-api');
+    expect(skillIds).toContain('cloudflare-deployment');
+    const sensorIds = plan.selection.sensors.map((s) => s.id);
+    expect(sensorIds).toEqual(['typecheck', 'lint', 'test-unit', 'app-identity']);
+    expect(plan.commands).toContainEqual(['pnpm', 'typecheck']);
+    expect(plan.commands).toContainEqual(['pnpm', 'lint']);
+    expect(plan.unmatched).toEqual([]);
+  });
+
+  it('web Functions entry point selects the same worker-api profile', () => {
+    const plan = planFor(['apps/web/functions/api/[[path]].ts']);
+    expect(plan.selection.profiles.map((p) => p.id)).toEqual(['worker-api']);
+    expect(plan.selection.skills.map((s) => s.id)).toContain('cloudflare-worker-api');
+    expect(plan.unmatched).toEqual([]);
+  });
+
+  it('nested Functions routes stay covered by the worker-api profile', () => {
+    const plan = planFor(['functions/api/v2/books/[[route]].ts']);
+    expect(plan.selection.profiles.map((p) => p.id)).toEqual(['worker-api']);
+    expect(plan.unmatched).toEqual([]);
+  });
+
+  it('mixed README + Functions change dedupes commands across profiles', () => {
+    const plan = planFor(['README.md', 'functions/api/[[path]].ts']);
+    expect(plan.selection.profiles.map((p) => p.id)).toEqual(['worker-api', 'docs-skills']);
+    const skillIds = plan.selection.skills.map((s) => s.id);
+    expect(skillIds).toContain('agents-md');
+    expect(skillIds).toContain('cloudflare-worker-api');
+    const cmdKeys = plan.commands.map((c) => JSON.stringify(c));
+    expect(new Set(cmdKeys).size).toBe(cmdKeys.length);
+    expect(cmdKeys.filter((k) => k === JSON.stringify(['pnpm', 'typecheck'])).length).toBe(1);
+    expect(plan.unmatched).toEqual([]);
+  });
+
   it('authoring/export paths select the authoring profile', () => {
     const plan = planFor([
       'scripts/seed-demo-accounts.mjs',
@@ -119,6 +165,57 @@ describe('sensor profile selection', () => {
     ]);
     expect(plan.selection.profiles.map((p) => p.id)).toContain('authoring-export');
     expect(plan.selection.skills.some((s) => s.id === 'dogfood')).toBe(true);
+  });
+});
+
+describe('unmatched path diagnostics', () => {
+  it.each(['unmapped/check.py', 'unmapped/check.bats'])(
+    'flags unmatched executable script path %s',
+    (path) => {
+      const plan = planFor([path]);
+      expect(plan.unmatched).toEqual([{ path, executable: true }]);
+      expect(formatText(plan)).toContain('UNMATCHED SOURCE PATH');
+    },
+  );
+
+  it('flags an unmapped source path instead of returning a silent empty plan', () => {
+    const plan = planFor(['apps/cli/main.ts']);
+    expect(plan.selection.profiles).toEqual([]);
+    expect(plan.selection.sensors).toEqual([]);
+    expect(plan.commands).toEqual([]);
+    expect(plan.unmatched).toEqual([{ path: 'apps/cli/main.ts', executable: true }]);
+    const text = formatText(plan);
+    expect(text).toContain('unmatched changed paths (1)');
+    expect(text).toContain('UNMATCHED SOURCE PATH');
+    expect(text).toContain('scripts/harness/profiles.json');
+  });
+
+  it('flags unmatched source paths even in mixed changes with a selected profile', () => {
+    const plan = planFor(['agents-docs/LEARNINGS.md', 'apps/cli/main.ts']);
+    expect(plan.selection.profiles.map((p) => p.id)).toEqual(['docs-skills']);
+    expect(plan.unmatched).toEqual([{ path: 'apps/cli/main.ts', executable: true }]);
+  });
+
+  it('reports non-source paths as informational only', () => {
+    const plan = planFor(['analysis/coverage-report.csv']);
+    expect(plan.selection.profiles).toEqual([]);
+    expect(plan.unmatched).toEqual([{ path: 'analysis/coverage-report.csv', executable: false }]);
+    const text = formatText(plan);
+    expect(text).toContain('informational');
+    expect(text).not.toContain('UNMATCHED SOURCE PATH');
+  });
+
+  it('known docs-only paths are fully covered and never listed as unmatched', () => {
+    const plan = planFor(['docs/runbooks/deploy.md']);
+    expect(plan.selection.profiles.map((p) => p.id)).toEqual(['docs-skills']);
+    expect(plan.unmatched).toEqual([]);
+    expect(formatText(plan)).not.toContain('unmatched changed paths');
+  });
+
+  it('evidence snapshots include the unmatched list', () => {
+    const plan = planFor(['apps/cli/main.ts']);
+    const ev = evidenceFromPlan(plan, { root: repoRoot });
+    expect(ev.unmatched).toEqual([{ path: 'apps/cli/main.ts', executable: true }]);
   });
 });
 
