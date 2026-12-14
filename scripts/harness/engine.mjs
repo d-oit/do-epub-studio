@@ -318,7 +318,19 @@ export function planFromPaths({ changedPaths, profiles, manifest, sensorPack, op
  * Source extensions that must never plan to zero coverage silently. Anything
  * else (assets, lockfiles, config) is reported as informational only.
  */
-const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts', '.sh', '.py', '.bats'];
+const SOURCE_EXTENSIONS = [
+  '.ts',
+  '.tsx',
+  '.js',
+  '.jsx',
+  '.mjs',
+  '.cjs',
+  '.mts',
+  '.cts',
+  '.sh',
+  '.py',
+  '.bats',
+];
 
 function isExecutableSourcePath(path) {
   const lower = path.toLowerCase();
