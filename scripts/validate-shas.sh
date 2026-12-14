@@ -174,6 +174,12 @@ ALLOWED_SHAS=(
     "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce"
 # Appended 2026-12-14 — verified lightweight upstream refs/tags/13.8.0 resolving to this commit (ADR-247)
     "treosh/lighthouse-ci-action@f7e634c1119b73c70851271c2182a2be93d762a1"
+    # Appended 2026-12-14 — verified upstream v4.39.6 annotated tag (ADR-247)
+    "github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3"
+    "github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3"
+    "github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3"
+    # Appended 2026-12-14 — verified upstream v18.19.1 annotated tag (ADR-247)
+    "chromaui/action@eebcb78905f6b78acdca530daa021bce5502cb90"
 )
 
 # Function to check if an action@sha is allowed
