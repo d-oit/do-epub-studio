@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { matchBounded } from '@do-epub-studio/shared';
 import { useAuthStore, useReaderStore } from '../../../stores';
 import type { Bookmark, Comment, Highlight } from '../../../stores/reader';
 import { apiRequest } from '../../../lib/api';
@@ -266,6 +267,31 @@ export function importNotesFromMarkdown(markdown: string): NotesImportResult {
     ok: entities.errors.length === 0,
     ...entities,
   };
+}
+
+export type NotesMarkdownParseResult =
+  | { ok: true; export: NotesExport }
+  | { ok: false; reason: 'empty' | 'invalid_format' | 'unsupported_version' };
+
+/**
+ * Classified parse for the import preview (issue #1620): distinguishes an
+ * empty file, an unrecognized format, and a future format version so the UI
+ * can show a specific status message instead of one generic failure.
+ */
+export function parseNotesMarkdownResult(markdown: string): NotesMarkdownParseResult {
+  if (markdown.trim().length === 0) return { ok: false, reason: 'empty' };
+  const header = markdown.slice(0, 512);
+  const versionMatch = matchBounded(
+    /<!--\s*format:\s*do-epub-studio-notes\s+v(\d+)\s*-->/,
+    header,
+    header.length,
+  );
+  if (!versionMatch) return { ok: false, reason: 'invalid_format' };
+  if (versionMatch[1] !== String(NOTES_FORMAT_VERSION)) {
+    return { ok: false, reason: 'unsupported_version' };
+  }
+  const parsed = parseNotesMarkdown(markdown);
+  return parsed ? { ok: true, export: parsed } : { ok: false, reason: 'invalid_format' };
 }
 
 export function parseExportFilename(

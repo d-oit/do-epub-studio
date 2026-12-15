@@ -1159,6 +1159,43 @@ export const en = {
   'portability.skippedBooks': 'Skipped books',
   'portability.skippedBookBadge': 'Not in your library',
   'portability.helpLink': 'Data portability help',
+  'reader.import.tab': 'Import Markdown',
+  'reader.import.description':
+    'Restore notes from a Markdown export. Review the preview, then confirm: nothing is written before that.',
+  'reader.import.chooseFile': 'Choose Markdown file',
+  'reader.import.selected': 'Selected: {name}',
+  'reader.import.sourceBook': 'Source book: {title}',
+  'reader.import.bookMatch': 'The file was exported for this book.',
+  'reader.import.bookMismatch':
+    'The file was exported for a different book. Nothing can be imported here.',
+  'reader.import.bookUnknown': 'The file carries no book identity.',
+  'reader.import.explicitMapping': 'These notes belong to the current book',
+  'reader.import.countsTotal': { other: '{count} records found' },
+  'reader.import.countsByType':
+    '{highlights} highlights · {bookmarks} bookmarks · {comments} comments',
+  'reader.import.countsNew': { other: 'New: {count}' },
+  'reader.import.countsUnchanged': { other: 'Duplicates: {count} (kept as is)' },
+  'reader.import.countsConflicting': { other: 'Conflicts: {count} (your existing edits are kept)' },
+  'reader.import.countsUnanchored': { other: 'Without anchor: {count} (not imported)' },
+  'reader.import.countsRejected': { other: 'Excluded: {count}' },
+  'reader.import.nothingToImport':
+    'Nothing to import: every record is a duplicate, a conflict, unanchored or excluded.',
+  'reader.import.confirm': { other: 'Import {count} records' },
+  'reader.import.importing': 'Importing…',
+  'reader.import.done': {
+    other: 'Imported {count} records. Saved on this device and queued for sync.',
+  },
+  'reader.import.partial': 'Imported {applied} of {total}. Confirm again to retry the rest.',
+  'reader.import.stale':
+    'The page changed while importing. Nothing was applied — review the preview and try again.',
+  'reader.import.tooLarge': 'This file is too large to import.',
+  'reader.import.empty': 'This file contains no importable records.',
+  'reader.import.invalidFormat':
+    'Unrecognized notes format — expected a do-epub-studio notes Markdown export.',
+  'reader.import.unsupportedVersion':
+    'This export uses a newer format version. Update the app to import it.',
+  'reader.import.sessionRequired': 'An active reading session is required to import notes.',
+  'reader.import.readError': 'The file could not be read. Check the file and try again.',
 } as const;
 
 export type TranslationKeys = keyof typeof en;
