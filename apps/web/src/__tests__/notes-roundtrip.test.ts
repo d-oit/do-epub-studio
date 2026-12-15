@@ -145,4 +145,36 @@ describe('notes round-trip', () => {
     const result = importNotesFromMarkdown(malformed);
     expect(result.bookmarks).toHaveLength(0);
   });
+
+  it('round-trips a multi-kilobyte export with stable deduplication', () => {
+    const highlights = Array.from({ length: 150 }, (_, i) => ({
+      id: `h${i}`,
+      chapterRef: `ch${i % 5}.xhtml`,
+      cfiRange: `epubcfi(/6/4!/4/2/${i}:0)`,
+      selectedText: `highlighted text ${i}`,
+      note: null,
+      color: '#ff0000',
+      createdAt: '2026-06-24T00:00:00.000Z',
+      updatedAt: '2026-06-24T00:00:00.000Z',
+    }));
+    const payload = buildNotesExport({
+      bookTitle: 'Big Book',
+      bookId: 'b1',
+      highlights,
+      comments: [],
+      bookmarks: [],
+    });
+
+    const md = notesExportToMarkdown(payload);
+    expect(md.length).toBeGreaterThan(10_000);
+    const first = importNotesFromMarkdown(md);
+    expect(first.ok).toBe(true);
+    expect(first.highlights).toHaveLength(150);
+
+    const second = importNotesFromMarkdown(md);
+    const deduped = second.highlights.filter(
+      (h) => !first.highlights.some((existing) => existing.id === h.id),
+    );
+    expect(deduped).toHaveLength(0);
+  });
 });

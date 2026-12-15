@@ -5,6 +5,8 @@ import {
   importNotesFromMarkdown,
   type NotesImportResult,
 } from '../features/reader/hooks/useExportNotes';
+import { mergeById } from '../features/reader/hooks/useImportNotes';
+import { MAX_NOTES_IMPORT_BYTES } from '../features/reader/lib/notes-types';
 
 vi.mock('../features/reader/hooks/useExportNotes', () => ({
   importNotesFromMarkdown: vi.fn(),
@@ -55,6 +57,20 @@ vi.mock('../stores', () => ({
 function createFile(content: string): File {
   return new File([content], 'notes.md', { type: 'text/markdown' });
 }
+
+describe('mergeById', () => {
+  it('adds new items once and keeps existing edits on re-import', () => {
+    const first = { id: 'c-1', body: 'first' };
+    const second = { id: 'c-2', body: 'second' };
+    const afterFirst = mergeById([], [first]);
+    const afterSecond = mergeById(afterFirst, [second]);
+    expect(afterSecond.map((item) => item.id)).toEqual(['c-1', 'c-2']);
+
+    const edited = { ...first, body: 'locally edited' };
+    const afterReimport = mergeById([edited], [first]);
+    expect(afterReimport).toEqual([edited]);
+  });
+});
 
 describe('useImportNotes', () => {
   beforeEach(() => {
@@ -113,7 +129,7 @@ describe('useImportNotes', () => {
     ]);
   });
 
-  it('overwrites existing items with same ID', async () => {
+  it('keeps the existing item when an imported ID collides', async () => {
     vi.mocked(importNotesFromMarkdown).mockReturnValue({
       ok: true,
       highlights: [
@@ -144,15 +160,33 @@ describe('useImportNotes', () => {
     expect(mockSetHighlights).toHaveBeenCalledWith([
       {
         id: 'h1',
-        selectedText: 'updated',
+        selectedText: 'existing',
         chapterRef: 'ch1',
         cfiRange: 'cfi1',
-        color: '#f00',
+        color: '#ff0',
         note: null,
         createdAt: '2026-01-01',
         updatedAt: '2026-01-01',
       },
     ]);
+  });
+
+  it('rejects files above the import byte limit without mutating state', async () => {
+    const { result } = renderHook(() => useImportNotes());
+    const oversized = new File([new Uint8Array(MAX_NOTES_IMPORT_BYTES + 1)], 'notes.md', {
+      type: 'text/markdown',
+    });
+
+    let importResult: NotesImportResult | undefined;
+    await act(async () => {
+      importResult = await result.current.handleImportNotes(oversized);
+    });
+
+    expect(importResult?.ok).toBe(false);
+    expect(importResult?.errors[0]).toContain('byte limit');
+    expect(mockSetHighlights).not.toHaveBeenCalled();
+    expect(mockSetComments).not.toHaveBeenCalled();
+    expect(mockSetBookmarks).not.toHaveBeenCalled();
   });
 
   it('returns error result when import fails', async () => {
