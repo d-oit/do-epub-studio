@@ -15,6 +15,7 @@ import {
 import * as db from './db';
 import type { SyncQueueItem } from './db';
 import { api, apiRequest } from '../api';
+import { defined } from '../../__tests__/helpers';
 import { createHighlight } from '../api/annotations';
 import { clearAllPermissions } from './permissions';
 import {
@@ -1006,6 +1007,164 @@ describe('sync', () => {
       await vi.waitFor(() => {
         expect(db.updateSyncQueueItem).toHaveBeenCalled();
       });
+    });
+    it('schedules a conflict read retry without consuming the write budget', async () => {
+      const item: SyncQueueItem = {
+        id: 'progress-conflict-503',
+        type: 'progress',
+        payload: {
+          bookId: 'b1',
+          cfi: 'local-cfi',
+          percentage: 35,
+          mutationId: 'mutation-local',
+          baseRevision: 0,
+        },
+        mutationId: 'mutation-local',
+        createdAt: 1000,
+        attempts: 0,
+      };
+      vi.mocked(db.getSyncQueue).mockResolvedValue([item]);
+      vi.mocked(apiRequest)
+        .mockRejectedValueOnce(Object.assign(new Error('Revision conflict'), { status: 409 }))
+        .mockRejectedValueOnce(Object.assign(new Error('Service unavailable'), { status: 503 }));
+
+      await syncAll();
+
+      await vi.waitFor(() => {
+        expect(db.updateSyncQueueItem).toHaveBeenCalledWith(
+          expect.objectContaining({
+            id: item.id,
+            conflictReads: 1,
+            attempts: 0,
+            nextAttemptAt: expect.any(Number),
+          }),
+        );
+      });
+      expect(db.removeSyncQueueItem).not.toHaveBeenCalledWith(item.id);
+      // Exactly one PUT (the original write) and one failed GET were sent.
+      expect(apiRequest).toHaveBeenCalledTimes(2);
+    });
+
+    it('resumes an unavailable conflict read with a GET only and records both versions', async () => {
+      const item: SyncQueueItem = {
+        id: 'progress-conflict-resume',
+        type: 'progress',
+        payload: {
+          bookId: 'b1',
+          cfi: 'local-cfi',
+          percentage: 35,
+          mutationId: 'mutation-local',
+          baseRevision: 0,
+        },
+        mutationId: 'mutation-local',
+        createdAt: 1000,
+        attempts: 0,
+        conflictReads: 1,
+        nextAttemptAt: Date.now() - 1,
+      };
+      vi.mocked(db.getSyncQueue).mockResolvedValue([item]);
+      vi.mocked(apiRequest).mockResolvedValueOnce({
+        locator: { cfi: 'remote-cfi' },
+        progressPercent: 80,
+        updatedAt: new Date(6000).toISOString(),
+        revision: 1,
+      });
+
+      await syncAll();
+
+      // The resumed pass must not resend the conflicting PUT.
+      expect(apiRequest).toHaveBeenCalledTimes(1);
+      expect(apiRequest).toHaveBeenCalledWith('/api/books/b1/progress', {
+        token: 'replay-session-token',
+      });
+      await vi.waitFor(() => {
+        expect(db.removeSyncQueueItem).toHaveBeenCalledWith(item.id);
+      });
+      const [conflict] = getPendingConflicts('b1');
+      expect(conflict).toMatchObject({
+        type: ConflictType.ProgressUpdate,
+        localVersion: item.payload,
+        remoteVersion: { bookId: 'b1', cfi: 'remote-cfi', percentage: 80, revision: 1 },
+        resolved: false,
+      });
+    });
+
+    it('maps a 401 conflict read through session handling without rejecting the drain', async () => {
+      const item: SyncQueueItem = {
+        id: 'progress-conflict-401',
+        type: 'progress',
+        payload: {
+          bookId: 'b1',
+          cfi: 'local-cfi',
+          percentage: 35,
+          mutationId: 'mutation-local',
+          baseRevision: 0,
+        },
+        mutationId: 'mutation-local',
+        createdAt: 1000,
+        attempts: 0,
+      };
+      vi.mocked(db.getSyncQueue).mockResolvedValue([item]);
+      vi.mocked(apiRequest)
+        .mockRejectedValueOnce(Object.assign(new Error('Revision conflict'), { status: 409 }))
+        .mockRejectedValueOnce(Object.assign(new Error('Unauthorized'), { status: 401 }));
+
+      await expect(syncAll()).resolves.toBeUndefined();
+
+      expect(clearAllPermissions).toHaveBeenCalled();
+      await vi.waitFor(() => {
+        expect(db.updateSyncQueueItem).toHaveBeenCalledWith(
+          expect.objectContaining({
+            id: item.id,
+            error: expect.stringContaining('Session expired'),
+          }),
+        );
+      });
+      expect(db.removeSyncQueueItem).not.toHaveBeenCalledWith(item.id);
+    });
+
+    it('stops automatic conflict reads after the bounded budget and keeps the item recoverable', async () => {
+      const item: SyncQueueItem = {
+        id: 'progress-conflict-exhausted',
+        type: 'progress',
+        payload: {
+          bookId: 'b1',
+          cfi: 'local-cfi',
+          percentage: 35,
+          mutationId: 'mutation-local',
+          baseRevision: 0,
+        },
+        mutationId: 'mutation-local',
+        createdAt: 1000,
+        attempts: 0,
+        conflictReads: 4,
+        nextAttemptAt: Date.now() - 1,
+      };
+      vi.mocked(db.getSyncQueue).mockResolvedValue([item]);
+      vi.mocked(apiRequest).mockRejectedValue(
+        Object.assign(new Error('Service unavailable'), { status: 503 }),
+      );
+
+      await syncAll();
+
+      await vi.waitFor(() => {
+        expect(db.updateSyncQueueItem).toHaveBeenCalledWith(
+          expect.objectContaining({
+            id: item.id,
+            conflictReads: 5,
+            attempts: 0,
+            error: expect.stringContaining('manually'),
+          }),
+        );
+      });
+      const exhausted = defined(vi.mocked(db.updateSyncQueueItem).mock.calls.at(-1)?.[0]);
+      expect(exhausted.nextAttemptAt).toBeUndefined();
+
+      // A further wake-up must not re-read remote state.
+      vi.mocked(db.getSyncQueue).mockResolvedValue([exhausted]);
+      vi.mocked(db.updateSyncQueueItem).mockClear();
+      await syncAll();
+      expect(apiRequest).toHaveBeenCalledTimes(1);
     });
   });
 

@@ -9,7 +9,13 @@ import { clearAllPermissions } from './permissions';
 import { createTraceId, createSpanId } from '@do-epub-studio/shared';
 import { logClientEvent } from '../client-logger';
 import { clearResolvedConflicts } from './conflict-resolution';
-import { MAX_RETRY_ATTEMPTS, calculateRetryDelay, minRetryDelayMs } from './sync-policy';
+import {
+  MAX_RETRY_ATTEMPTS,
+  MAX_CONFLICT_READ_ATTEMPTS,
+  calculateRetryDelay,
+  calculateConflictReadDelay,
+  minRetryDelayMs,
+} from './sync-policy';
 import { sortByMutationDependency } from './sync-order';
 import { buildCanonicalAnnotationEntry } from './sync-canonical-entry';
 
@@ -151,6 +157,14 @@ async function attemptSync(): Promise<void> {
     if (!navigator.onLine) return;
     if (!isCurrentSyncSession(capturedToken, capturedBookId)) return;
     if (processed.has(item.id) || item.permanentError) continue;
+
+    // A conflict read that exhausted its own budget waits for a manual retry
+    // (retrySyncItem resets the read counter); automatic wake-ups must not
+    // re-read remote state on every pass.
+    if (item.type === 'progress' && (item.conflictReads ?? 0) >= MAX_CONFLICT_READ_ATTEMPTS) {
+      processed.add(item.id);
+      continue;
+    }
 
     // Persisted retry deadline: a not-yet-due item waits for its timer instead
     // of being re-attempted by unrelated wake-ups. Legacy rows without a
@@ -347,14 +361,28 @@ async function attemptSync(): Promise<void> {
         metadata: { itemId: item.id, type: item.type },
       });
     } else if (result.error === 'conflict_remote_unavailable') {
+      // Conflict reads retry on their own counter and capped delay (issue
+      // #1602): the queued write keeps attempts untouched and is never
+      // resent — the next pass resumes with a GET-only conflict read.
+      item.conflictReads = (item.conflictReads ?? 0) + 1;
+      if (item.conflictReads < MAX_CONFLICT_READ_ATTEMPTS) {
+        item.nextAttemptAt = Date.now() + calculateConflictReadDelay(item.conflictReads);
+        await updateSyncQueueItem(item);
+        scheduleRetryTimer(item.nextAttemptAt);
+      } else {
+        item.nextAttemptAt = undefined;
+        item.error =
+          'Remote progress stayed unavailable; resolve the conflict manually or retry the sync.';
+        await updateSyncQueueItem(item);
+        processed.add(item.id);
+      }
       logClientEvent({
         level: 'warn',
         traceId,
         spanId,
         event: 'sync.conflict_remote_unavailable',
-        metadata: { itemId: item.id, type: item.type },
+        metadata: { itemId: item.id, type: item.type, conflictReads: item.conflictReads },
       });
-      processed.add(item.id);
     } else if (result.error === 'conflict_requires_manual_resolution') {
       logClientEvent({
         level: 'warn',
@@ -427,6 +455,7 @@ export async function retrySyncItem(id: string): Promise<void> {
   const item = queue.find((i) => i.id === id);
   if (!item) return;
   item.attempts = 0;
+  item.conflictReads = 0;
   item.permanentError = false;
   item.error = undefined;
   item.nextAttemptAt = undefined;

@@ -49,6 +49,11 @@ export interface SyncQueueItem {
   permanentError?: boolean;
   /** Persisted retry deadline (epoch ms); absent on never-failed items. */
   nextAttemptAt?: number;
+  /**
+   * Conflict-read retry counter (issue #1602): tracked separately from
+   * `attempts` so a 409 follow-up GET never consumes the write retry budget.
+   */
+  conflictReads?: number;
 }
 
 export interface ReadingInsightEntry {
