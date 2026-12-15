@@ -34,7 +34,7 @@
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "4.1.12",
     "eslint": "^10.17.0",
-    "fflate": "^0.8.3",
+    "fflate": "^0.8.4",
     "typescript": "^6.0.3",
     "vitest": "4.1.12",
     "wrangler": "^4.173.1"
