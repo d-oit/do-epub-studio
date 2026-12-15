@@ -110,7 +110,7 @@ export async function decryptEntry<T>(
 const PROGRESS_PLAINTEXT = ['id', 'bookId', 'synced'] as const;
 export const ANNOTATION_PLAINTEXT = ['id', 'bookId', 'synced'] as const;
 export const SYNC_QUEUE_PLAINTEXT = ['id', 'createdAt', 'permanentError'] as const;
-const READING_INSIGHT_PLAINTEXT = ['bookId', 'date'] as const;
+const READING_INSIGHT_PLAINTEXT = ['bookId', 'date', 'lastUpdated', 'dirty'] as const;
 const PERMISSION_PLAINTEXT = ['bookId'] as const;
 const BOOK_FILE_PLAINTEXT = ['bookId', 'cachedAt'] as const;
 const CONFLICT_PLAINTEXT = [
@@ -311,7 +311,32 @@ export async function saveReadingInsight(entry: ReadingInsightEntry): Promise<vo
   assertSessionToken(expectedToken);
   const stored = await encryptEntry(entry, READING_INSIGHT_PLAINTEXT);
   assertSessionToken(expectedToken);
-  await db.put('readingInsights', stored);
+  // `dirty` is a plaintext record field so the sync acknowledgement can flip
+  // it without a decrypt/re-encrypt round trip (see markReadingInsightSynced).
+  await db.put('readingInsights', { ...stored, dirty: true });
+}
+
+/**
+ * Flip a day's sync marker to clean after its upload was acknowledged, in a
+ * single readwrite transaction so a concurrent save either lands entirely
+ * before the ack (re-marking the row dirty) or entirely after it — a newer
+ * delta can never be lost. An ack is refused when the row changed since the
+ * uploaded snapshot (different lastUpdated); it stays dirty and the next sync
+ * re-sends it (issue #1604).
+ */
+export async function markReadingInsightSynced(
+  bookId: string,
+  date: string,
+  expectedLastUpdated: number,
+): Promise<void> {
+  const db = await getDB();
+  const tx = db.transaction('readingInsights', 'readwrite');
+  const store = tx.objectStore('readingInsights');
+  const stored = (await store.get([bookId, date])) as Record<string, unknown> | undefined;
+  if (stored && stored.lastUpdated === expectedLastUpdated) {
+    await store.put({ ...stored, dirty: false });
+  }
+  await tx.done;
 }
 
 export async function getReadingInsight(

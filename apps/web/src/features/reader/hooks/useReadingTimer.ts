@@ -2,10 +2,10 @@ import { useEffect, useRef, useCallback } from 'react';
 import { ReadingTimer, computeInsightSummary } from '../../../lib/offline/reading-insights';
 import { useReaderStore } from '../../../stores';
 import { useAuthStore } from '../../../stores/auth';
-import { apiRequest } from '../../../lib/api';
 import { createTraceId, createSpanId } from '@do-epub-studio/shared';
 import { logClientEvent } from '../../../lib/client-logger';
-import { getAllReadingInsights, queueSync, generateMutationId } from '../../../lib/offline';
+import { getReadingInsightsForBook, queueSync, generateMutationId } from '../../../lib/offline';
+import { uploadInsightBuckets } from '../../../lib/offline/insight-sync';
 
 interface InsightSummary {
   totalActiveMinutes: number;
@@ -55,24 +55,13 @@ export function useReadingTimer(bookId: string | null) {
   const syncToServer = useCallback(async () => {
     if (!sessionToken || !bookId) return;
 
-    const entries = await getAllReadingInsights();
-    const bookEntries = entries.filter((e) => e.bookId === bookId);
+    const bookEntries = await getReadingInsightsForBook(bookId);
+    const pending = bookEntries.filter((e) => e.dirty !== false);
 
-    if (bookEntries.length === 0) return;
+    if (pending.length === 0) return;
 
     try {
-      await apiRequest(`/api/books/${bookId}/insights/sync`, {
-        method: 'POST',
-        token: sessionToken,
-        body: JSON.stringify({
-          bookId,
-          buckets: bookEntries.map((e) => ({
-            date: e.date,
-            activeMinutes: e.activeMinutes,
-            activePages: e.activePages,
-          })),
-        }),
-      });
+      await uploadInsightBuckets(bookId, pending, sessionToken);
     } catch (e) {
       const syncError = e instanceof Error ? e : new Error(String(e));
       logClientEvent({
@@ -89,7 +78,7 @@ export function useReadingTimer(bookId: string | null) {
         'reading-insight',
         {
           bookId,
-          buckets: bookEntries.map((e) => ({
+          buckets: pending.map((e) => ({
             date: e.date,
             activeMinutes: e.activeMinutes,
             activePages: e.activePages,
