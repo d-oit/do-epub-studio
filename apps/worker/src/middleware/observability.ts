@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
+import { routePath } from 'hono/route';
 import {
   createRequestContext,
   logRequestEnd,
@@ -14,11 +15,11 @@ export const observabilityMiddleware: MiddlewareHandler = async (c, next) => {
 
   try {
     await next();
-    logRequestEnd(context, c.res.status, { route: c.req.routePath });
+    logRequestEnd(context, c.res.status, { route: routePath(c, -1) });
     withTraceHeaders(c.res, context);
   } catch (error) {
     logRequestError(context, error);
-    logRequestEnd(context, 500, { route: c.req.routePath });
+    logRequestEnd(context, 500, { route: routePath(c, -1) });
     const failure = c.json(
       {
         ok: false,
