@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Context, Next } from 'hono';
 
+vi.mock('hono/route', () => ({
+  routePath: vi.fn(() => '/api/books/:bookId'),
+}));
+
 vi.mock('../lib/observability', () => ({
   createRequestContext: vi.fn((req: Request) => ({
     traceId: 'trace-123',
@@ -18,6 +22,7 @@ vi.mock('../lib/observability', () => ({
   }),
 }));
 
+import { routePath } from 'hono/route';
 import { observabilityMiddleware } from '../middleware/observability';
 import {
   createRequestContext,
@@ -33,8 +38,7 @@ function makeContext(overrides: Record<string, unknown> = {}) {
   const store = new Map<string, unknown>();
   return {
     req: {
-      raw: new Request('https://test.example.com/api/books', { headers }),
-      routePath: '/api/books',
+      raw: new Request('https://test.example.com/api/books/123', { headers }),
     },
     res,
     json: vi.fn((_body: unknown, status = 200) => {
@@ -65,15 +69,16 @@ describe('observabilityMiddleware', () => {
     expect(logRequestStart).toHaveBeenCalled();
   });
 
-  it('calls next() and logs request end on success', async () => {
+  it('calls next() and logs the matched route template on success', async () => {
     const ctx = makeContext();
     await observabilityMiddleware(ctx as unknown as Context, ctx.next as Next);
 
     expect(ctx.next).toHaveBeenCalled();
+    expect(routePath).toHaveBeenCalledWith(ctx, -1);
     expect(logRequestEnd).toHaveBeenCalledWith(
       expect.objectContaining({ traceId: 'trace-123' }),
       200,
-      { route: '/api/books' },
+      { route: '/api/books/:bookId' },
     );
   });
 
@@ -101,7 +106,7 @@ describe('observabilityMiddleware', () => {
     expect(result).toBeInstanceOf(Response);
   });
 
-  it('logs request end with 500 status on error', async () => {
+  it('logs the matched route template with 500 status on error', async () => {
     const next = vi.fn().mockRejectedValue(new Error('fail'));
     const ctx = makeContext({ next });
 
@@ -110,7 +115,7 @@ describe('observabilityMiddleware', () => {
     expect(logRequestEnd).toHaveBeenCalledWith(
       expect.objectContaining({ traceId: 'trace-123' }),
       500,
-      { route: '/api/books' },
+      { route: '/api/books/:bookId' },
     );
   });
 
