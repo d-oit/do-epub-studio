@@ -69,6 +69,7 @@ export async function syncProgress(item: SyncQueueItem): Promise<ProgressSyncRes
  */
 async function fetchRemoteProgressVersion(
   payload: ProgressSyncPayload,
+  itemId: string,
   traceId: string,
   spanId: string,
 ): Promise<
@@ -97,7 +98,7 @@ async function fetchRemoteProgressVersion(
       traceId,
       spanId,
       event: 'sync.item.conflict_remote_unavailable',
-      metadata: { itemId: traceId, type: 'progress' },
+      metadata: { itemId, type: 'progress' },
       error: {
         name: remoteError instanceof Error ? remoteError.name : 'Error',
         message: remoteError instanceof Error ? remoteError.message : 'Unknown error',
@@ -122,7 +123,7 @@ async function fetchRemoteProgressVersion(
       traceId,
       spanId,
       event: 'sync.item.conflict_remote_unavailable',
-      metadata: { itemId: traceId, type: 'progress', reason: 'invalid_remote_progress' },
+      metadata: { itemId, type: 'progress', reason: 'invalid_remote_progress' },
     });
     return { ok: false, error: 'conflict_remote_unavailable' };
   }
@@ -162,7 +163,7 @@ export async function handleProgressConflict(
   const payload = item.payload as ProgressSyncPayload;
   const token = requireSessionToken();
 
-  const outcome = await fetchRemoteProgressVersion(payload, traceId, spanId);
+  const outcome = await fetchRemoteProgressVersion(payload, item.id, traceId, spanId);
   if (!outcome.ok) {
     return { success: false, error: outcome.error };
   }
@@ -172,9 +173,7 @@ export async function handleProgressConflict(
   }
 
   const remoteVersion = outcome.version;
-  const remoteTimestampValue = remoteVersion.updatedAt
-    ? Date.parse(remoteVersion.updatedAt)
-    : NaN;
+  const remoteTimestampValue = remoteVersion.updatedAt ? Date.parse(remoteVersion.updatedAt) : NaN;
   const remoteTimestamp = Number.isFinite(remoteTimestampValue) ? remoteTimestampValue : 0;
 
   const conflict = recordConflict(
