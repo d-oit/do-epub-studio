@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, afterAll } from 'vitest';
-import { IDBFactory } from 'fake-indexeddb';
 import { resetLocalReadingData, getPendingSyncWorkCount } from '../local-reset';
 import { resetIndexedDb } from './reset-idb';
 import { InMemoryCacheStorage } from './mem-cache';
@@ -9,8 +8,6 @@ import { useAuthStore } from '@/stores/auth';
 
 describe('resetLocalReadingData (issue #1615)', () => {
   beforeEach(async () => {
-    // fresh IDB universe per test
-    new IDBFactory();
     useAuthStore.setState({ sessionToken: 'test-token' });
     await resetIndexedDb();
   });

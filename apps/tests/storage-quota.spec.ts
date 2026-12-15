@@ -50,7 +50,7 @@ const EPUB_URL = 'http://127.0.0.1:0/test/storage-test.epub';
 const DISPOSABLE_CACHES = ['images', 'book-content', 'api-responses', 'external-assets'];
 const PROTECTED_CACHES = [
   'workbox-precache-probe',
-  'dl-storage-probe-book',
+  'dl/storage-probe-book',
   'dl-staging/storage-probe/attempt-1',
   'e2e-unknown-cache',
 ];

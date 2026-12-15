@@ -38,6 +38,12 @@ export async function getPendingSyncWorkCount(): Promise<number> {
   }
 }
 
+/** How long a blocked delete waits for the blocker to release the database
+ * before the reset reports `blocked`. IndexedDB provides no way to cancel a
+ * pending delete; without the grace window, a blocker that closes immediately
+ * after the report would still complete the deletion later. */
+const BLOCKED_GRACE_MS = 1500;
+
 function deleteOwnedDatabase(): Promise<{
   deleted: boolean;
   blocked: boolean;
@@ -49,11 +55,12 @@ function deleteOwnedDatabase(): Promise<{
     error: string | null;
   }>();
   let settled = false;
+  let graceTimer: ReturnType<typeof setTimeout> | undefined;
   const finish = (outcome: { deleted: boolean; blocked: boolean; error: string | null }) => {
-    if (!settled) {
-      settled = true;
-      resolve(outcome);
-    }
+    if (settled) return;
+    settled = true;
+    clearTimeout(graceTimer);
+    resolve(outcome);
   };
   try {
     const req = indexedDB.deleteDatabase(OFFLINE_DB_NAME);
@@ -61,10 +68,15 @@ function deleteOwnedDatabase(): Promise<{
     req.onerror = () =>
       finish({ deleted: false, blocked: false, error: 'Database deletion failed' });
     req.onblocked = () => {
-      // Another tab still holds the connection. The delete may complete
-      // later, but the user must close the other tab and retry; report the
-      // blocked state instead of pretending the data was removed.
-      finish({ deleted: false, blocked: true, error: null });
+      // Another tab still holds the connection. Wait a short grace window: a
+      // blocker that releases in time still yields an honest success (the
+      // caches are then swept too). Only after the grace do we report the
+      // blocked state — a late completion after that report leaves owned
+      // cache leftovers to the recovery sweep on next start.
+      graceTimer = setTimeout(
+        () => finish({ deleted: false, blocked: true, error: null }),
+        BLOCKED_GRACE_MS,
+      );
     };
   } catch (error) {
     finish({
