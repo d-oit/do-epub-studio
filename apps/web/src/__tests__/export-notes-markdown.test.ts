@@ -377,6 +377,7 @@ describe('parseNotesMarkdown bounds and stable ids', () => {
     expect(result?.annotations).toHaveLength(1);
     expect(result?.warnings).toHaveLength(1);
     expect(result?.warnings?.[0]).toContain('exceeded 4096');
+    expect(result?.skippedRecords).toBe(1);
   });
 
   it('reports malformed record lines as skipped', () => {
@@ -384,6 +385,7 @@ describe('parseNotesMarkdown bounds and stable ids', () => {
     const result = parseNotesMarkdown(md);
     expect(result?.annotations).toHaveLength(1);
     expect(result?.warnings?.[0]).toContain('malformed');
+    expect(result?.skippedRecords).toBe(1);
   });
 
   it('enforces the record limit and reports the overflow', () => {

@@ -72,4 +72,6 @@ export interface NotesExport {
   bookId: string | null;
   annotations: ExportedAnnotation[];
   warnings?: string[];
+  /** Number of records skipped during parsing (aggregated warnings carry the reasons). */
+  skippedRecords?: number;
 }

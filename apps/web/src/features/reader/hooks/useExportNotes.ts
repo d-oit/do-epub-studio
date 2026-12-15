@@ -268,7 +268,7 @@ export function importNotesFromMarkdown(markdown: string): NotesImportResult {
   return {
     ...entities,
     ok: errors.length === 0,
-    skipped: entities.skipped + (payload.warnings?.length ?? 0),
+    skipped: entities.skipped + (payload.skippedRecords ?? 0),
     errors,
   };
 }

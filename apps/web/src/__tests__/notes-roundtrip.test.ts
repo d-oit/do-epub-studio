@@ -4,6 +4,7 @@ import {
   notesExportToMarkdown,
   importNotesFromMarkdown,
 } from '../features/reader/hooks/useExportNotes';
+import { mergeById } from '../features/reader/lib/merge-annotations';
 import { NOTES_FORMAT_VERSION } from '../features/reader/lib/notes-types';
 
 describe('notes round-trip', () => {
@@ -172,9 +173,8 @@ describe('notes round-trip', () => {
     expect(first.highlights).toHaveLength(150);
 
     const second = importNotesFromMarkdown(md);
-    const deduped = second.highlights.filter(
-      (h) => !first.highlights.some((existing) => existing.id === h.id),
-    );
-    expect(deduped).toHaveLength(0);
+    const merged = mergeById(first.highlights, second.highlights);
+    expect(merged).toHaveLength(150);
+    expect(merged).toEqual(first.highlights);
   });
 });

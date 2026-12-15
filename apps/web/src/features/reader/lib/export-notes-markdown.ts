@@ -208,11 +208,7 @@ function collectHeaderLines(lines: string[]): string[] {
   return headerLines;
 }
 
-function matchHeaderLine(
-  lines: string[],
-  re: RegExp,
-  maxLen: number,
-): RegExpExecArray | null {
+function matchHeaderLine(lines: string[], re: RegExp, maxLen: number): RegExpExecArray | null {
   for (const line of lines) {
     const match = matchBounded(re, line, maxLen);
     if (match) return match;
@@ -310,7 +306,14 @@ export function parseNotesMarkdown(markdown: string): NotesExport | null {
           type: 'highlight',
           id: stableImportId(
             'h',
-            [bookId ?? '', parsed.selectedText, parsed.cfi ?? '', parsed.chapterRef ?? '', parsed.note ?? '', parsed.color],
+            [
+              bookId ?? '',
+              parsed.selectedText,
+              parsed.cfi ?? '',
+              parsed.chapterRef ?? '',
+              parsed.note ?? '',
+              parsed.color,
+            ],
             idCounts,
           ),
           selectedText: parsed.selectedText,
@@ -332,7 +335,13 @@ export function parseNotesMarkdown(markdown: string): NotesExport | null {
           type: 'bookmark',
           id: stableImportId(
             'b',
-            [bookId ?? '', parsed.selectedText, parsed.cfi ?? '', parsed.chapterRef ?? '', parsed.label ?? ''],
+            [
+              bookId ?? '',
+              parsed.selectedText,
+              parsed.cfi ?? '',
+              parsed.chapterRef ?? '',
+              parsed.label ?? '',
+            ],
             idCounts,
           ),
           label: parsed.label,
@@ -394,5 +403,6 @@ export function parseNotesMarkdown(markdown: string): NotesExport | null {
     bookId,
     annotations,
     warnings,
+    skippedRecords: oversizedLines + malformedRecords + overflowRecords,
   };
 }

@@ -3,6 +3,9 @@ import { useShallow } from 'zustand/react/shallow';
 import { useReaderStore } from '../../../stores';
 import { importNotesFromMarkdown, type NotesImportResult } from './useExportNotes';
 import { MAX_NOTES_IMPORT_BYTES } from '../lib/notes-types';
+import { mergeById } from '../lib/merge-annotations';
+
+export { mergeById };
 
 const EMPTY_RESULT: NotesImportResult = {
   ok: false,
@@ -58,16 +61,4 @@ export function useImportNotes(): UseImportNotesReturn {
   );
 
   return { handleImportNotes };
-}
-
-export function mergeById<T extends { id: string }>(existing: T[], incoming: T[]): T[] {
-  const merged = [...existing];
-  const known = new Set(merged.map((item) => item.id));
-  for (const item of incoming) {
-    if (!known.has(item.id)) {
-      merged.push(item);
-      known.add(item.id);
-    }
-  }
-  return merged;
 }
