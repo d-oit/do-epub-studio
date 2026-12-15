@@ -799,7 +799,7 @@ export const it: Record<TranslationKeys, TranslationValue> = {
   'storage.clearError': 'Impossibile svuotare la cache',
   'storage.unsupported': 'Informazioni sulla memoria non disponibili in questo browser',
   'storage.confirmClear':
-    'Questo eliminerà tutti i libri, le annotazioni e i progressi di lettura memorizzati su questo dispositivo. I dati non sincronizzati andranno persi. Sei sicuro?',
+    'Questa azione cancella i file nella cache e le cache di rendering. Libri scaricati, note e progressi di lettura vengono conservati. Sei sicuro?',
   'library.offline.download': 'Scarica per leggere offline',
   'library.offline.downloading': 'Download in corso…',
   'library.offline.ready': 'Disponibile offline',

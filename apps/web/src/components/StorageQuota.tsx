@@ -7,6 +7,7 @@ import {
   requestPersistentStorage,
 } from '../lib/offline/storage-policy';
 import { getOfflineStorageSummary } from '../lib/offline/offline-state';
+import { isDisposableCacheName } from '../lib/offline/ownership';
 
 interface StorageEstimate {
   usage: number;
@@ -94,34 +95,13 @@ export function StorageQuota() {
     setError(null);
     setCleared(false);
     try {
-      // Clear all Cache Storage entries (includes verified offline books;
-      // recovery will reconcile manifests on next start).
+      // Clear only recognized disposable caches (render/image caches and
+      // transient HTTP caches). Offline books, progress, annotations and the
+      // sync queue are never touched by this action; offline copy removal is
+      // the explicit per-book action in the library.
       if ('caches' in window) {
         const keys = await caches.keys();
-        await Promise.all(keys.map((k) => caches.delete(k)));
-      }
-      // Clear all IndexedDB databases (except the auth store)
-      if (indexedDB.databases) {
-        const dbs = await indexedDB.databases();
-        await Promise.all(
-          dbs
-            .filter((db) => db.name && db.name !== 'do-epub-auth')
-            .map((db) => {
-              const dbName = db.name;
-              if (!dbName) {
-                return Promise.resolve();
-              }
-              const { promise, resolve } = Promise.withResolvers<void>();
-              const req = indexedDB.deleteDatabase(dbName);
-              req.onsuccess = () => {
-                resolve();
-              };
-              req.onerror = () => {
-                resolve();
-              };
-              return promise;
-            }),
-        );
+        await Promise.all(keys.filter((k) => isDisposableCacheName(k)).map((k) => caches.delete(k)));
       }
       setCleared(true);
       // Auto-dismiss the cleared message after 3 seconds

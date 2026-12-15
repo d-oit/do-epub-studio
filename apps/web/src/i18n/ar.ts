@@ -810,7 +810,7 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
   'storage.clearError': 'فشل مسح الذاكرة المؤقتة',
   'storage.unsupported': 'معلومات التخزين غير متاحة في هذا المتصفح',
   'storage.confirmClear':
-    'سيؤدي هذا إلى حذف جميع الكتب والتعليقات وتقدم القراءة المخزنة على هذا الجهاز. ستفقد البيانات غير المتزامنة. هل أنت متأكد؟',
+    'يؤدي هذا إلى مسح الملفات المخزنة مؤقتًا وذاكرة العرض المؤقتة. تظل الكتب التي تم تنزيلها والملاحظات وتقدم القراءة محفوظة. هل أنت متأكد؟',
   'library.offline.download': 'تنزيل للقراءة دون اتصال',
   'library.offline.downloading': 'جارٍ التنزيل…',
   'library.offline.ready': 'متاح دون اتصال',

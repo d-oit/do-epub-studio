@@ -798,7 +798,7 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   'storage.clearError': 'Kan cache niet wissen',
   'storage.unsupported': 'Opslaginformatie niet beschikbaar in deze browser',
   'storage.confirmClear':
-    'Dit verwijdert alle gecachte boeken, annotaties en leesvoortgang op dit apparaat. Niet-gesynchroniseerde gegevens gaan verloren. Weet u het zeker?',
+    'Dit wist gecachte bestanden en rendercaches. Gedownloade boeken, notities en de leesvoortgang blijven bewaard. Weet u het zeker?',
   'library.offline.download': 'Downloaden voor offline lezen',
   'library.offline.downloading': 'Bezig met downloaden…',
   'library.offline.ready': 'Offline beschikbaar',

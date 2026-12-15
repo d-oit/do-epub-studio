@@ -801,7 +801,7 @@ export const es: Record<TranslationKeys, TranslationValue> = {
   'storage.clearError': 'Error al vaciar la caché',
   'storage.unsupported': 'La información de almacenamiento no está disponible en este navegador',
   'storage.confirmClear':
-    'Esto eliminará todos los libros, anotaciones y progreso de lectura almacenados en este dispositivo. Se perderán los datos no sincronizados. ¿Estás seguro?',
+    'Esto borra los archivos y cachés de renderizado almacenados. Los libros descargados, las notas y el progreso de lectura se conservan. ¿Está seguro?',
   'library.offline.download': 'Descargar para leer sin conexión',
   'library.offline.downloading': 'Descargando…',
   'library.offline.ready': 'Disponible sin conexión',

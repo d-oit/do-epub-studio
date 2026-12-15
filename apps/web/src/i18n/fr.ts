@@ -911,7 +911,7 @@ export const fr: Record<TranslationKeys, TranslationValue> = {
   'storage.clearError': 'Échec du vidage du cache',
   'storage.unsupported': 'Informations de stockage non disponibles dans ce navigateur',
   'storage.confirmClear':
-    'Cela supprimera tous les livres, annotations et progrès de lecture mis en cache sur cet appareil. Les données non synchronisées seront perdues. Êtes-vous sûr?',
+    'Cela efface les fichiers mis en cache et les caches de rendu. Les livres téléchargés, les notes et la progression de lecture sont conservés. Êtes-vous sûr ?',
   'library.offline.download': 'Télécharger pour la lecture hors ligne',
   'library.offline.downloading': 'Téléchargement…',
   'library.offline.ready': 'Disponible hors ligne',

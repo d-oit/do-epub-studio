@@ -798,7 +798,7 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'storage.clearError': 'キャッシュの消去に失敗しました',
   'storage.unsupported': 'このブラウザではストレージ情報を使用できません',
   'storage.confirmClear':
-    'これにより、このデバイスにキャッシュされたすべての本、注釈、読書進捗が削除されます。未同期のデータは失われます。よろしいですか？',
+    'キャッシュされたファイルとレンダリングキャッシュを削除します。ダウンロードしたブック、メモ、読書進捗は保持されます。よろしいですか？',
   'library.offline.download': 'オフラインで読むためにダウンロード',
   'library.offline.downloading': 'ダウンロード中…',
   'library.offline.ready': 'オフラインで利用可能',

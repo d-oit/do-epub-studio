@@ -82,3 +82,16 @@ export function parseBookCacheName(cacheName: string): string | null {
   const bookId = cacheName.slice(BOOK_PACKAGE_CACHE_PREFIX.length);
   return bookId.length > 0 ? bookId : null;
 }
+
+/**
+ * True for caches the blanket "clear cached data" action may delete without
+ * user-visible loss: derived render caches and transient HTTP caches. Staging
+ * caches are excluded because an active download owns them, and book packages
+ * are excluded because removing an offline copy is an explicit per-book
+ * action (issue #1615).
+ */
+export function isDisposableCacheName(cacheName: string): boolean {
+  if (cacheName.startsWith(STAGING_CACHE_PREFIX)) return false;
+  const tier = tierOfCacheName(cacheName);
+  return tier === TIER_TRANSIENT || tier === TIER_DERIVED;
+}

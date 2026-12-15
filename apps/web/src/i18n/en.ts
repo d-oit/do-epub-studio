@@ -943,7 +943,7 @@ export const en = {
   'storage.clearError': 'Failed to clear cached data',
   'storage.unsupported': 'Storage information is not available in this browser',
   'storage.confirmClear':
-    'This will delete all cached books, annotations, and reading progress stored on this device. Unsynced data will be lost. Are you sure?',
+    'This clears cached files and render caches. Downloaded books, notes, and reading progress are kept. Are you sure?',
   'library.offline.download': 'Download for offline',
   'library.offline.downloading': 'Downloading…',
   'library.offline.ready': 'Available offline',

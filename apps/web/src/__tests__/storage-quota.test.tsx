@@ -188,9 +188,9 @@ describe('StorageQuota', () => {
     });
   });
 
-  it('confirm dialog calls caches.delete for each cache key', async () => {
+  it('confirm dialog calls caches.delete for each disposable cache key', async () => {
     mockEstimate.mockResolvedValue({ usage: 50 * 1024 * 1024, quota: 100 * 1024 * 1024 });
-    mockCacheKeys.mockResolvedValue(['cache-1', 'cache-2']);
+    mockCacheKeys.mockResolvedValue(['external-assets', 'images']);
     mockCacheDelete.mockResolvedValue(true);
 
     render(<StorageQuota />);
@@ -212,8 +212,8 @@ describe('StorageQuota', () => {
 
     await waitFor(() => {
       expect(mockCacheKeys).toHaveBeenCalled();
-      expect(mockCacheDelete).toHaveBeenCalledWith('cache-1');
-      expect(mockCacheDelete).toHaveBeenCalledWith('cache-2');
+      expect(mockCacheDelete).toHaveBeenCalledWith('external-assets');
+      expect(mockCacheDelete).toHaveBeenCalledWith('images');
     });
   });
 
@@ -356,30 +356,18 @@ describe('StorageQuota', () => {
     });
   });
 
-  it('calls indexedDB.databases and deletes non-auth databases', async () => {
-    const mockDatabases = vi
-      .fn()
-      .mockResolvedValue([
-        { name: 'do-epub-books' },
-        { name: 'do-epub-auth' },
-        { name: 'do-epub-annotations' },
-      ]);
-    const mockDeleteDatabase = vi.fn().mockReturnValue({
-      onsuccess: null,
-      onerror: null,
-    });
-    Object.defineProperty(window, 'indexedDB', {
-      value: {
-        ...window.indexedDB,
-        databases: mockDatabases,
-        deleteDatabase: mockDeleteDatabase,
-      },
-      writable: true,
-      configurable: true,
-    });
-
+  it('clears only disposable caches and keeps book packages, staging, and unknown caches', async () => {
     mockEstimate.mockResolvedValue({ usage: 50 * 1024 * 1024, quota: 100 * 1024 * 1024 });
-    mockCacheKeys.mockResolvedValue([]);
+    mockCacheKeys.mockResolvedValue([
+      'external-assets',
+      'images',
+      'api-responses',
+      'workbox-precache-v3',
+      'dl/book-1',
+      'dl-staging/book-1/attempt-1',
+      'random-unknown-cache',
+    ]);
+    mockCacheDelete.mockResolvedValue(true);
 
     render(<StorageQuota />);
 
@@ -397,11 +385,15 @@ describe('StorageQuota', () => {
     fireEvent.click(defined(confirmBtn));
 
     await waitFor(() => {
-      expect(mockDatabases).toHaveBeenCalled();
-      expect(mockDeleteDatabase).toHaveBeenCalledWith('do-epub-books');
-      expect(mockDeleteDatabase).toHaveBeenCalledWith('do-epub-annotations');
-      expect(mockDeleteDatabase).not.toHaveBeenCalledWith('do-epub-auth');
+      expect(mockCacheDelete).toHaveBeenCalledTimes(3);
     });
+    expect(mockCacheDelete).toHaveBeenCalledWith('external-assets');
+    expect(mockCacheDelete).toHaveBeenCalledWith('images');
+    expect(mockCacheDelete).toHaveBeenCalledWith('api-responses');
+    expect(mockCacheDelete).not.toHaveBeenCalledWith('workbox-precache-v3');
+    expect(mockCacheDelete).not.toHaveBeenCalledWith('dl/book-1');
+    expect(mockCacheDelete).not.toHaveBeenCalledWith('dl-staging/book-1/attempt-1');
+    expect(mockCacheDelete).not.toHaveBeenCalledWith('random-unknown-cache');
   });
 
   it('refreshes estimate after clearing', async () => {

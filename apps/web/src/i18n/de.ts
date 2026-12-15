@@ -912,7 +912,7 @@ export const de: Record<TranslationKeys, TranslationValue> = {
   'storage.clearError': 'Cache konnte nicht geleert werden',
   'storage.unsupported': 'Speicherinformationen in diesem Browser nicht verfügbar',
   'storage.confirmClear':
-    'Dies löscht alle zwischengespeicherten Bücher, Anmerkungen und Lesefortschritte auf diesem Gerät. Nicht synchronisierte Daten gehen verloren. Sind Sie sicher?',
+    'Dies löscht zwischengespeicherte Dateien und Render-Caches. Heruntergeladene Bücher, Notizen und der Lesefortschritt bleiben erhalten. Sind Sie sicher?',
   'library.offline.download': 'Download für Offline-Nutzung',
   'library.offline.downloading': 'Wird heruntergeladen…',
   'library.offline.ready': 'Offline verfügbar',

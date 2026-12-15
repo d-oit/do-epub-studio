@@ -760,7 +760,7 @@ export const zh: Record<TranslationKeys, TranslationValue> = {
   'storage.clearError': '清除缓存失败',
   'storage.unsupported': '此浏览器无法使用存储信息',
   'storage.confirmClear':
-    '这将删除此设备上缓存的所有图书、标注和阅读进度。未同步的数据将丢失。确定吗？',
+    '这将清除缓存文件和渲染缓存。已下载的书籍、笔记和阅读进度会保留。确定吗？',
   'library.offline.download': '下载以供离线阅读',
   'library.offline.downloading': '正在下载…',
   'library.offline.ready': '可离线使用',

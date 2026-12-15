@@ -801,7 +801,7 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
   'storage.clearError': 'कैशे साफ़ करने में विफल',
   'storage.unsupported': 'इस ब्राउज़र में स्टोरेज जानकारी उपलब्ध नहीं है',
   'storage.confirmClear':
-    'यह इस उपकरण पर संग्रहीत सभी पुस्तकें, टिप्पणियाँ और पठन प्रगति हटा देगा। सिंक न हुआ डेटा खो जाएगा। क्या आप सुनिश्चित हैं?',
+    'यह कैश की गई फ़ाइलों और रेंडर कैश को साफ़ करता है। डाउनलोड की गई किताबें, नोट्स और पढ़ने की प्रगति सुरक्षित रहती है। क्या आप निश्चित हैं?',
   'library.offline.download': 'ऑफ़लाइन पढ़ने के लिए डाउनलोड करें',
   'library.offline.downloading': 'डाउनलोड हो रहा है…',
   'library.offline.ready': 'ऑफ़लाइन उपलब्ध',

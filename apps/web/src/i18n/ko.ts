@@ -788,7 +788,7 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'storage.clearError': '캐시를 정리할 수 없습니다.',
   'storage.unsupported': '이 브라우저에서 저장공간 정보를 사용할 수 없습니다.',
   'storage.confirmClear':
-    '이 조치에 캐시된 모든 책, 메모 및 읽기 진행 상황이 삭제됩니다. 동기화되지 않은 데이터는 손실됩니다. 확실하십니까?',
+    '캐시된 파일과 렌더링 캐시를 삭제합니다. 다운로드한 책, 메모, 독서 진행 상황은 유지됩니다. 계속하시겠습니까?',
   'library.offline.download': '오프라인 읽기용 다운로드',
   'library.offline.downloading': '다운로드 중…',
   'library.offline.ready': '오프라인에서 사용 가능',

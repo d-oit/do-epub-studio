@@ -799,7 +799,7 @@ export const pt: Record<TranslationKeys, TranslationValue> = {
   'storage.clearError': 'Falha ao limpar o cache',
   'storage.unsupported': 'Informações de armazenamento não disponíveis neste navegador',
   'storage.confirmClear':
-    'Isso excluirá todos os livros, anotações e progresso de leitura armazenados neste dispositivo. Dados não sincronizados serão perdidos. Tem certeza?',
+    'Isso limpa os arquivos e caches de renderização armazenados. Livros baixados, notas e o progresso de leitura são mantidos. Tem certeza?',
   'library.offline.download': 'Baixar para leitura offline',
   'library.offline.downloading': 'Baixando…',
   'library.offline.ready': 'Disponível offline',
