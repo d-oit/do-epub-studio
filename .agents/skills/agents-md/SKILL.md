@@ -72,7 +72,9 @@ readonly MAX_COMMIT_SUBJECT_LENGTH=72
 editing, run `node scripts/harness/select.mjs --changed <path> --explain`,
 read every selected skill, and reselect as paths expand. Load task-mandatory
 skills even when a path profile misses them. The root `AGENTS.md` remains the
-single policy source and must stay within 200 LOC.
+single policy source and must stay within 200 LOC and 14 KiB
+(`MAX_BYTES_AGENTS_MD=14336`, enforced by `scripts/check-agent-sync.mjs`
+against every line — issue #1617).
 
 Use the repo-pinned do-harness v0.11.0 `feedback` and strict `verification`
 sets with `--record`, then require current green evidence and run the full
