@@ -178,7 +178,7 @@ GOAP Phase 1: Decomposition → Execution Plan → Monitor → Report
 
 For complex multi-step tasks requiring coordinated execution, use the **goap-agent** skill after decomposition:
 
-1. Use **task-decomposition** to break down the goal
+1. Apply this guide's decomposition framework (§ Framework) to break down the goal
 2. Use **goap-agent** to plan execution strategy (parallel/sequential/swarm)
 3. Use **triz-analysis** for architectural tasks with trade-offs
 

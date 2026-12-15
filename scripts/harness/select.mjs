@@ -14,7 +14,7 @@
  * Exit codes: 0 ok; 1 verification/plan errors; 2 usage/git errors.
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -211,6 +211,21 @@ function main() {
     fail(err.message, 1);
   }
 
+  // Selected guide bytes, measured once per guide (the skill list is already
+  // a deduplicated union). Missing SKILL.md files report null and are caught
+  // by validate-skills.sh, not here.
+  const guideBytes = {};
+  let guideBytesTotal = 0;
+  for (const skill of plan.selection.skills) {
+    try {
+      const bytes = statSync(resolve(root, '.agents/skills', skill.id, 'SKILL.md')).size;
+      guideBytes[skill.id] = bytes;
+      guideBytesTotal += bytes;
+    } catch {
+      guideBytes[skill.id] = null;
+    }
+  }
+
   let results = [];
   if (opts.run) {
     for (const cmd of plan.commands) {
@@ -232,12 +247,26 @@ function main() {
     if (failed > 0) process.exitCode = 1;
   }
 
-  const evidence = evidenceFromPlan(plan, { root, results, gitHead: getGitHead() });
+  const evidence = evidenceFromPlan(plan, {
+    root,
+    results,
+    gitHead: getGitHead(),
+    guideBytes,
+    guideBytesTotal,
+  });
 
   if (opts.json) {
     process.stdout.write(`${JSON.stringify(evidence, null, 2)}\n`);
   } else {
     process.stdout.write(`${formatText(plan)}\n`);
+    if (Object.keys(guideBytes).length > 0) {
+      process.stdout.write('\nselected guide bytes (UTF-8 SKILL.md sizes):\n');
+      for (const skill of plan.selection.skills) {
+        const bytes = guideBytes[skill.id];
+        process.stdout.write(`  ${skill.id}: ${bytes === null ? 'missing SKILL.md' : bytes}\n`);
+      }
+      process.stdout.write(`  total: ${guideBytesTotal}\n`);
+    }
     if (opts.run) {
       process.stdout.write('\nresults:\n');
       for (const r of results) {

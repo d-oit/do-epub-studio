@@ -59,6 +59,17 @@
         { "id": "pwa-offline-sync", "why": "service worker / cache / offline behavior" },
         { "id": "reader-ui-ux", "why": "responsive layout, OKLCH tokens, i18n, and UX polish" },
         { "id": "vite-bundle-budgets", "why": "Vite 8 chunks, route budgets, and 25 MiB Pages cap" }
+      ],
+      "skillRules": [
+        {
+          "match": ["apps/web/src/lib/offline/**", "apps/web/src/components/StorageQuota.tsx"],
+          "skills": [
+            {
+              "id": "offline-data-integrity",
+              "why": "storage ownership, sync and quota changes"
+            }
+          ]
+        }
       ]
     },
     {
@@ -72,13 +83,29 @@
         "packages/reader-core/src/author-*.ts",
         "apps/web/src/features/author/**",
         "apps/web/src/features/reader/lib/export-*.ts",
-        "apps/web/src/features/reader/hooks/useExport*.ts"
+        "apps/web/src/features/reader/hooks/useExport*.ts",
+        "apps/web/src/features/reader/hooks/useImport*.ts"
       ],
       "sensors": ["typecheck", "lint", "test-unit"],
       "gateChecks": ["typecheck", "lint", "test:coverage"],
       "skills": [
         { "id": "dogfood", "why": "demo journey / end-to-end QA" },
         { "id": "testdata-builders", "why": "seed data and fixture authoring" }
+      ],
+      "skillRules": [
+        {
+          "match": [
+            "apps/web/src/features/reader/lib/export-*.ts",
+            "apps/web/src/features/reader/hooks/useExport*.ts",
+            "apps/web/src/features/reader/hooks/useImport*.ts"
+          ],
+          "skills": [
+            {
+              "id": "offline-data-integrity",
+              "why": "markdown annotation import/export portability and idempotent restore"
+            }
+          ]
+        }
       ]
     },
     {
@@ -142,14 +169,37 @@
         "release-automation"
       ],
       "gateChecks": ["check-loc", "format:check", "llms-drift", "compliance-drift", "gate-parity"],
-      "skills": [
-        { "id": "agents-md", "why": "AGENTS.md and quality-gate policy" },
-        { "id": "skill-creator", "why": "skill authoring / structure / format" },
-        { "id": "harness", "why": "do-harness selection, sensors, and recorded verification" },
-        { "id": "goap-agent", "why": "planning / multi-step change decomposition" },
-        { "id": "code-quality", "why": "fix code smells and surfaced quality findings" },
-        { "id": "codacy", "why": "Codacy reports and static-analysis closure" },
-        { "id": "release-management", "why": "release automation / version governance" }
+      "skills": [],
+      "skillRules": [
+        {
+          "match": "AGENTS.md",
+          "skills": [
+            { "id": "agents-md", "why": "agent policy and quality-gate rules" },
+            { "id": "goap-agent", "why": "mandatory GOAP planning for policy changes" }
+          ]
+        },
+        {
+          "match": ".agents/skills/**",
+          "skills": [{ "id": "skill-creator", "why": "skill authoring / structure / format" }]
+        },
+        {
+          "match": ["do-harness.toml", "scripts/harness/**"],
+          "skills": [{ "id": "harness", "why": "do-harness selection, sensors, and recorded verification" }]
+        },
+        {
+          "match": [
+            ".github/workflows/release*.yml",
+            ".github/workflows/auto-release.yml",
+            "scripts/release/**",
+            "scripts/tests/*release*.bats",
+            "scripts/__tests__/release-*.test.mjs"
+          ],
+          "skills": [{ "id": "release-management", "why": "release automation / version governance" }]
+        },
+        {
+          "match": ".codacy.yml",
+          "skills": [{ "id": "codacy", "why": "Codacy reports and static-analysis closure" }]
+        }
       ]
     },
     {
