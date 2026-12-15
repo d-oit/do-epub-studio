@@ -108,7 +108,7 @@ function main() {
           `profile "${p.id}" gate check "${g}" has no resolver entry in gate-commands.mjs`,
         );
     }
-    for (const skill of p.skills ?? []) {
+    for (const skill of [...(p.skills ?? []), ...ruleSkills(p)]) {
       const id = typeof skill === 'string' ? skill : skill.id;
       if (!existsSync(resolve(skillsDir, id)))
         errors.push(
@@ -125,6 +125,15 @@ function main() {
   }
 
   return finish(errors, opts.json);
+}
+
+/** Skills referenced by a profile's path-scoped `skillRules`. */
+function ruleSkills(profile) {
+  const out = [];
+  for (const rule of profile.skillRules ?? []) {
+    for (const skill of rule.skills ?? []) out.push(skill);
+  }
+  return out;
 }
 
 function finish(errors, asJson) {
