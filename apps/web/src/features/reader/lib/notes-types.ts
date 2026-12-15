@@ -11,6 +11,27 @@ import type { AnnotationLocator } from '@do-epub-studio/shared';
 export const NOTES_FORMAT_VERSION = 1 as const;
 export const NOTES_MIME_TYPE = 'text/markdown' as const;
 
+export const MAX_NOTES_TITLE_LENGTH = 200;
+export const MAX_NOTES_IMPORT_BYTES = 2 * 1024 * 1024;
+
+/**
+ * What the human-readable Markdown format cannot restore on import:
+ *
+ * - Annotation ids are not serialized. Import regenerates stable
+ *   content-derived ids (type + text + locator + book identity), so an
+ *   unchanged re-import deduplicates against earlier imports, but a locally
+ *   edited copy keeps its own edits and the original database id is lost.
+ * - `createdAt`/`updatedAt` are reset to the import time.
+ * - Comment `status` is reset to `open`, `visibility` to `shared`, and
+ *   threading (`parentCommentId`) is lost.
+ * - Comment quotes are truncated to 80 characters at export.
+ *
+ * Markdown files without a `bookId` comment are unbound: import treats them
+ * as book-agnostic and cannot verify the target book. The export deliberately
+ * omits `bookId` so a portable file shared outside the account leaks no
+ * internal identity.
+ */
+
 export interface ExportedAnnotationBase {
   id: string;
   createdAt: string;
@@ -50,4 +71,5 @@ export interface NotesExport {
   bookTitle: string;
   bookId: string | null;
   annotations: ExportedAnnotation[];
+  warnings?: string[];
 }

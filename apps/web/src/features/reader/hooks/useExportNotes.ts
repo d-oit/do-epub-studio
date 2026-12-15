@@ -7,6 +7,7 @@ import { parseNotesMarkdown } from '../lib/export-notes-markdown';
 import {
   NOTES_FORMAT_VERSION,
   NOTES_MIME_TYPE,
+  MAX_NOTES_TITLE_LENGTH,
   type ExportedHighlight,
   type ExportedComment,
   type ExportedBookmark,
@@ -106,8 +107,9 @@ export function buildNotesExport(params: {
 }
 
 export function notesExportToMarkdown(payload: NotesExport): string {
+  const title = (payload.bookTitle || 'Book').slice(0, MAX_NOTES_TITLE_LENGTH);
   const header = [
-    `# ${payload.bookTitle || 'Book'} - Exported Notes`,
+    `# ${title} - Exported Notes`,
     '',
     `<!-- format: ${payload.format} v${payload.version} -->`,
     `<!-- exportedAt: ${payload.exportedAt} -->`,
@@ -262,9 +264,12 @@ export function importNotesFromMarkdown(markdown: string): NotesImportResult {
     };
   }
   const entities = exportedToEntities(payload);
+  const errors = [...entities.errors, ...(payload.warnings ?? [])];
   return {
-    ok: entities.errors.length === 0,
     ...entities,
+    ok: errors.length === 0,
+    skipped: entities.skipped + (payload.warnings?.length ?? 0),
+    errors,
   };
 }
 

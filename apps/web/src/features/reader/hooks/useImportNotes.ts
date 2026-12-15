@@ -2,6 +2,16 @@ import { useCallback } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useReaderStore } from '../../../stores';
 import { importNotesFromMarkdown, type NotesImportResult } from './useExportNotes';
+import { MAX_NOTES_IMPORT_BYTES } from '../lib/notes-types';
+
+const EMPTY_RESULT: NotesImportResult = {
+  ok: false,
+  highlights: [],
+  comments: [],
+  bookmarks: [],
+  skipped: 0,
+  errors: [],
+};
 
 interface UseImportNotesReturn {
   handleImportNotes: (file: File) => Promise<NotesImportResult>;
@@ -21,6 +31,12 @@ export function useImportNotes(): UseImportNotesReturn {
 
   const handleImportNotes = useCallback(
     async (file: File): Promise<NotesImportResult> => {
+      if (file.size > MAX_NOTES_IMPORT_BYTES) {
+        return {
+          ...EMPTY_RESULT,
+          errors: [`Import file exceeds the ${MAX_NOTES_IMPORT_BYTES} byte limit.`],
+        };
+      }
       const text = await file.text();
       const result = importNotesFromMarkdown(text);
       if (
@@ -44,9 +60,14 @@ export function useImportNotes(): UseImportNotesReturn {
   return { handleImportNotes };
 }
 
-function mergeById<T extends { id: string }>(existing: T[], incoming: T[]): T[] {
-  const map = new Map<string, T>();
-  for (const item of existing) map.set(item.id, item);
-  for (const item of incoming) map.set(item.id, item);
-  return Array.from(map.values());
+export function mergeById<T extends { id: string }>(existing: T[], incoming: T[]): T[] {
+  const merged = [...existing];
+  const known = new Set(merged.map((item) => item.id));
+  for (const item of incoming) {
+    if (!known.has(item.id)) {
+      merged.push(item);
+      known.add(item.id);
+    }
+  }
+  return merged;
 }

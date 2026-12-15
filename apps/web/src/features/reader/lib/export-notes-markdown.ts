@@ -1,6 +1,17 @@
 import { matchBounded } from '@do-epub-studio/shared';
 import type { NotesExport, ExportedAnnotation } from './notes-types';
-import { NOTES_FORMAT_VERSION } from './notes-types';
+import { NOTES_FORMAT_VERSION, MAX_NOTES_TITLE_LENGTH } from './notes-types';
+
+const MAX_HEADER_LINES = 16;
+const MAX_METADATA_LINE = 512;
+const MAX_TITLE_LINE = 1024;
+const MAX_RECORDS = 2000;
+const MAX_LINE_LENGTH = 4096;
+
+const FORMAT_LINE_RE = /^<!--\s*format:\s*(do-epub-studio-notes)\s+v(\d+)\s*-->$/;
+const EXPORTED_AT_LINE_RE = /^<!--\s*exportedAt:\s*([^>]+?)\s*-->$/;
+const BOOK_ID_LINE_RE = /^<!--\s*bookId:\s*([^>]+?)\s*-->$/;
+const TITLE_LINE_RE = /^#\s+(.+?)\s+- Exported Notes$/;
 
 function findCfiInBrackets(text: string): string | null {
   const markerIdx = text.indexOf('[epubcfi(');
@@ -187,23 +198,69 @@ function parseCommentLine(line: string, fallbackCfi: string | undefined): Parsed
   };
 }
 
+function collectHeaderLines(lines: string[]): string[] {
+  const headerLines: string[] = [];
+  for (const raw of lines.slice(0, MAX_HEADER_LINES)) {
+    const line = raw.trimEnd();
+    if (line.startsWith('## ')) break;
+    headerLines.push(line);
+  }
+  return headerLines;
+}
+
+function matchHeaderLine(
+  lines: string[],
+  re: RegExp,
+  maxLen: number,
+): RegExpExecArray | null {
+  for (const line of lines) {
+    const match = matchBounded(re, line, maxLen);
+    if (match) return match;
+  }
+  return null;
+}
+
+function fnv1aHex(basis: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < basis.length; i += 1) {
+    hash ^= basis.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+function stableImportId(
+  kind: 'h' | 'b' | 'c',
+  basisParts: string[],
+  counts: Map<string, number>,
+): string {
+  const basis = basisParts.join('\u0000');
+  const count = counts.get(basis) ?? 0;
+  counts.set(basis, count + 1);
+  const digest = fnv1aHex(basis);
+  return count === 0 ? `imported-${kind}-${digest}` : `imported-${kind}-${digest}-${count}`;
+}
+
 export function parseNotesMarkdown(markdown: string): NotesExport | null {
-  const MAX_HEADER = 512;
-  const formatMatch = matchBounded(
-    /<!--\s*format:\s*(do-epub-studio-notes)\s+v(\d+)\s*-->/,
-    markdown,
-    MAX_HEADER,
-  );
+  const warnings: string[] = [];
+  const lines = markdown.split('\n');
+  const headerLines = collectHeaderLines(lines);
+
+  const formatMatch = matchHeaderLine(headerLines, FORMAT_LINE_RE, MAX_METADATA_LINE);
   if (!formatMatch) return null;
   if (formatMatch[2] !== '1') return null;
 
-  const exportedAtMatch = matchBounded(/<!--\s*exportedAt:\s*([^>]+?)\s*-->/, markdown, MAX_HEADER);
-  const bookIdMatch = matchBounded(/<!--\s*bookId:\s*([^>]+?)\s*-->/, markdown, MAX_HEADER);
-  const titleMatch = matchBounded(/^#\s+(.+?)\s+- Exported Notes\s*$/m, markdown, 1024);
+  const exportedAtMatch = matchHeaderLine(headerLines, EXPORTED_AT_LINE_RE, MAX_METADATA_LINE);
+  const bookIdMatch = matchHeaderLine(headerLines, BOOK_ID_LINE_RE, MAX_METADATA_LINE);
+  const titleMatch = matchHeaderLine(headerLines, TITLE_LINE_RE, MAX_TITLE_LINE);
+  const bookId = bookIdMatch?.[1] ?? null;
 
   const annotations: ExportedAnnotation[] = [];
+  const idCounts = new Map<string, number>();
+  let oversizedLines = 0;
+  let malformedRecords = 0;
+  let overflowRecords = 0;
 
-  const lines = markdown.split('\n');
   let inHighlights = false;
   let inBookmarks = false;
   let inComments = false;
@@ -234,9 +291,16 @@ export function parseNotesMarkdown(markdown: string): NotesExport | null {
       continue;
     }
     if (!line.startsWith('- ')) continue;
-    if (line.length > 4096) continue;
+    if (line.length > MAX_LINE_LENGTH) {
+      oversizedLines += 1;
+      continue;
+    }
+    if (annotations.length >= MAX_RECORDS) {
+      overflowRecords += 1;
+      continue;
+    }
 
-    const cfiMatch = matchBounded(/\[(epubcfi\([^)]{1,512}\))\]/, line, 4096);
+    const cfiMatch = matchBounded(/\[(epubcfi\([^)]{1,512}\))\]/, line, MAX_LINE_LENGTH);
     const cfi = cfiMatch?.[1];
 
     if (inHighlights) {
@@ -244,7 +308,11 @@ export function parseNotesMarkdown(markdown: string): NotesExport | null {
       if (parsed) {
         annotations.push({
           type: 'highlight',
-          id: `imported-h-${annotations.length}`,
+          id: stableImportId(
+            'h',
+            [bookId ?? '', parsed.selectedText, parsed.cfi ?? '', parsed.chapterRef ?? '', parsed.note ?? '', parsed.color],
+            idCounts,
+          ),
           selectedText: parsed.selectedText,
           color: parsed.color,
           note: parsed.note,
@@ -254,13 +322,19 @@ export function parseNotesMarkdown(markdown: string): NotesExport | null {
             ? { cfi: parsed.cfi, selectedText: parsed.selectedText, chapterRef: parsed.chapterRef }
             : null,
         });
+      } else {
+        malformedRecords += 1;
       }
     } else if (inBookmarks) {
       const parsed = parseBookmarkLine(line, cfi);
       if (parsed) {
         annotations.push({
           type: 'bookmark',
-          id: `imported-b-${annotations.length}`,
+          id: stableImportId(
+            'b',
+            [bookId ?? '', parsed.selectedText, parsed.cfi ?? '', parsed.chapterRef ?? '', parsed.label ?? ''],
+            idCounts,
+          ),
           label: parsed.label,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -270,13 +344,19 @@ export function parseNotesMarkdown(markdown: string): NotesExport | null {
             chapterRef: parsed.chapterRef,
           },
         });
+      } else {
+        malformedRecords += 1;
       }
     } else if (inComments) {
       const parsed = parseCommentLine(line, cfi);
       if (parsed) {
         annotations.push({
           type: 'comment',
-          id: `imported-c-${annotations.length}`,
+          id: stableImportId(
+            'c',
+            [bookId ?? '', parsed.body, parsed.cfi ?? '', parsed.quote ?? ''],
+            idCounts,
+          ),
           body: parsed.body,
           status: 'open',
           visibility: 'shared',
@@ -286,16 +366,33 @@ export function parseNotesMarkdown(markdown: string): NotesExport | null {
           updatedAt: new Date().toISOString(),
           locator: parsed.cfi ? { cfi: parsed.cfi, selectedText: parsed.quote ?? undefined } : null,
         });
+      } else {
+        malformedRecords += 1;
       }
     }
+  }
+
+  if (oversizedLines > 0) {
+    warnings.push(
+      `${oversizedLines} record line(s) exceeded ${MAX_LINE_LENGTH} characters and were skipped.`,
+    );
+  }
+  if (malformedRecords > 0) {
+    warnings.push(`${malformedRecords} malformed record line(s) were skipped.`);
+  }
+  if (overflowRecords > 0) {
+    warnings.push(
+      `Record limit of ${MAX_RECORDS} reached; ${overflowRecords} record(s) were skipped.`,
+    );
   }
 
   return {
     format: 'do-epub-studio-notes',
     version: NOTES_FORMAT_VERSION,
     exportedAt: exportedAtMatch?.[1] ?? new Date().toISOString(),
-    bookTitle: titleMatch?.[1] ?? 'Imported Book',
-    bookId: bookIdMatch?.[1] ?? null,
+    bookTitle: (titleMatch?.[1] ?? 'Imported Book').slice(0, MAX_NOTES_TITLE_LENGTH),
+    bookId,
     annotations,
+    warnings,
   };
 }

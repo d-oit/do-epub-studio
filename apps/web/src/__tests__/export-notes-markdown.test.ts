@@ -330,3 +330,141 @@ describe('parseNotesMarkdown', () => {
     expect(parseNotesMarkdown(md)).toBeNull();
   });
 });
+
+describe('parseNotesMarkdown bounds and stable ids', () => {
+  const minimal = '<!-- format: do-epub-studio-notes v1 -->\n## Comments\n- first';
+
+  it('parses documents at and beyond the 512-byte metadata bound', () => {
+    for (const size of [512, 513, 2048]) {
+      const result = parseNotesMarkdown(minimal.padEnd(size, 'x'));
+      expect(result).not.toBeNull();
+      expect(result?.annotations).toHaveLength(1);
+    }
+  });
+
+  it('parses a multi-kilobyte export', () => {
+    const lines = [header(), '## Comments', ''];
+    for (let i = 0; i < 500; i += 1) {
+      lines.push(`- Comment number ${i} [epubcfi(/6/4!/4/2/${i}:0)] — "quote ${i}"`);
+    }
+    const md = lines.join('\n');
+    expect(md.length).toBeGreaterThan(20_000);
+    const result = parseNotesMarkdown(md);
+    expect(result?.annotations).toHaveLength(500);
+  });
+
+  it('parses Unicode selected text and notes', () => {
+    const md = [
+      header(),
+      '## Highlights',
+      '',
+      '- "总结 émotions 📚" [epubcfi(/6/4!/4/2/1:0)] (#ff0000) — 日本語のメモ',
+      '',
+    ].join('\n');
+    const result = parseNotesMarkdown(md);
+    const h = defined(result?.annotations[0]);
+    if (h.type === 'highlight') {
+      expect(h.selectedText).toBe('总结 émotions 📚');
+      expect(h.note).toBe('日本語のメモ');
+    }
+  });
+
+  it('reports oversized record lines as skipped', () => {
+    const md = [header(), '## Comments', '', `- ${'x'.repeat(5000)}`, '- valid comment', ''].join(
+      '\n',
+    );
+    const result = parseNotesMarkdown(md);
+    expect(result?.annotations).toHaveLength(1);
+    expect(result?.warnings).toHaveLength(1);
+    expect(result?.warnings?.[0]).toContain('exceeded 4096');
+  });
+
+  it('reports malformed record lines as skipped', () => {
+    const md = [header(), '## Bookmarks', '', '- ""', '- valid bookmark', ''].join('\n');
+    const result = parseNotesMarkdown(md);
+    expect(result?.annotations).toHaveLength(1);
+    expect(result?.warnings?.[0]).toContain('malformed');
+  });
+
+  it('enforces the record limit and reports the overflow', () => {
+    const lines = [header(), '## Comments', ''];
+    for (let i = 0; i < 2050; i += 1) lines.push(`- Comment ${i}`);
+    const result = parseNotesMarkdown(lines.join('\n'));
+    expect(result?.annotations).toHaveLength(2000);
+    expect(result?.warnings?.[0]).toContain('Record limit of 2000');
+    expect(result?.warnings?.[0]).toContain('50');
+  });
+
+  it('rejects a format comment that appears only in the body', () => {
+    const md = [
+      '# Book - Exported Notes',
+      '',
+      '## Comments',
+      '',
+      '<!-- format: do-epub-studio-notes v1 -->',
+      '- real content',
+      '',
+    ].join('\n');
+    expect(parseNotesMarkdown(md)).toBeNull();
+  });
+
+  it('rejects a format comment embedded in a longer header line', () => {
+    const md = [
+      `${'preamble '.repeat(60)}<!-- format: do-epub-studio-notes v1 -->`,
+      '## Comments',
+      '- first',
+    ].join('\n');
+    expect(parseNotesMarkdown(md)).toBeNull();
+  });
+
+  it('returns null for empty input', () => {
+    expect(parseNotesMarkdown('')).toBeNull();
+  });
+
+  it('derives stable ids from content instead of position', () => {
+    const first = parseNotesMarkdown(minimal);
+    const second = parseNotesMarkdown(
+      '<!-- format: do-epub-studio-notes v1 -->\n## Comments\n- second',
+    );
+    const again = parseNotesMarkdown(minimal);
+    expect(first?.annotations[0]?.id).not.toBe(second?.annotations[0]?.id);
+    expect(again?.annotations[0]?.id).toBe(first?.annotations[0]?.id);
+  });
+
+  it('gives identical quotes in different chapters distinct ids', () => {
+    const md = [
+      header(),
+      '## Comments',
+      '',
+      '- same text [epubcfi(/6/4!/4/2/1:0)]',
+      '- same text [epubcfi(/6/4!/4/2/2:0)]',
+      '',
+    ].join('\n');
+    const result = parseNotesMarkdown(md);
+    expect(result?.annotations).toHaveLength(2);
+    expect(result?.annotations[0]?.id).not.toBe(result?.annotations[1]?.id);
+  });
+
+  it('disambiguates exact duplicate records with an ordinal suffix', () => {
+    const md = [header(), '## Comments', '', '- same text', '- same text', ''].join('\n');
+    const result = parseNotesMarkdown(md);
+    expect(result?.annotations).toHaveLength(2);
+    const [first, second] = result?.annotations ?? [];
+    expect(first?.id).not.toBe(second?.id);
+    expect(second?.id).toBe(`${first?.id}-1`);
+  });
+
+  it('keeps ids stable when sections are reordered', () => {
+    const comments = '- a comment [epubcfi(/6/4!/4/2/3:0)]';
+    const highlights = '- "a highlight" [epubcfi(/6/4!/4/2/1:0)] (#ff0000)';
+    const forward = parseNotesMarkdown(
+      [header(), '## Highlights', '', highlights, '', '## Comments', '', comments, ''].join('\n'),
+    );
+    const reversed = parseNotesMarkdown(
+      [header(), '## Comments', '', comments, '', '## Highlights', '', highlights, ''].join('\n'),
+    );
+    const forwardIds = forward?.annotations.map((a) => a.id).sort();
+    const reversedIds = reversed?.annotations.map((a) => a.id).sort();
+    expect(reversedIds).toEqual(forwardIds);
+  });
+});
