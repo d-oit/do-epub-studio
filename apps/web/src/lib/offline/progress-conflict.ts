@@ -2,6 +2,7 @@ import { apiRequest } from '../api';
 import { recordConflict, ConflictType, flushConflictWrites } from './conflict-resolution';
 import type { SyncQueueItem } from './db';
 import { requireSessionToken } from './session';
+import { useAuthStore } from '../../stores/auth';
 import { logClientEvent } from '../client-logger';
 
 /** Outcome of one sync-queue item attempt (owned here so the progress
@@ -61,46 +62,48 @@ export async function syncProgress(item: SyncQueueItem): Promise<ProgressSyncRes
 }
 
 /**
- * Resolve a progress 409 by reading and durably preserving both exact versions.
- * Revision conflicts always require a user choice; timestamps never decide
- * which position wins.
+ * Read the remote progress version for a 409 conflict. The read never
+ * mutates local data: unavailable remote state and invalid responses are
+ * reported for retry, and 401/403 map through normal session and permission
+ * handling instead of escaping the caller's error classification.
  */
-export async function handleProgressConflict(
-  item: SyncQueueItem,
+async function fetchRemoteProgressVersion(
+  payload: ProgressSyncPayload,
   traceId: string,
   spanId: string,
-): Promise<SyncResult> {
-  const payload = item.payload as ProgressSyncPayload;
-
+): Promise<
+  | { ok: true; version: RemoteProgressVersion }
+  | { ok: false; error: 'session_expired' | 'permission_revoked' | 'conflict_remote_unavailable' }
+> {
+  const token = requireSessionToken();
   let remoteData: RemoteProgressResponse | undefined;
   try {
-    // The progress route is behind `readerAuth`, so the conflict read needs
-    // the session token; without it the server answers 401 and the conflict
-    // can never be resolved against the remote version.
     remoteData = await apiRequest<RemoteProgressResponse>(`/api/books/${payload.bookId}/progress`, {
-      token: requireSessionToken(),
+      token,
     });
   } catch (remoteError) {
-    if (
-      typeof remoteError === 'object' &&
-      remoteError !== null &&
-      'status' in remoteError &&
-      remoteError.status === 401
-    ) {
-      throw remoteError;
+    const status =
+      typeof remoteError === 'object' && remoteError !== null && 'status' in remoteError
+        ? (remoteError as { status?: number }).status
+        : undefined;
+    if (status === 401) {
+      return { ok: false, error: 'session_expired' };
+    }
+    if (status === 403) {
+      return { ok: false, error: 'permission_revoked' };
     }
     logClientEvent({
       level: 'warn',
       traceId,
       spanId,
       event: 'sync.item.conflict_remote_unavailable',
-      metadata: { itemId: item.id, type: item.type },
+      metadata: { itemId: traceId, type: 'progress' },
       error: {
         name: remoteError instanceof Error ? remoteError.name : 'Error',
         message: remoteError instanceof Error ? remoteError.message : 'Unknown error',
       },
     });
-    return { success: false, error: 'conflict_remote_unavailable' };
+    return { ok: false, error: 'conflict_remote_unavailable' };
   }
 
   const remoteRevision = remoteData?.revision;
@@ -119,9 +122,9 @@ export async function handleProgressConflict(
       traceId,
       spanId,
       event: 'sync.item.conflict_remote_unavailable',
-      metadata: { itemId: item.id, type: item.type, reason: 'invalid_remote_progress' },
+      metadata: { itemId: traceId, type: 'progress', reason: 'invalid_remote_progress' },
     });
-    return { success: false, error: 'conflict_remote_unavailable' };
+    return { ok: false, error: 'conflict_remote_unavailable' };
   }
 
   const locator = remoteData.locator;
@@ -132,15 +135,47 @@ export async function handleProgressConflict(
     typeof locator.cfi === 'string'
       ? locator.cfi
       : '';
-  const remoteTimestampValue = remoteData.updatedAt ? Date.parse(remoteData.updatedAt) : NaN;
-  const remoteTimestamp = Number.isFinite(remoteTimestampValue) ? remoteTimestampValue : 0;
-  const remoteVersion: RemoteProgressVersion = {
-    bookId: payload.bookId,
-    cfi: remoteCfi,
-    percentage: remotePercentage,
-    revision: remoteRevision,
-    updatedAt: remoteData.updatedAt ?? null,
+  return {
+    ok: true,
+    version: {
+      bookId: payload.bookId,
+      cfi: remoteCfi,
+      percentage: remotePercentage,
+      revision: remoteRevision,
+      updatedAt: remoteData.updatedAt ?? null,
+    },
   };
+}
+
+/**
+ * Resolve a progress 409 by reading and durably preserving both exact versions.
+ * Revision conflicts always require a user choice; timestamps never decide
+ * which position wins. Safe to call repeatedly for the same queued item: it
+ * only reads remote state, so a resumed conflict read never resends the
+ * conflicting PUT.
+ */
+export async function handleProgressConflict(
+  item: SyncQueueItem,
+  traceId: string,
+  spanId: string,
+): Promise<SyncResult> {
+  const payload = item.payload as ProgressSyncPayload;
+  const token = requireSessionToken();
+
+  const outcome = await fetchRemoteProgressVersion(payload, traceId, spanId);
+  if (!outcome.ok) {
+    return { success: false, error: outcome.error };
+  }
+
+  if (useAuthStore.getState().sessionToken !== token) {
+    return { success: false, error: 'session_expired' };
+  }
+
+  const remoteVersion = outcome.version;
+  const remoteTimestampValue = remoteVersion.updatedAt
+    ? Date.parse(remoteVersion.updatedAt)
+    : NaN;
+  const remoteTimestamp = Number.isFinite(remoteTimestampValue) ? remoteTimestampValue : 0;
 
   const conflict = recordConflict(
     ConflictType.ProgressUpdate,

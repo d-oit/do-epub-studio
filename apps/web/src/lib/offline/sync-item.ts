@@ -89,6 +89,11 @@ export async function syncItem(
     let annotationResult: AnnotationCreateResult | undefined;
     let progressResult: ProgressSyncResult | undefined;
     if (item.type === 'progress') {
+      if ((item.conflictReads ?? 0) > 0) {
+        // Resumed conflict read (issue #1602): the conflicting PUT already
+        // happened; only re-read remote state, never resend the write.
+        return await handleProgressConflict(item, traceId, spanId);
+      }
       progressResult = await syncProgress(item);
     } else if (item.type === 'annotation') {
       annotationResult = await syncAnnotation(item);
