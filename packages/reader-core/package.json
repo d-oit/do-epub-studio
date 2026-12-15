@@ -7,6 +7,7 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./qualification": "./src/ai/qualification.ts",
     "./author-content": "./src/author-content.ts",
     "./author-styles": "./src/author-styles.ts",
     "./epub-draft": "./src/epub-draft.ts",

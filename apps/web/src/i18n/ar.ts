@@ -478,6 +478,11 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
   'asst.cloudConsentOff': 'المعالجة السحابية متوقفة',
   'asst.cloudNotQualified': 'لا يوجد مزوّد سحابي مؤهّل بعد — الإرسال معطّل.',
   'asst.dispatch': 'فحص المقاطع',
+  'asst.cloudConsentModalTitle': 'تأكيد المساعدة السحابية',
+  'asst.cloudConsentModalBody':
+    'التأكيد يسمح للإرسال التحريري بإرسال نص المقاطع التي تختارها إلى مزود السحابة المؤهل الذي لا يحتفظ بالبيانات. لا يُرسل النص إلا عندما تبدأ فحصًا سحابيًا صراحةً، ولا يُستخدم أبدًا للتدريب، وتبقى المساعدة السحابية متوقفة حتى تؤكد هنا. ينطبق هذا على هذا الكتاب فقط.',
+  'asst.cloudConsentModalConfirm': 'السماح بالمساعدة السحابية',
+  'asst.cloudConsentModalCancel': 'إلغاء',
   'asst.rejected': 'رُفض لعدم وجود دليل',
   'asst.staleCitation': 'تغيّر المصدر منذ الاستشهاد',
   'asst.unknownReference': 'مرجع غير معروف',

@@ -591,6 +591,11 @@ export const fr: Record<TranslationKeys, TranslationValue> = {
   'asst.cloudConsentOff': 'Le traitement cloud est désactivé',
   'asst.cloudNotQualified': 'Aucun fournisseur cloud qualifié — envoi désactivé.',
   'asst.dispatch': 'Vérifier des passages',
+  'asst.cloudConsentModalTitle': 'Confirmer l’assistance cloud',
+  'asst.cloudConsentModalBody':
+    'Confirmer autorise l’envoi éditorial à transmettre le texte des extraits que vous sélectionnez au fournisseur cloud qualifié sans conservation. Le texte n’est envoyé que lorsque vous lancez explicitement une vérification cloud, n’est jamais utilisé pour l’entraînement, et l’assistance cloud reste désactivée tant que vous n’avez pas confirmé ici. Cela ne s’applique qu’à ce livre.',
+  'asst.cloudConsentModalConfirm': 'Autoriser l’assistance cloud',
+  'asst.cloudConsentModalCancel': 'Annuler',
   'asst.rejected': 'Rejeté faute de preuve',
   'asst.staleCitation': 'La source a changé depuis la citation',
   'asst.unknownReference': 'Référence inconnue',

@@ -481,6 +481,11 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   'asst.cloudConsentOff': 'Cloudverwerking staat uit',
   'asst.cloudNotQualified': 'Nog geen gekwalificeerde cloudaanbieder — verzenden uitgeschakeld.',
   'asst.dispatch': 'Passages controleren',
+  'asst.cloudConsentModalTitle': 'Cloudassistentie bevestigen',
+  'asst.cloudConsentModalBody':
+    'Met bevestigen staat u redactionele verzending toe om de tekst van de door u geselecteerde passages naar de gekwalificeerde cloudprovider zonder opslag te sturen. Tekst wordt alleen verzonden wanneer u expliciet een cloudcontrole start, wordt nooit voor training gebruikt, en cloudassistentie blijft uit totdat u hier bevestigt. Dit geldt alleen voor dit boek.',
+  'asst.cloudConsentModalConfirm': 'Cloudassistentie toestaan',
+  'asst.cloudConsentModalCancel': 'Annuleren',
   'asst.rejected': 'Afgewezen als onvoldoende onderbouwd',
   'asst.staleCitation': 'Bron is gewijzigd sinds de citatie',
   'asst.unknownReference': 'Onbekende referentie',

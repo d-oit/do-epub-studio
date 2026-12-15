@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Modal } from '@do-epub-studio/ui';
 import { useTranslation } from '../../hooks/useTranslation';
 import type { TranslationKeys } from '../../i18n/en';
 import { useAuthStore } from '../../stores/auth';
@@ -58,6 +59,7 @@ export function AssistancePanel({ bookId }: AssistancePanelProps): React.JSX.Ele
   const [consent, setConsent] = useState<{ allowed: boolean; cloudQualified: boolean } | null>(
     null,
   );
+  const [consentModalOpen, setConsentModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [engineLoad, setEngineLoad] = useState<ModelLoadState | null>(null);
@@ -125,12 +127,36 @@ export function AssistancePanel({ bookId }: AssistancePanelProps): React.JSX.Ele
     void review.run(engines, EDITORIAL_PLUGIN_CATEGORIES);
   };
 
+  /**
+   * Enabling cloud assistance always routes through the confirmation modal
+   * (issue #1546): the checkbox alone never sends consent, so nothing can be
+   * recorded — let alone dispatched — without the explicit modal acknowledgment.
+   * Revoking consent is a direct, single action.
+   */
   const toggleConsent = async () => {
-    if (!consent || !token) return;
+    if (!consent || !token || saving) return;
+    if (!consent.allowed) {
+      setConsentModalOpen(true);
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
-      setConsent(await setAssistanceConsent(bookId, !consent.allowed, token));
+      setConsent(await setAssistanceConsent(bookId, false, token));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const confirmCloudConsent = async () => {
+    if (!token || saving) return;
+    setConsentModalOpen(false);
+    setSaving(true);
+    setError(null);
+    try {
+      setConsent(await setAssistanceConsent(bookId, true, token));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -375,6 +401,30 @@ export function AssistancePanel({ bookId }: AssistancePanelProps): React.JSX.Ele
           <p className="mt-1 text-xs text-foreground-muted">{cloud.notes}</p>
         )}
       </div>
+
+      <Modal
+        isOpen={consentModalOpen}
+        onClose={() => setConsentModalOpen(false)}
+        title={t('asst.cloudConsentModalTitle')}
+      >
+        <p className="text-sm text-foreground-muted">{t('asst.cloudConsentModalBody')}</p>
+        <div className="mt-4 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setConsentModalOpen(false)}
+            className="rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-background-secondary"
+          >
+            {t('asst.cloudConsentModalCancel')}
+          </button>
+          <button
+            type="button"
+            onClick={() => void confirmCloudConsent()}
+            className="rounded-lg bg-accent px-3 py-1.5 text-sm text-white"
+          >
+            {t('asst.cloudConsentModalConfirm')}
+          </button>
+        </div>
+      </Modal>
     </section>
   );
 }

@@ -193,3 +193,24 @@ export const AssistanceConsentSchema = z.object({
 });
 
 export type AssistanceConsent = z.infer<typeof AssistanceConsentSchema>;
+
+/**
+ * Per-dispatch confirmation for cloud editorial assistance (issue #1546).
+ *
+ * `consentConfirmed` is the explicit per-dispatch acknowledgment from the
+ * consent modal — the stored book-level flag alone cannot authorize a send.
+ * The optional passages are bounded here so the request budget is enforced
+ * before any handler logic runs.
+ */
+export const ASSISTANCE_MAX_PASSAGE_CHARS = 4_000;
+export const ASSISTANCE_MAX_PASSAGES = 20;
+
+export const AssistanceDispatchSchema = z.object({
+  consentConfirmed: z.literal(true),
+  passages: z
+    .array(z.string().max(ASSISTANCE_MAX_PASSAGE_CHARS))
+    .max(ASSISTANCE_MAX_PASSAGES)
+    .optional(),
+});
+
+export type AssistanceDispatch = z.infer<typeof AssistanceDispatchSchema>;

@@ -480,6 +480,11 @@ export const es: Record<TranslationKeys, TranslationValue> = {
   'asst.cloudConsentOff': 'El procesamiento en la nube está desactivado',
   'asst.cloudNotQualified': 'Aún no hay proveedor de nube cualificado: el envío está desactivado.',
   'asst.dispatch': 'Comprobar pasajes',
+  'asst.cloudConsentModalTitle': 'Confirmar asistencia en la nube',
+  'asst.cloudConsentModalBody':
+    'Confirmar permite que el envío editorial envíe el texto de los pasajes que selecciones al proveedor de nube cualificado sin retención. El texto solo se envía cuando inicias expresamente una verificación en la nube, nunca se usa para entrenamiento, y la asistencia en la nube permanece desactivada hasta que confirmes aquí. Se aplica solo a este libro.',
+  'asst.cloudConsentModalConfirm': 'Permitir asistencia en la nube',
+  'asst.cloudConsentModalCancel': 'Cancelar',
   'asst.rejected': 'Rechazado por no estar respaldado',
   'asst.staleCitation': 'La fuente cambió desde la cita',
   'asst.unknownReference': 'Referencia desconocida',

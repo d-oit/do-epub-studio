@@ -140,9 +140,8 @@ describe('AssistancePanel (Wave 4, synthetic fixtures for consent/UI paths)', ()
     expect(screen.queryByRole('button', { name: 'asst.dispatch' })).not.toBeInTheDocument();
   });
 
-  it('keeps dispatch disabled even after consent is granted', async () => {
+  it('requires the confirmation modal before recording consent (issue #1546)', async () => {
     vi.mocked(fetchAssistanceConsent).mockResolvedValue({ allowed: false, cloudQualified: false });
-    // The server still reports cloudQualified false; consent cannot imply it.
     vi.mocked(setAssistanceConsent).mockResolvedValue({ allowed: true, cloudQualified: false });
 
     render(
@@ -153,12 +152,35 @@ describe('AssistancePanel (Wave 4, synthetic fixtures for consent/UI paths)', ()
 
     fireEvent.click(await screen.findByRole('checkbox'));
 
+    // The checkbox alone must never record consent: no network call until the
+    // modal is explicitly confirmed.
+    expect(vi.mocked(setAssistanceConsent)).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'asst.cloudConsentModalConfirm' }));
+
     await waitFor(() => {
       expect(vi.mocked(setAssistanceConsent)).toHaveBeenCalledWith('book-1', true, 'token');
     });
     expect(await screen.findByRole('checkbox')).toBeChecked();
     expect(screen.getByText('asst.cloudNotQualified')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'asst.dispatch' })).not.toBeInTheDocument();
+  });
+
+  it('cancelling the consent modal records nothing and stays off', async () => {
+    vi.mocked(fetchAssistanceConsent).mockResolvedValue({ allowed: false, cloudQualified: false });
+
+    render(
+      <MemoryRouter>
+        <AssistancePanel bookId="book-1" />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(await screen.findByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'asst.cloudConsentModalCancel' }));
+
+    expect(vi.mocked(setAssistanceConsent)).not.toHaveBeenCalled();
+    expect(await screen.findByRole('checkbox')).not.toBeChecked();
+    expect(await screen.findByText('asst.cloudConsentOff')).toBeInTheDocument();
   });
 
   it('prepares the story/logic engine via a labelled download with visible progress', async () => {

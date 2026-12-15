@@ -474,6 +474,11 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
   'asst.cloudConsentOff': 'क्लाउड प्रसंस्करण बंद है',
   'asst.cloudNotQualified': 'अभी कोई योग्य क्लाउड प्रदाता नहीं — भेजना बंद है।',
   'asst.dispatch': 'अंश जाँचें',
+  'asst.cloudConsentModalTitle': 'क्लाउड सहायता की पुष्टि करें',
+  'asst.cloudConsentModalBody':
+    'पुष्टि करने पर संपादकीय डिस्पैच आपके चुने हुए अंशों का पाठ योग्य शून्य-प्रतिधारण क्लाउड प्रदाता को भेज सकता है। पाठ केवल तब भेजा जाता है जब आप स्पष्ट रूप से क्लाउड जाँच चलाते हैं, प्रशिक्षण के लिए कभी उपयोग नहीं होता, और यहाँ पुष्टि करने तक क्लाउड सहायता बंद रहती है। यह केवल इस पुस्तक पर लागू होता है।',
+  'asst.cloudConsentModalConfirm': 'क्लाउड सहायता की अनुमति दें',
+  'asst.cloudConsentModalCancel': 'रद्द करें',
   'asst.rejected': 'प्रमाण-रहित होने पर अस्वीकृत',
   'asst.staleCitation': 'उद्धरण के बाद स्रोत बदला',
   'asst.unknownReference': 'अज्ञात संदर्भ',

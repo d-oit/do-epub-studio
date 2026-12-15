@@ -475,6 +475,11 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'asst.cloudNotQualified':
     '아직 자격을 갖춘 클라우드 제공자가 없습니다 — 전송이 비활성화되었습니다.',
   'asst.dispatch': '구절 확인',
+  'asst.cloudConsentModalTitle': '클라우드 지원 확인',
+  'asst.cloudConsentModalBody':
+    '확인하면 선택한 구절의 텍스트를 보존하지 않기로 한 인증된 클라우드 공급자에게 보내 편집 지원을 받을 수 있습니다. 텍스트는 클라우드 검사를 명시적으로 실행할 때만 전송되며, 학습에는 절대 사용되지 않고, 여기서 확인하기 전까지 클라우드 지원은 꺼져 있습니다. 이 책에만 적용됩니다.',
+  'asst.cloudConsentModalConfirm': '클라우드 지원 허용',
+  'asst.cloudConsentModalCancel': '취소',
   'asst.rejected': '근거 없음으로 거부',
   'asst.staleCitation': '인용 후 원고가 변경됨',
   'asst.unknownReference': '알 수 없는 참조',
