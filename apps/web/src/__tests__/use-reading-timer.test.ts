@@ -62,7 +62,7 @@ vi.mock('../lib/api', () => ({
 }));
 
 vi.mock('../lib/offline', () => ({
-  getAllReadingInsights: vi
+  getReadingInsightsForBook: vi
     .fn()
     .mockResolvedValue([
       { bookId: 'book-1', date: '2026-06-24', activeMinutes: 5, activePages: 2 },
@@ -84,7 +84,7 @@ vi.mock('@do-epub-studio/shared', () => ({
 
 import { useReadingTimer } from '../features/reader/hooks/useReadingTimer';
 import { apiRequest } from '../lib/api';
-import { getAllReadingInsights } from '../lib/offline';
+import { getReadingInsightsForBook } from '../lib/offline';
 import { computeInsightSummary, ReadingTimer } from '../lib/offline/reading-insights';
 describe('useReadingTimer', () => {
   beforeEach(() => {
@@ -206,46 +206,43 @@ describe('useReadingTimer', () => {
     );
   });
 
-  it('syncToServer filters entries by bookId', async () => {
+  it('syncToServer queries the indexed book lookup', async () => {
     vi.mocked(apiRequest).mockResolvedValue({ ok: true });
-    vi.mocked(getAllReadingInsights).mockResolvedValue([
+    vi.mocked(getReadingInsightsForBook).mockResolvedValue([
       {
         bookId: 'book-1',
         date: '2026-06-24',
         activeMinutes: 5,
         activePages: 2,
-        lastUpdated: Date.now(),
-      },
-      {
-        bookId: 'other-book',
-        date: '2026-06-24',
-        activeMinutes: 3,
-        activePages: 1,
-        lastUpdated: Date.now(),
+        lastUpdated: 1,
+        dirty: true,
       },
     ]);
     const { result } = renderHook(() => useReadingTimer('book-1'));
     await act(async () => {
       await result.current.syncToServer();
     });
+    expect(getReadingInsightsForBook).toHaveBeenCalledWith('book-1');
     const callArgs = vi.mocked(apiRequest).mock.calls[0] as [string, { body: string }];
     const callBody = JSON.parse(callArgs[1].body);
-    expect(callBody.buckets).toHaveLength(1);
-    expect(callBody.buckets[0]).toEqual({
-      date: '2026-06-24',
-      activeMinutes: 5,
-      activePages: 2,
-    });
+    expect(callBody.buckets).toEqual([
+      {
+        date: '2026-06-24',
+        activeMinutes: 5,
+        activePages: 2,
+      },
+    ]);
   });
 
-  it('syncToServer skips when no entries for book', async () => {
-    vi.mocked(getAllReadingInsights).mockResolvedValue([
+  it('syncToServer skips already-synced entries', async () => {
+    vi.mocked(getReadingInsightsForBook).mockResolvedValue([
       {
-        bookId: 'other-book',
+        bookId: 'book-1',
         date: '2026-06-24',
-        activeMinutes: 3,
-        activePages: 1,
-        lastUpdated: Date.now(),
+        activeMinutes: 5,
+        activePages: 2,
+        lastUpdated: 1,
+        dirty: false,
       },
     ]);
     const { result } = renderHook(() => useReadingTimer('book-1'));

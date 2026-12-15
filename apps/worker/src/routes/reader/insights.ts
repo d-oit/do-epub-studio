@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import type { Env } from '../../lib/env';
 import type { AuthContext } from '../../auth/middleware';
-import { queryAll, execute } from '../../db/client';
+import { queryAll, transaction } from '../../db/client';
 import { ReadingInsightSyncSchema } from '@do-epub-studio/schema';
 import { readerAuth } from '../../middleware/auth';
 import { assertBookAccess } from '../../lib/tenant-isolation';
@@ -89,22 +89,33 @@ insightsRouter.post(
       throw new ForbiddenError('Access denied');
     }
 
-    try {
-      for (const bucket of body.buckets) {
-        const id = crypto.randomUUID();
-        const now = new Date().toISOString();
+    const now = new Date().toISOString();
 
-        await execute(
-          c.env,
-          `INSERT INTO reading_insights (id, book_id, user_email, bucket_date, active_minutes, active_pages, created_at, updated_at)
+    try {
+      // One batched round-trip per sync; rows are independent upserts, so a
+      // partial failure leaves earlier statements committed and the client
+      // replays idempotently.
+      await transaction(
+        c.env,
+        body.buckets.map((bucket) => ({
+          sql: `INSERT INTO reading_insights (id, book_id, user_email, bucket_date, active_minutes, active_pages, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(book_id, user_email, bucket_date) DO UPDATE SET
            active_minutes = MAX(reading_insights.active_minutes, excluded.active_minutes),
            active_pages = MAX(reading_insights.active_pages, excluded.active_pages),
            updated_at = excluded.updated_at`,
-          [id, bookId, auth.email, bucket.date, bucket.activeMinutes, bucket.activePages, now, now],
-        );
-      }
+          args: [
+            crypto.randomUUID(),
+            bookId,
+            auth.email,
+            bucket.date,
+            bucket.activeMinutes,
+            bucket.activePages,
+            now,
+            now,
+          ],
+        })),
+      );
 
       return c.json({ ok: true });
     } catch (e) {

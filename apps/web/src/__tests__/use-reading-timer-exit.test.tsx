@@ -30,6 +30,9 @@ vi.mock('../lib/offline', () => ({
   getAllReadingInsights: vi.fn(() =>
     Promise.resolve([...insightStore.values()].map((e) => ({ ...e }))),
   ),
+  getReadingInsightsForBook: vi.fn((bookId: string) =>
+    Promise.resolve([...insightStore.values()].filter((e) => e.bookId === bookId)),
+  ),
   queueSync: vi.fn().mockResolvedValue(undefined),
   generateMutationId: vi.fn().mockReturnValue('mut-1'),
 }));
@@ -153,7 +156,7 @@ describe('reader insight exit sequencing', () => {
     unmount();
     await waitFor(() => expect(insightStore.size).toBe(1));
 
-    expect(saveReadingInsight).toHaveBeenCalledTimes(1);
+    expect(saveReadingInsight).toHaveBeenCalledTimes(2);
     const entry = [...insightStore.values()][0];
     expect(entry?.activePages).toBe(2);
     await waitFor(() => expect(apiRequest).toHaveBeenCalled());

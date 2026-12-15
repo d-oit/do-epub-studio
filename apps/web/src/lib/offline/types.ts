@@ -62,6 +62,11 @@ export interface ReadingInsightEntry {
   activeMinutes: number;
   activePages: number;
   lastUpdated: number;
+  /**
+   * Absent on rows whose upload state is unknown (legacy rows are treated as
+   * pending once); `false` once an uploaded snapshot was acknowledged.
+   */
+  dirty?: boolean;
   /** Cumulative active minutes per chapter (href -> minutes). Optional; absent for pre-feature entries. */
   chapterMinutes?: Record<string, number>;
   /** Word count per chapter read (href -> words). Optional; absent for pre-feature entries. */

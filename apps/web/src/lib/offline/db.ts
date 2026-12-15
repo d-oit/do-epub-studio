@@ -311,7 +311,7 @@ export async function saveReadingInsight(entry: ReadingInsightEntry): Promise<vo
   assertSessionToken(expectedToken);
   const stored = await encryptEntry(entry, READING_INSIGHT_PLAINTEXT);
   assertSessionToken(expectedToken);
-  await db.put('readingInsights', stored);
+  await db.put('readingInsights', { ...stored, dirty: true });
 }
 
 export async function getReadingInsight(
