@@ -941,9 +941,22 @@ export const en = {
   'storage.clearing': 'Clearing...',
   'storage.cleared': 'Cached data cleared successfully',
   'storage.clearError': 'Failed to clear cached data',
+  'storage.clearPartial': 'Some cached data could not be cleared',
+  'storage.resetButton': 'Reset local reading data',
+  'storage.resetTitle': 'Reset local reading data',
+  'storage.resetConfirm':
+    'This permanently deletes all annotations, reading progress, unsynced changes ({pending}) and downloaded books on this device. This cannot be undone. Are you sure?',
+  'storage.resetDone': 'Local reading data has been reset',
+  'storage.resetPartial': 'Reset finished, but some cached files could not be removed',
+  'storage.resetBlocked':
+    'Another open tab is blocking the reset. Close other tabs of this app and try again.',
+  'storage.resetError': 'Failed to reset local reading data',
+  'storage.resetting': 'Resetting...',
+  'storage.resetHint':
+    'Deletes annotations, progress and offline books on this device. Disposable caches can be cleared separately.',
   'storage.unsupported': 'Storage information is not available in this browser',
   'storage.confirmClear':
-    'This will delete all cached books, annotations, and reading progress stored on this device. Unsynced data will be lost. Are you sure?',
+    'This clears disposable cached data such as rendered pages and temporary files. Downloaded books, annotations and reading progress are kept. Are you sure?',
   'library.offline.download': 'Download for offline',
   'library.offline.downloading': 'Downloading…',
   'library.offline.ready': 'Available offline',

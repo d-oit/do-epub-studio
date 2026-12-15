@@ -2,7 +2,7 @@
 
 The comp-led branch of [new-work.md](new-work.md) step 6. Both paths and step 7 of new-work.md still apply.
 
-### Comp-led: the comp is a measured contract
+## Comp-led: the comp is a measured contract
 
 When an approved comp exists, it is a spatial contract, not a mood board: only the user can downgrade its authority, in explicit words. Models systematically believe their HTML, CSS, and SVG recreation of an image succeeded when it did not, so the build runs as a state machine on disk whose gates measure the screen against the comp instead of asking you to remember it. Start it once, and let it tell you what is next:
 

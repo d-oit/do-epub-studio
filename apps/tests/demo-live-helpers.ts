@@ -9,8 +9,6 @@ import { type Page, expect } from '@playwright/test';
 // system under test.
 // ---------------------------------------------------------------------------
 
-export const DEMO_LIVE_URL = process.env.E2E_LIVE_URL || 'https://do-epub-studio.onrender.com';
-
 export const DEMO_BOOK_SLUG = 'demo';
 
 /**

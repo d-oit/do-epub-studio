@@ -7,6 +7,8 @@ import {
   requestPersistentStorage,
 } from '../lib/offline/storage-policy';
 import { getOfflineStorageSummary } from '../lib/offline/offline-state';
+import { clearDisposableCaches } from '../lib/offline/cache-cleanup';
+import { getPendingSyncWorkCount, resetLocalReadingData } from '../lib/offline/local-reset';
 
 interface StorageEstimate {
   usage: number;
@@ -30,7 +32,11 @@ const EMPTY_SUMMARY: OfflineSummary = { bookCount: 0, readyCount: 0, totalBytes:
 /**
  * Storage quota panel using the Storage API (issue #1485).
  * Shows usage/quota with a progress bar, persistent-storage status, an offline
- * book summary, and a "clear cache" action.
+ * book summary, and two distinct actions (issue #1615):
+ * - "Clear cached data" removes only recognized disposable caches and never
+ *   touches downloaded books or user data;
+ * - "Reset local reading data" is a separate, explicitly confirmed wipe of
+ *   app-owned local data (annotations, progress, sync queue, offline books).
  */
 export function StorageQuota() {
   const { t } = useTranslation();
@@ -39,7 +45,15 @@ export function StorageQuota() {
   const [isClearing, setIsClearing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cleared, setCleared] = useState(false);
+  const [clearPartial, setClearPartial] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [pendingWork, setPendingWork] = useState(0);
+  const [isResetting, setIsResetting] = useState(false);
+  const [resetDone, setResetDone] = useState(false);
+  const [resetPartial, setResetPartial] = useState(false);
+  const [resetBlocked, setResetBlocked] = useState(false);
+  const [resetError, setResetError] = useState(false);
   const [persistStatus, setPersistStatus] = useState<PersistentStatus>({
     supported: false,
     persisted: false,
@@ -49,6 +63,7 @@ export function StorageQuota() {
   const [summary, setSummary] = useState<OfflineSummary>(EMPTY_SUMMARY);
 
   const clearTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const refresh = useCallback(async () => {
     setIsLoading(true);
     setError(null);
@@ -76,6 +91,7 @@ export function StorageQuota() {
     void refresh();
     return () => {
       clearTimeout(clearTimerRef.current);
+      clearTimeout(resetTimerRef.current);
     };
   }, [refresh]);
 
@@ -89,47 +105,28 @@ export function StorageQuota() {
     }
   }, []);
 
+  const flashMessage = (
+    timer: ReturnType<typeof setTimeout> | undefined,
+    setter: (value: false) => void,
+  ): ReturnType<typeof setTimeout> => {
+    clearTimeout(timer);
+    return setTimeout(() => setter(false), 3000);
+  };
+
+  /** Primary action: disposable caches only — books and user data survive. */
   const executeClear = useCallback(async () => {
     setIsClearing(true);
     setError(null);
     setCleared(false);
+    setClearPartial(false);
     try {
-      // Clear all Cache Storage entries (includes verified offline books;
-      // recovery will reconcile manifests on next start).
-      if ('caches' in window) {
-        const keys = await caches.keys();
-        await Promise.all(keys.map((k) => caches.delete(k)));
+      const result = await clearDisposableCaches();
+      if (result.failed.length > 0) {
+        setClearPartial(true);
+      } else {
+        setCleared(true);
+        clearTimerRef.current = flashMessage(clearTimerRef.current, setCleared);
       }
-      // Clear all IndexedDB databases (except the auth store)
-      if (indexedDB.databases) {
-        const dbs = await indexedDB.databases();
-        await Promise.all(
-          dbs
-            .filter((db) => db.name && db.name !== 'do-epub-auth')
-            .map((db) => {
-              const dbName = db.name;
-              if (!dbName) {
-                return Promise.resolve();
-              }
-              const { promise, resolve } = Promise.withResolvers<void>();
-              const req = indexedDB.deleteDatabase(dbName);
-              req.onsuccess = () => {
-                resolve();
-              };
-              req.onerror = () => {
-                resolve();
-              };
-              return promise;
-            }),
-        );
-      }
-      setCleared(true);
-      // Auto-dismiss the cleared message after 3 seconds
-      clearTimeout(clearTimerRef.current);
-      clearTimerRef.current = setTimeout(() => {
-        setCleared(false);
-      }, 3000);
-      // Refresh estimate after clearing
       await refresh();
     } catch {
       setError(t('storage.clearError'));
@@ -138,6 +135,32 @@ export function StorageQuota() {
     }
   }, [refresh, t]);
 
+  const executeReset = useCallback(async () => {
+    setIsResetting(true);
+    setResetDone(false);
+    setResetPartial(false);
+    setResetBlocked(false);
+    setResetError(false);
+    try {
+      const result = await resetLocalReadingData();
+      if (result.blocked) {
+        setResetBlocked(true);
+      } else if (result.dbError !== null) {
+        setResetError(true);
+      } else if (result.failedCaches.length > 0) {
+        setResetPartial(true);
+      } else {
+        setResetDone(true);
+        resetTimerRef.current = flashMessage(resetTimerRef.current, setResetDone);
+      }
+      await refresh();
+    } catch {
+      setResetError(true);
+    } finally {
+      setIsResetting(false);
+    }
+  }, [refresh]);
+
   const handleClearClick = useCallback(() => {
     setShowConfirm(true);
   }, []);
@@ -145,6 +168,19 @@ export function StorageQuota() {
     setShowConfirm(false);
     void executeClear();
   }, [executeClear]);
+
+  const handleResetClick = useCallback(async () => {
+    setResetDone(false);
+    setResetBlocked(false);
+    setResetError(false);
+    setResetPartial(false);
+    setPendingWork(await getPendingSyncWorkCount());
+    setShowResetConfirm(true);
+  }, []);
+  const handleConfirmReset = useCallback(() => {
+    setShowResetConfirm(false);
+    void executeReset();
+  }, [executeReset]);
 
   const usagePercent =
     estimate && estimate.quota > 0 ? Math.min(100, (estimate.usage / estimate.quota) * 100) : 0;
@@ -286,25 +322,66 @@ export function StorageQuota() {
             )}
           </div>
 
-          {cleared && (
-            <p className="mt-3 text-xs text-semantic-success flex items-center gap-1.5">
-              <svg
-                className="w-4 h-4 shrink-0"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M5 13l4 4L19 7"
-                />
-              </svg>
-              {t('storage.cleared')}
-            </p>
-          )}
+          <div aria-live="polite">
+            {cleared && (
+              <p className="mt-3 text-xs text-semantic-success flex items-center gap-1.5">
+                <svg
+                  className="w-4 h-4 shrink-0"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M5 13l4 4L19 7"
+                  />
+                </svg>
+                {t('storage.cleared')}
+              </p>
+            )}
+            {clearPartial && (
+              <p role="status" className="mt-3 text-xs text-semantic-warning">
+                {t('storage.clearPartial')}
+              </p>
+            )}
+            {resetDone && (
+              <p className="mt-3 text-xs text-semantic-success flex items-center gap-1.5">
+                <svg
+                  className="w-4 h-4 shrink-0"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M5 13l4 4L19 7"
+                  />
+                </svg>
+                {t('storage.resetDone')}
+              </p>
+            )}
+            {resetPartial && (
+              <p role="status" className="mt-3 text-xs text-semantic-warning">
+                {t('storage.resetPartial')}
+              </p>
+            )}
+            {resetBlocked && (
+              <p role="status" className="mt-3 text-xs text-semantic-warning">
+                {t('storage.resetBlocked')}
+              </p>
+            )}
+            {resetError && (
+              <p role="status" className="mt-3 text-xs text-semantic-error">
+                {t('storage.resetError')}
+              </p>
+            )}
+          </div>
 
           <button
             type="button"
@@ -314,6 +391,19 @@ export function StorageQuota() {
           >
             {isClearing ? t('storage.clearing') : t('storage.clearButton')}
           </button>
+
+          {/* Destructive reset — visually separated from the cache cleanup. */}
+          <div className="mt-3 border-t border-border pt-3">
+            <button
+              type="button"
+              onClick={() => void handleResetClick()}
+              disabled={isResetting || isClearing}
+              className="w-full px-4 py-2 text-sm font-medium rounded-lg border border-semantic-error/40 text-semantic-error hover:bg-semantic-error/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus-visible:ring-2 focus-visible:ring-semantic-error outline-none"
+            >
+              {isResetting ? t('storage.resetting') : t('storage.resetButton')}
+            </button>
+            <p className="mt-1.5 text-xs text-foreground-muted">{t('storage.resetHint')}</p>
+          </div>
 
           <ConfirmDialog
             isOpen={showConfirm}
@@ -325,6 +415,18 @@ export function StorageQuota() {
             onConfirm={handleConfirmClear}
             onCancel={() => {
               setShowConfirm(false);
+            }}
+          />
+          <ConfirmDialog
+            isOpen={showResetConfirm}
+            title={t('storage.resetTitle')}
+            description={t('storage.resetConfirm', { pending: String(pendingWork) })}
+            variant="danger"
+            confirmLabel={t('storage.resetButton')}
+            cancelLabel={t('annotation.cancel')}
+            onConfirm={handleConfirmReset}
+            onCancel={() => {
+              setShowResetConfirm(false);
             }}
           />
         </>
