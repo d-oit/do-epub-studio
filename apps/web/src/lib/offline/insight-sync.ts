@@ -1,5 +1,5 @@
 import { apiRequest } from '../api';
-import { getReadingInsight, saveReadingInsight } from './db';
+import { markReadingInsightSynced } from './db';
 
 /**
  * Upload pending reading-day buckets (issue #1604).
@@ -17,17 +17,14 @@ export const INSIGHT_SYNC_BATCH_SIZE = 100;
  * walk the batches instead of materializing every request up front.
  */
 export function chunkInsightBatches<T>(entries: T[], batchSize: number): T[][] {
+  if (!Number.isInteger(batchSize) || batchSize < 1) {
+    throw new Error(`batchSize must be a positive integer (got ${batchSize})`);
+  }
   const batches: T[][] = [];
   for (let i = 0; i < entries.length; i += batchSize) {
     batches.push(entries.slice(i, i + batchSize));
   }
   return batches;
-}
-
-async function acknowledgeSynced(bookId: string, date: string, lastUpdated: number): Promise<void> {
-  const current = await getReadingInsight(bookId, date);
-  if (!current || current.lastUpdated !== lastUpdated) return;
-  await saveReadingInsight({ ...current, dirty: false });
 }
 
 export async function uploadInsightBuckets(
@@ -49,7 +46,7 @@ export async function uploadInsightBuckets(
       }),
     });
     for (const entry of batch) {
-      await acknowledgeSynced(bookId, entry.date, entry.lastUpdated);
+      await markReadingInsightSynced(bookId, entry.date, entry.lastUpdated);
     }
   }
 }

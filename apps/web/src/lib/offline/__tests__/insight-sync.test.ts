@@ -18,4 +18,10 @@ describe('chunkInsightBatches', () => {
   it('keeps empty input empty', () => {
     expect(chunkInsightBatches([], 100)).toEqual([]);
   });
+
+  it('rejects a non-positive batch size instead of looping forever', () => {
+    expect(() => chunkInsightBatches([{ date: '1' }], 0)).toThrow('batchSize');
+    expect(() => chunkInsightBatches([{ date: '1' }], -1)).toThrow('batchSize');
+    expect(() => chunkInsightBatches([{ date: '1' }], 1.5)).toThrow('batchSize');
+  });
 });

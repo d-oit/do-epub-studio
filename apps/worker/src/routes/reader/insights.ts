@@ -92,9 +92,9 @@ insightsRouter.post(
     const now = new Date().toISOString();
 
     try {
-      // One batched round-trip per sync; rows are independent upserts, so a
-      // partial failure leaves earlier statements committed and the client
-      // replays idempotently.
+      // One batched round-trip per sync. D1 batched statements run in a single
+      // transaction: either every upsert commits or none does, and the client
+      // replay is idempotent (MAX merge), so a failed batch is simply re-sent.
       await transaction(
         c.env,
         body.buckets.map((bucket) => ({

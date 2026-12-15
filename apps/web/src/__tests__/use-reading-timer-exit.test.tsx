@@ -4,7 +4,7 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 import { useReadingTimer } from '../features/reader/hooks/useReadingTimer';
 import { useFlushInsightsOnExit } from '../features/reader/hooks/useInsightFlushes';
 import { apiRequest } from '../lib/api';
-import { saveReadingInsight } from '../lib/offline/db';
+import { saveReadingInsight, markReadingInsightSynced } from '../lib/offline/db';
 
 // In-memory db mock: the storage write is fully controlled per test so the
 // deferred-save sequencing between the exit flush and the server sync can be
@@ -18,6 +18,7 @@ vi.mock('../lib/offline/db', () => ({
     insightStore.set(`${entry.bookId}:${entry.date}`, { ...entry });
     return Promise.resolve();
   }),
+  markReadingInsightSynced: vi.fn(() => Promise.resolve()),
   getReadingInsight: vi.fn((bookId: string, date: string) =>
     Promise.resolve(insightStore.get(`${bookId}:${date}`)),
   ),
@@ -156,7 +157,8 @@ describe('reader insight exit sequencing', () => {
     unmount();
     await waitFor(() => expect(insightStore.size).toBe(1));
 
-    expect(saveReadingInsight).toHaveBeenCalledTimes(2);
+    expect(saveReadingInsight).toHaveBeenCalledTimes(1);
+    expect(markReadingInsightSynced).toHaveBeenCalledTimes(1);
     const entry = [...insightStore.values()][0];
     expect(entry?.activePages).toBe(2);
     await waitFor(() => expect(apiRequest).toHaveBeenCalled());
