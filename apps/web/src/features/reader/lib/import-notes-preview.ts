@@ -72,6 +72,12 @@ export interface ImportPreview {
 export interface ImportPreviewParams {
   parsed: NotesExport;
   currentBookId: string;
+  /**
+   * Portable identity of the current book (`deterministicUuid('book:<id>')`).
+   * Files exported since #1619 carry this identity instead of the raw book
+   * id, so it — not `currentBookId` — is the primary comparison basis.
+   */
+  currentBookIdentity: string | null;
   highlights: Highlight[];
   comments: Comment[];
   bookmarks: Bookmark[];
@@ -176,10 +182,29 @@ function hasPermission(
  * `applicable` may be applied.
  */
 export function buildImportPreview(params: ImportPreviewParams): ImportPreview {
-  const { parsed, currentBookId, highlights, comments, bookmarks, permissions } = params;
+  const {
+    parsed,
+    currentBookId,
+    currentBookIdentity,
+    highlights,
+    comments,
+    bookmarks,
+    permissions,
+  } = params;
 
+  // Files exported since #1619 carry a `bookIdentity` UUID (never the raw
+  // book id); when present it is authoritative. Files without one are legacy
+  // and still match on the raw `bookId`.
   const bookIdStatus =
-    parsed.bookId == null ? 'unknown' : parsed.bookId === currentBookId ? 'match' : 'mismatch';
+    parsed.bookIdentity != null
+      ? parsed.bookIdentity === currentBookIdentity
+        ? 'match'
+        : 'mismatch'
+      : parsed.bookId == null
+        ? 'unknown'
+        : parsed.bookId === currentBookId
+          ? 'match'
+          : 'mismatch';
 
   const counts: ImportPreviewCounts = {
     total: parsed.annotations.length,

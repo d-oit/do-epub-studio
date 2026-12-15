@@ -48,6 +48,13 @@ export interface NotesExport {
   version: typeof NOTES_FORMAT_VERSION;
   exportedAt: string;
   bookTitle: string;
+  /** Raw internal book id — present only in legacy exports; never written by current exports. */
   bookId: string | null;
+  /**
+   * Privacy-aware portable book identity (one-way UUID v5 of the book id,
+   * issue #1619). Lets an import verify the file belongs to the current book
+   * without leaking the raw id; null classifies the file as unbound.
+   */
+  bookIdentity?: string | null;
   annotations: ExportedAnnotation[];
 }

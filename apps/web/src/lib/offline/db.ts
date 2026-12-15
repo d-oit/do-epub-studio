@@ -362,17 +362,6 @@ export async function getReadingInsightsForBook(bookId: string): Promise<Reading
   return decrypted.filter((e): e is ReadingInsightEntry => e !== null);
 }
 
-export async function getAllReadingInsights(): Promise<ReadingInsightEntry[]> {
-  const db = await getDB();
-  const all = await db.getAll('readingInsights');
-  const decrypted = await Promise.all(
-    (all as Record<string, unknown>[]).map((e) =>
-      decryptEntry<ReadingInsightEntry>(e, READING_INSIGHT_PLAINTEXT),
-    ),
-  );
-  return decrypted.filter((e): e is ReadingInsightEntry => e !== null);
-}
-
 /**
  * Persist the full pending-conflicts set. The `conflicts` store mirrors the
  * in-memory Map, so this reconciles (clear + put): resolve/dismiss purges are

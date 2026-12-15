@@ -9,6 +9,7 @@ import {
 } from '../lib/import-notes-preview';
 import { persistAnnotationCreation } from '../../../lib/offline';
 import type { AnnotationEntry } from '../../../lib/offline';
+import { deterministicUuid } from '../../../lib/portability/identity';
 import type { NotesExport } from '../lib/notes-types';
 
 /**
@@ -43,12 +44,15 @@ export interface ImportConfirmResult {
   failures: ImportConfirmFailure[];
 }
 
-function previewParamsFromLiveState(parsed: NotesExport, currentBookId: string) {
+async function previewParamsFromLiveState(parsed: NotesExport, currentBookId: string) {
   const state = useReaderStore.getState();
   const capabilities = useAuthStore.getState().capabilities;
   return {
     parsed,
     currentBookId,
+    // Same portable identity the exporter writes (issue #1619): the file
+    // binds to this book without exposing the raw id.
+    currentBookIdentity: await deterministicUuid(`book:${currentBookId}`),
     highlights: state.highlights,
     comments: state.comments,
     bookmarks: state.bookmarks,
@@ -131,7 +135,7 @@ export function useImportNotes(): {
     if (after.bookId !== bookId || after.sessionToken !== sessionToken) {
       return { ok: false, reason: 'stale', errors: [] };
     }
-    const parsed = parseNotesMarkdownResult(text);
+    const parsed = await parseNotesMarkdownResult(text);
     if (!parsed.ok) {
       return { ok: false, reason: parsed.reason, errors: [] };
     }
@@ -139,7 +143,7 @@ export function useImportNotes(): {
       return { ok: false, reason: 'empty', errors: [] };
     }
     const preview = buildImportPreview({
-      ...previewParamsFromLiveState(parsed.export, bookId),
+      ...(await previewParamsFromLiveState(parsed.export, bookId)),
       parsed: parsed.export,
     });
     return { ok: true, preview, parsed: parsed.export };
@@ -156,7 +160,7 @@ export function useImportNotes(): {
     // Re-check live state immediately before applying: the preview may be
     // outdated if the user edited, navigated, or the session moved.
     const fresh = buildImportPreview({
-      ...previewParamsFromLiveState(parsed, bookId),
+      ...(await previewParamsFromLiveState(parsed, bookId)),
       parsed,
     });
     if (fresh.bookIdStatus === 'mismatch') {

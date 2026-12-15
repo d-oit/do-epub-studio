@@ -75,6 +75,7 @@ function build(parsed: NotesExport, overrides: Record<string, unknown> = {}) {
   return buildImportPreview({
     parsed,
     currentBookId: 'book-1',
+    currentBookIdentity: 'identity-book-1',
     ...emptyExisting,
     permissions: allPermissions,
     ...overrides,
@@ -101,6 +102,26 @@ describe('buildImportPreview (issue #1620)', () => {
     const preview = build(exportWith([highlight()], null));
     expect(preview.bookIdStatus).toBe('unknown');
     expect(preview.requiresExplicitMapping).toBe(true);
+  });
+
+  it('matches new-format files by portable bookIdentity without a raw bookId (#1619)', () => {
+    const parsed = { ...exportWith([highlight()], null), bookIdentity: 'identity-book-1' };
+    const preview = build(parsed);
+    expect(preview.bookIdStatus).toBe('match');
+    expect(preview.applicable).toHaveLength(1);
+  });
+
+  it('matches by bookIdentity even when the raw bookId differs (#1619 privacy)', () => {
+    const parsed = { ...exportWith([highlight()], 'raw-id-leak'), bookIdentity: 'identity-book-1' };
+    const preview = build(parsed);
+    expect(preview.bookIdStatus).toBe('match');
+  });
+
+  it('rejects when bookIdentity names a different book', () => {
+    const parsed = { ...exportWith([highlight()], 'book-1'), bookIdentity: 'identity-book-2' };
+    const preview = build(parsed);
+    expect(preview.bookIdStatus).toBe('mismatch');
+    expect(preview.counts.rejected).toBe(1);
   });
 
   it('marks identical records unchanged and keeps them out of the apply set', () => {

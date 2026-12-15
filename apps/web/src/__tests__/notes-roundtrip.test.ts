@@ -11,6 +11,7 @@ describe('notes round-trip', () => {
     const payload = buildNotesExport({
       bookTitle: 'Test Book',
       bookId: 'b1',
+      bookIdentity: 'identity-uuid-1',
       highlights: [
         {
           id: 'h1',
@@ -68,10 +69,11 @@ describe('notes round-trip', () => {
     expect(md).toContain('## Comments');
   });
 
-  it('round-trips a payload via markdown', () => {
+  it('round-trips a payload via markdown', async () => {
     const payload = buildNotesExport({
       bookTitle: 'Test Book',
       bookId: 'b1',
+      bookIdentity: 'identity-uuid-1',
       highlights: [
         {
           id: 'h1',
@@ -116,7 +118,7 @@ describe('notes round-trip', () => {
     });
 
     const md = notesExportToMarkdown(payload);
-    const imported = importNotesFromMarkdown(md);
+    const imported = await importNotesFromMarkdown(md);
 
     expect(imported.ok).toBe(true);
     expect(imported.errors).toEqual([]);
@@ -132,17 +134,17 @@ describe('notes round-trip', () => {
     expect(imported.bookmarks[0]?.locator.chapterRef).toBe('ch2.xhtml');
   });
 
-  it('returns an error for unrecognized format', () => {
-    const result = importNotesFromMarkdown('# Some random markdown\n\nJust text.\n');
+  it('returns an error for unrecognized format', async () => {
+    const result = await importNotesFromMarkdown('# Some random markdown\n\nJust text.\n');
     expect(result.ok).toBe(false);
     expect(result.errors[0]).toContain('Unrecognized notes format');
   });
 
-  it('skips bookmark without locator', () => {
+  it('skips bookmark without locator', async () => {
     const malformed = ['<!-- format: do-epub-studio-notes v1 -->', '## Bookmarks', '- ', ''].join(
       '\n',
     );
-    const result = importNotesFromMarkdown(malformed);
+    const result = await importNotesFromMarkdown(malformed);
     expect(result.bookmarks).toHaveLength(0);
   });
 });
