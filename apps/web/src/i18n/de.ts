@@ -910,9 +910,23 @@ export const de: Record<TranslationKeys, TranslationValue> = {
   'storage.clearing': 'Wird geleert...',
   'storage.cleared': 'Cache erfolgreich geleert',
   'storage.clearError': 'Cache konnte nicht geleert werden',
+  'storage.clearPartial': 'Einige zwischengespeicherte Daten konnten nicht gelöscht werden',
+  'storage.resetButton': 'Lokale Lesedaten zurücksetzen',
+  'storage.resetTitle': 'Lokale Lesedaten zurücksetzen',
+  'storage.resetConfirm':
+    'Dies löscht endgültig alle Anmerkungen, Lesefortschritte, nicht synchronisierten Änderungen ({pending}) und heruntergeladenen Bücher auf diesem Gerät. Dies kann nicht rückgängig gemacht werden. Sind Sie sicher?',
+  'storage.resetDone': 'Lokale Lesedaten wurden zurückgesetzt',
+  'storage.resetPartial':
+    'Zurücksetzen abgeschlossen, aber einige zwischengespeicherte Dateien konnten nicht entfernt werden',
+  'storage.resetBlocked':
+    'Ein anderer geöffneter Tab blockiert das Zurücksetzen. Schließen Sie andere Tabs dieser App und versuchen Sie es erneut.',
+  'storage.resetError': 'Lokale Lesedaten konnten nicht zurückgesetzt werden',
+  'storage.resetting': 'Wird zurückgesetzt...',
+  'storage.resetHint':
+    'Löscht Anmerkungen, Fortschritt und Offline-Bücher auf diesem Gerät. Entbehrliche Caches können separat geleert werden.',
   'storage.unsupported': 'Speicherinformationen in diesem Browser nicht verfügbar',
   'storage.confirmClear':
-    'Dies löscht alle zwischengespeicherten Bücher, Anmerkungen und Lesefortschritte auf diesem Gerät. Nicht synchronisierte Daten gehen verloren. Sind Sie sicher?',
+    'Dies löscht nur entbehrliche zwischengespeicherte Daten wie gerenderte Seiten und temporäre Dateien. Heruntergeladene Bücher, Anmerkungen und Lesefortschritte bleiben erhalten. Sind Sie sicher?',
   'library.offline.download': 'Download für Offline-Nutzung',
   'library.offline.downloading': 'Wird heruntergeladen…',
   'library.offline.ready': 'Offline verfügbar',

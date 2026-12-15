@@ -799,9 +799,23 @@ export const es: Record<TranslationKeys, TranslationValue> = {
   'storage.clearing': 'Vaciando...',
   'storage.cleared': 'Caché vaciada con éxito',
   'storage.clearError': 'Error al vaciar la caché',
+  'storage.clearPartial': 'No se pudo borrar parte de los datos en caché',
+  'storage.resetButton': 'Restablecer datos de lectura locales',
+  'storage.resetTitle': 'Restablecer datos de lectura locales',
+  'storage.resetConfirm':
+    'Esto elimina permanentemente todas las anotaciones, el progreso de lectura, los cambios no sincronizados ({pending}) y los libros descargados en este dispositivo. No se puede deshacer. ¿Estás seguro?',
+  'storage.resetDone': 'Los datos de lectura locales se han restablecido',
+  'storage.resetPartial':
+    'Restablecimiento terminado, pero algunos archivos en caché no pudieron eliminarse',
+  'storage.resetBlocked':
+    'Otra pestaña abierta está bloqueando el restablecimiento. Cierra otras pestañas de esta aplicación e inténtalo de nuevo.',
+  'storage.resetError': 'No se pudieron restablecer los datos de lectura locales',
+  'storage.resetting': 'Restableciendo...',
+  'storage.resetHint':
+    'Elimina las anotaciones, el progreso y los libros sin conexión en este dispositivo. Los cachés desechables se pueden borrar por separado.',
   'storage.unsupported': 'La información de almacenamiento no está disponible en este navegador',
   'storage.confirmClear':
-    'Esto eliminará todos los libros, anotaciones y progreso de lectura almacenados en este dispositivo. Se perderán los datos no sincronizados. ¿Estás seguro?',
+    'Esto borra solo datos desechables en caché, como páginas renderizadas y archivos temporales. Los libros descargados, las anotaciones y el progreso de lectura se conservan. ¿Estás seguro?',
   'library.offline.download': 'Descargar para leer sin conexión',
   'library.offline.downloading': 'Descargando…',
   'library.offline.ready': 'Disponible sin conexión',

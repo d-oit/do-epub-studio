@@ -909,9 +909,23 @@ export const fr: Record<TranslationKeys, TranslationValue> = {
   'storage.clearing': 'Vidage...',
   'storage.cleared': 'Cache vidé avec succès',
   'storage.clearError': 'Échec du vidage du cache',
+  'storage.clearPartial': 'Certaines données n’ont pas pu être vidées',
+  'storage.resetButton': 'Réinitialiser les données de lecture locales',
+  'storage.resetTitle': 'Réinitialiser les données de lecture locales',
+  'storage.resetConfirm':
+    'Cela supprime définitivement toutes les annotations, la progression de lecture, les modifications non synchronisées ({pending}) et les livres téléchargés sur cet appareil. Action irréversible. Êtes-vous sûr ?',
+  'storage.resetDone': 'Les données de lecture locales ont été réinitialisées',
+  'storage.resetPartial':
+    'Réinitialisation terminée, mais certains fichiers en cache n’ont pas pu être supprimés',
+  'storage.resetBlocked':
+    'Un autre onglet ouvert bloque la réinitialisation. Fermez les autres onglets de cette application et réessayez.',
+  'storage.resetError': 'Échec de la réinitialisation des données de lecture locales',
+  'storage.resetting': 'Réinitialisation...',
+  'storage.resetHint':
+    'Supprime les annotations, la progression et les livres hors ligne sur cet appareil. Les caches jetables peuvent être vidés séparément.',
   'storage.unsupported': 'Informations de stockage non disponibles dans ce navigateur',
   'storage.confirmClear':
-    'Cela supprimera tous les livres, annotations et progrès de lecture mis en cache sur cet appareil. Les données non synchronisées seront perdues. Êtes-vous sûr?',
+    'Cela vide les données jetables, comme les pages rendues et les fichiers temporaires. Les livres téléchargés, les annotations et la progression de lecture sont conservés. Êtes-vous sûr ?',
   'library.offline.download': 'Télécharger pour la lecture hors ligne',
   'library.offline.downloading': 'Téléchargement…',
   'library.offline.ready': 'Disponible hors ligne',

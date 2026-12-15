@@ -28,7 +28,7 @@ const DEFAULT_TARGETS = [
   '.agents/skills/pr-review-fix',
   '.agents/skills/github-pr-workflow',
   'scripts/smart-update-pr.sh',
-  '.github/workflows/bot-repush-guard.yml',
+  // bot-repush-guard.yml was removed with the Jules integration (#1625).
   '.github/workflows/duplicate-pr-guard.yml',
   'scripts/check-duplicate-prs.mjs',
 ];

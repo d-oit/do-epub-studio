@@ -797,9 +797,23 @@ export const it: Record<TranslationKeys, TranslationValue> = {
   'storage.clearing': 'Svuotamento...',
   'storage.cleared': 'Cache svuotata con successo',
   'storage.clearError': 'Impossibile svuotare la cache',
+  'storage.clearPartial': 'Non è stato possibile cancellare alcuni dati nella cache',
+  'storage.resetButton': 'Reimposta i dati di lettura locali',
+  'storage.resetTitle': 'Reimposta i dati di lettura locali',
+  'storage.resetConfirm':
+    'Questo elimina definitivamente tutte le annotazioni, i progressi di lettura, le modifiche non sincronizzate ({pending}) e i libri scaricati su questo dispositivo. Operazione irreversibile. Sei sicuro?',
+  'storage.resetDone': 'I dati di lettura locali sono stati reimpostati',
+  'storage.resetPartial':
+    'Reimpostazione completata, ma alcuni file nella cache non sono stati rimossi',
+  'storage.resetBlocked':
+    'Un’altra scheda aperta blocca la reimpostazione. Chiudi le altre schede di questa app e riprova.',
+  'storage.resetError': 'Impossibile reimpostare i dati di lettura locali',
+  'storage.resetting': 'Reimpostazione...',
+  'storage.resetHint':
+    'Elimina annotazioni, progressi e libri offline su questo dispositivo. Le cache non essenziali possono essere cancellate separatamente.',
   'storage.unsupported': 'Informazioni sulla memoria non disponibili in questo browser',
   'storage.confirmClear':
-    'Questo eliminerà tutti i libri, le annotazioni e i progressi di lettura memorizzati su questo dispositivo. I dati non sincronizzati andranno persi. Sei sicuro?',
+    'Questo cancella solo i dati non essenziali nella cache, come le pagine renderizzate e i file temporanei. I libri scaricati, le annotazioni e i progressi di lettura vengono conservati. Sei sicuro?',
   'library.offline.download': 'Scarica per leggere offline',
   'library.offline.downloading': 'Download in corso…',
   'library.offline.ready': 'Disponibile offline',

@@ -796,9 +796,23 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   'storage.clearing': 'Wissen...',
   'storage.cleared': 'Cache succesvol gewist',
   'storage.clearError': 'Kan cache niet wissen',
+  'storage.clearPartial': 'Sommige cachegegevens konden niet worden gewist',
+  'storage.resetButton': 'Lokale leesgegevens resetten',
+  'storage.resetTitle': 'Lokale leesgegevens resetten',
+  'storage.resetConfirm':
+    'Dit verwijdert permanent alle annotaties, leesvoortgang, niet-gesynchroniseerde wijzigingen ({pending}) en gedownloade boeken op dit apparaat. Dit kan niet ongedaan worden gemaakt. Weet u het zeker?',
+  'storage.resetDone': 'Lokale leesgegevens zijn gereset',
+  'storage.resetPartial':
+    'Resetten is voltooid, maar sommige gecachte bestanden konden niet worden verwijderd',
+  'storage.resetBlocked':
+    'Een ander open tabblad blokkeert het resetten. Sluit andere tabbladen van deze app en probeer het opnieuw.',
+  'storage.resetError': 'Lokale leesgegevens konden niet worden gereset',
+  'storage.resetting': 'Bezig met resetten...',
+  'storage.resetHint':
+    'Verwijdert annotaties, voortgang en offline boeken op dit apparaat. Wegwerpcaches kunnen apart worden gewist.',
   'storage.unsupported': 'Opslaginformatie niet beschikbaar in deze browser',
   'storage.confirmClear':
-    'Dit verwijdert alle gecachte boeken, annotaties en leesvoortgang op dit apparaat. Niet-gesynchroniseerde gegevens gaan verloren. Weet u het zeker?',
+    'Dit wist alleen wegwerpgegevens uit de cache, zoals gerenderde pagina’s en tijdelijke bestanden. Gedownloade boeken, annotaties en leesvoortgang blijven behouden. Weet u het zeker?',
   'library.offline.download': 'Downloaden voor offline lezen',
   'library.offline.downloading': 'Bezig met downloaden…',
   'library.offline.ready': 'Offline beschikbaar',

@@ -797,9 +797,23 @@ export const pt: Record<TranslationKeys, TranslationValue> = {
   'storage.clearing': 'Limpando...',
   'storage.cleared': 'Cache limpo com sucesso',
   'storage.clearError': 'Falha ao limpar o cache',
+  'storage.clearPartial': 'Não foi possível limpar alguns dados em cache',
+  'storage.resetButton': 'Redefinir dados locais de leitura',
+  'storage.resetTitle': 'Redefinir dados locais de leitura',
+  'storage.resetConfirm':
+    'Isso exclui permanentemente todas as anotações, o progresso de leitura, as alterações não sincronizadas ({pending}) e os livros baixados neste dispositivo. Não pode ser desfeito. Tem certeza?',
+  'storage.resetDone': 'Os dados locais de leitura foram redefinidos',
+  'storage.resetPartial':
+    'Redefinição concluída, mas alguns arquivos em cache não puderam ser removidos',
+  'storage.resetBlocked':
+    'Outra aba aberta está bloqueando a redefinição. Feche outras abas deste aplicativo e tente novamente.',
+  'storage.resetError': 'Falha ao redefinir os dados locais de leitura',
+  'storage.resetting': 'Redefinindo...',
+  'storage.resetHint':
+    'Exclui anotações, progresso e livros off-line neste dispositivo. Os caches descartáveis podem ser limpos separadamente.',
   'storage.unsupported': 'Informações de armazenamento não disponíveis neste navegador',
   'storage.confirmClear':
-    'Isso excluirá todos os livros, anotações e progresso de leitura armazenados neste dispositivo. Dados não sincronizados serão perdidos. Tem certeza?',
+    'Isso limpa apenas dados descartáveis em cache, como páginas renderizadas e arquivos temporários. Livros baixados, anotações e progresso de leitura são mantidos. Tem certeza?',
   'library.offline.download': 'Baixar para leitura offline',
   'library.offline.downloading': 'Baixando…',
   'library.offline.ready': 'Disponível offline',

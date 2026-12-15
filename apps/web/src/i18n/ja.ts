@@ -796,9 +796,23 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'storage.clearing': '消去中...',
   'storage.cleared': 'キャッシュを消去しました',
   'storage.clearError': 'キャッシュの消去に失敗しました',
+  'storage.clearPartial': '一部のキャッシュを削除できませんでした',
+  'storage.resetButton': 'ローカルの読書データをリセット',
+  'storage.resetTitle': 'ローカルの読書データをリセット',
+  'storage.resetConfirm':
+    'このデバイス上のすべての注釈、読書進捗、未同期の変更（{pending}）、ダウンロード済みの本が完全に削除されます。この操作は元に戻せません。よろしいですか？',
+  'storage.resetDone': 'ローカルの読書データをリセットしました',
+  'storage.resetPartial':
+    'リセットは完了しましたが、一部のキャッシュファイルを削除できませんでした',
+  'storage.resetBlocked':
+    '別の開いているタブがリセットをブロックしています。このアプリの他のタブを閉じてから、もう一度お試しください。',
+  'storage.resetError': 'ローカルの読書データのリセットに失敗しました',
+  'storage.resetting': 'リセット中...',
+  'storage.resetHint':
+    'このデバイス上の注釈、進捗、オフラインの本を削除します。使い捨てのキャッシュは別途削除できます。',
   'storage.unsupported': 'このブラウザではストレージ情報を使用できません',
   'storage.confirmClear':
-    'これにより、このデバイスにキャッシュされたすべての本、注釈、読書進捗が削除されます。未同期のデータは失われます。よろしいですか？',
+    'レンダリング済みページや一時ファイルなど、使い捨てのキャッシュのみを削除します。ダウンロードした本、注釈、読書進捗は保持されます。よろしいですか？',
   'library.offline.download': 'オフラインで読むためにダウンロード',
   'library.offline.downloading': 'ダウンロード中…',
   'library.offline.ready': 'オフラインで利用可能',

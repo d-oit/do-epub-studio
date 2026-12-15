@@ -19,12 +19,14 @@ vi.mock('../components/ui', () => ({
     onCancel,
     onConfirm,
     title,
+    description,
     confirmLabel,
     cancelLabel,
   }: Record<string, unknown>) =>
     isOpen ? (
       <div role="dialog">
         <h2>{title as string}</h2>
+        <p>{description as string}</p>
         <button type="button" onClick={onCancel as React.MouseEventHandler<HTMLButtonElement>}>
           {(cancelLabel as string) || 'cancel'}
         </button>
@@ -35,10 +37,22 @@ vi.mock('../components/ui', () => ({
     ) : null,
 }));
 
+const { clearDisposableCaches, resetLocalReadingData, getPendingSyncWorkCount } = vi.hoisted(
+  () => ({
+    clearDisposableCaches: vi.fn(),
+    resetLocalReadingData: vi.fn(),
+    getPendingSyncWorkCount: vi.fn(),
+  }),
+);
+
+vi.mock('../lib/offline/cache-cleanup', () => ({ clearDisposableCaches }));
+vi.mock('../lib/offline/local-reset', () => ({
+  getPendingSyncWorkCount,
+  resetLocalReadingData,
+}));
+
 describe('StorageQuota', () => {
   let mockEstimate: ReturnType<typeof vi.fn>;
-  let mockCacheKeys: ReturnType<typeof vi.fn>;
-  let mockCacheDelete: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -51,23 +65,15 @@ describe('StorageQuota', () => {
       configurable: true,
     });
 
-    // Mock caches API
-    mockCacheKeys = vi.fn();
-    mockCacheDelete = vi.fn();
-    Object.defineProperty(window, 'caches', {
-      value: { keys: mockCacheKeys, delete: mockCacheDelete },
-      writable: true,
-      configurable: true,
-    });
-
-    // Mock indexedDB.databases
-    Object.defineProperty(window, 'indexedDB', {
-      value: {
-        ...window.indexedDB,
-        databases: vi.fn().mockResolvedValue([]),
-      },
-      writable: true,
-      configurable: true,
+    clearDisposableCaches.mockResolvedValue({ removed: [], failed: [], skipped: 0 });
+    getPendingSyncWorkCount.mockResolvedValue(0);
+    resetLocalReadingData.mockResolvedValue({
+      pendingWork: 0,
+      dbDeleted: true,
+      blocked: false,
+      dbError: null,
+      removedCaches: [],
+      failedCaches: [],
     });
   });
 
@@ -83,7 +89,6 @@ describe('StorageQuota', () => {
 
   it('renders used and available bytes', async () => {
     mockEstimate.mockResolvedValue({ usage: 50 * 1024 * 1024, quota: 100 * 1024 * 1024 });
-    mockCacheKeys.mockResolvedValue([]);
 
     render(<StorageQuota />);
 
@@ -99,7 +104,6 @@ describe('StorageQuota', () => {
 
   it('renders progress bar with correct aria attributes', async () => {
     mockEstimate.mockResolvedValue({ usage: 500 * 1024 * 1024, quota: 1000 * 1024 * 1024 });
-    mockCacheKeys.mockResolvedValue([]);
 
     render(<StorageQuota />);
 
@@ -113,7 +117,6 @@ describe('StorageQuota', () => {
 
   it('shows warning when usage is >80%', async () => {
     mockEstimate.mockResolvedValue({ usage: 900 * 1024 * 1024, quota: 1000 * 1024 * 1024 });
-    mockCacheKeys.mockResolvedValue([]);
 
     render(<StorageQuota />);
 
@@ -124,7 +127,6 @@ describe('StorageQuota', () => {
 
   it('does not show warning when usage is <=80%', async () => {
     mockEstimate.mockResolvedValue({ usage: 500 * 1024 * 1024, quota: 1000 * 1024 * 1024 });
-    mockCacheKeys.mockResolvedValue([]);
 
     render(<StorageQuota />);
 
@@ -160,7 +162,6 @@ describe('StorageQuota', () => {
 
   it('shows clear button disabled when usage is 0', async () => {
     mockEstimate.mockResolvedValue({ usage: 0, quota: 100 * 1024 * 1024 });
-    mockCacheKeys.mockResolvedValue([]);
 
     render(<StorageQuota />);
 
@@ -172,8 +173,6 @@ describe('StorageQuota', () => {
 
   it('clear button opens confirm dialog when clicked', async () => {
     mockEstimate.mockResolvedValue({ usage: 50 * 1024 * 1024, quota: 100 * 1024 * 1024 });
-    mockCacheKeys.mockResolvedValue([]);
-    mockCacheDelete.mockResolvedValue(true);
 
     render(<StorageQuota />);
 
@@ -188,10 +187,9 @@ describe('StorageQuota', () => {
     });
   });
 
-  it('confirm dialog calls caches.delete for each cache key', async () => {
+  it('clear action delegates to the disposable-cache cleanup module', async () => {
     mockEstimate.mockResolvedValue({ usage: 50 * 1024 * 1024, quota: 100 * 1024 * 1024 });
-    mockCacheKeys.mockResolvedValue(['cache-1', 'cache-2']);
-    mockCacheDelete.mockResolvedValue(true);
+    clearDisposableCaches.mockResolvedValue({ removed: ['images'], failed: [], skipped: 2 });
 
     render(<StorageQuota />);
 
@@ -211,16 +209,38 @@ describe('StorageQuota', () => {
     fireEvent.click(defined(confirmBtn));
 
     await waitFor(() => {
-      expect(mockCacheKeys).toHaveBeenCalled();
-      expect(mockCacheDelete).toHaveBeenCalledWith('cache-1');
-      expect(mockCacheDelete).toHaveBeenCalledWith('cache-2');
+      expect(clearDisposableCaches).toHaveBeenCalledTimes(1);
+      expect(resetLocalReadingData).not.toHaveBeenCalled();
     });
+  });
+
+  it('clear action reports partial failure when a cache cannot be deleted', async () => {
+    mockEstimate.mockResolvedValue({ usage: 50 * 1024 * 1024, quota: 100 * 1024 * 1024 });
+    clearDisposableCaches.mockResolvedValue({ removed: [], failed: ['images'], skipped: 0 });
+
+    render(<StorageQuota />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'storage.clearButton' })).not.toBeDisabled();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'storage.clearButton' }));
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    const dialog = screen.getByRole('dialog');
+    const confirmBtn = dialog.querySelectorAll('button')[1];
+    fireEvent.click(defined(confirmBtn));
+
+    await waitFor(() => {
+      expect(screen.getByText('storage.clearPartial')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('storage.cleared')).not.toBeInTheDocument();
   });
 
   it('shows cleared message after clearing', async () => {
     mockEstimate.mockResolvedValue({ usage: 50 * 1024 * 1024, quota: 100 * 1024 * 1024 });
-    mockCacheKeys.mockResolvedValue(['cache-1']);
-    mockCacheDelete.mockResolvedValue(true);
 
     render(<StorageQuota />);
 
@@ -245,8 +265,6 @@ describe('StorageQuota', () => {
   it('sets up auto-dismiss timer for cleared message', async () => {
     const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
     mockEstimate.mockResolvedValue({ usage: 50 * 1024 * 1024, quota: 100 * 1024 * 1024 });
-    mockCacheKeys.mockResolvedValue(['cache-1']);
-    mockCacheDelete.mockResolvedValue(true);
 
     render(<StorageQuota />);
 
@@ -294,15 +312,14 @@ describe('StorageQuota', () => {
   it('shows clearing text on button while clearing', async () => {
     mockEstimate.mockResolvedValue({ usage: 50 * 1024 * 1024, quota: 100 * 1024 * 1024 });
     const resolver: { resolve: () => void } = { resolve: () => {} };
-    mockCacheKeys.mockImplementation(
+    clearDisposableCaches.mockImplementation(
       () =>
-        new Promise<string[]>((resolve) => {
+        new Promise((resolve) => {
           resolver.resolve = () => {
-            resolve(['cache-1']);
+            resolve({ removed: ['images'], failed: [], skipped: 0 });
           };
         }),
     );
-    mockCacheDelete.mockResolvedValue(true);
 
     render(<StorageQuota />);
 
@@ -334,7 +351,7 @@ describe('StorageQuota', () => {
 
   it('shows clear error when cache clear throws', async () => {
     mockEstimate.mockResolvedValue({ usage: 50 * 1024 * 1024, quota: 100 * 1024 * 1024 });
-    mockCacheKeys.mockRejectedValue(new Error('cache failure'));
+    clearDisposableCaches.mockRejectedValue(new Error('cache failure'));
 
     render(<StorageQuota />);
 
@@ -356,30 +373,14 @@ describe('StorageQuota', () => {
     });
   });
 
-  it('calls indexedDB.databases and deletes non-auth databases', async () => {
-    const mockDatabases = vi
-      .fn()
-      .mockResolvedValue([
-        { name: 'do-epub-books' },
-        { name: 'do-epub-auth' },
-        { name: 'do-epub-annotations' },
-      ]);
-    const mockDeleteDatabase = vi.fn().mockReturnValue({
-      onsuccess: null,
-      onerror: null,
-    });
+  it('clear action never deletes any IndexedDB database or triggers a reset', async () => {
+    const mockDeleteDatabase = vi.fn();
     Object.defineProperty(window, 'indexedDB', {
-      value: {
-        ...window.indexedDB,
-        databases: mockDatabases,
-        deleteDatabase: mockDeleteDatabase,
-      },
+      value: { ...window.indexedDB, deleteDatabase: mockDeleteDatabase },
       writable: true,
       configurable: true,
     });
-
     mockEstimate.mockResolvedValue({ usage: 50 * 1024 * 1024, quota: 100 * 1024 * 1024 });
-    mockCacheKeys.mockResolvedValue([]);
 
     render(<StorageQuota />);
 
@@ -397,11 +398,149 @@ describe('StorageQuota', () => {
     fireEvent.click(defined(confirmBtn));
 
     await waitFor(() => {
-      expect(mockDatabases).toHaveBeenCalled();
-      expect(mockDeleteDatabase).toHaveBeenCalledWith('do-epub-books');
-      expect(mockDeleteDatabase).toHaveBeenCalledWith('do-epub-annotations');
-      expect(mockDeleteDatabase).not.toHaveBeenCalledWith('do-epub-auth');
+      expect(clearDisposableCaches).toHaveBeenCalledTimes(1);
     });
+    expect(mockDeleteDatabase).not.toHaveBeenCalled();
+    expect(resetLocalReadingData).not.toHaveBeenCalled();
+  });
+
+  it('reset dialog shows pending unsynced work in its description', async () => {
+    mockEstimate.mockResolvedValue({ usage: 50 * 1024 * 1024, quota: 100 * 1024 * 1024 });
+    getPendingSyncWorkCount.mockResolvedValue(3);
+
+    render(<StorageQuota />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'storage.resetButton' })).not.toBeDisabled();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'storage.resetButton' }));
+
+    await waitFor(() => {
+      expect(getPendingSyncWorkCount).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(screen.getByText(/storage.resetConfirm/)).toBeInTheDocument();
+    });
+  });
+
+  it('reset confirm wipes local data and reports success', async () => {
+    mockEstimate.mockResolvedValue({ usage: 50 * 1024 * 1024, quota: 100 * 1024 * 1024 });
+    resetLocalReadingData.mockResolvedValue({
+      pendingWork: 2,
+      dbDeleted: true,
+      blocked: false,
+      dbError: null,
+      removedCaches: ['dl/book-1'],
+      failedCaches: [],
+    });
+
+    render(<StorageQuota />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'storage.resetButton' })).not.toBeDisabled();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'storage.resetButton' }));
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    const dialog = screen.getByRole('dialog');
+    const confirmBtn = dialog.querySelectorAll('button')[1];
+    fireEvent.click(defined(confirmBtn));
+
+    await waitFor(() => {
+      expect(resetLocalReadingData).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('storage.resetDone')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('storage.resetBlocked')).not.toBeInTheDocument();
+  });
+
+  it('reset reports a blocked database deletion instead of success', async () => {
+    mockEstimate.mockResolvedValue({ usage: 50 * 1024 * 1024, quota: 100 * 1024 * 1024 });
+    resetLocalReadingData.mockResolvedValue({
+      pendingWork: 1,
+      dbDeleted: false,
+      blocked: true,
+      dbError: null,
+      removedCaches: [],
+      failedCaches: [],
+    });
+
+    render(<StorageQuota />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'storage.resetButton' })).not.toBeDisabled();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'storage.resetButton' }));
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    const dialog = screen.getByRole('dialog');
+    const confirmBtn = dialog.querySelectorAll('button')[1];
+    fireEvent.click(defined(confirmBtn));
+
+    await waitFor(() => {
+      expect(screen.getByText('storage.resetBlocked')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('storage.resetDone')).not.toBeInTheDocument();
+  });
+
+  it('reset reports a failed database deletion instead of success', async () => {
+    mockEstimate.mockResolvedValue({ usage: 50 * 1024 * 1024, quota: 100 * 1024 * 1024 });
+    resetLocalReadingData.mockResolvedValue({
+      pendingWork: 0,
+      dbDeleted: false,
+      blocked: false,
+      dbError: 'Database deletion failed',
+      removedCaches: [],
+      failedCaches: [],
+    });
+
+    render(<StorageQuota />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'storage.resetButton' })).not.toBeDisabled();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'storage.resetButton' }));
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    const dialog = screen.getByRole('dialog');
+    const confirmBtn = dialog.querySelectorAll('button')[1];
+    fireEvent.click(defined(confirmBtn));
+
+    await waitFor(() => {
+      expect(screen.getByText('storage.resetError')).toBeInTheDocument();
+    });
+  });
+
+  it('reset cancel does not wipe anything', async () => {
+    mockEstimate.mockResolvedValue({ usage: 50 * 1024 * 1024, quota: 100 * 1024 * 1024 });
+
+    render(<StorageQuota />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'storage.resetButton' })).not.toBeDisabled();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'storage.resetButton' }));
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    });
+
+    const dialog = screen.getByRole('dialog');
+    const cancelBtn = dialog.querySelectorAll('button')[0];
+    fireEvent.click(defined(cancelBtn));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(resetLocalReadingData).not.toHaveBeenCalled();
   });
 
   it('refreshes estimate after clearing', async () => {
@@ -409,8 +548,6 @@ describe('StorageQuota', () => {
     // 200 * 1024 * 1024 = 209715200 → formatBytes = "200.0 MB"
     // 10 * 1024 * 1024 = 10485760 → formatBytes = "10.0 MB"
     mockEstimate.mockResolvedValue({ usage: 100 * 1024 * 1024, quota: 200 * 1024 * 1024 });
-    mockCacheKeys.mockResolvedValue([]);
-    mockCacheDelete.mockResolvedValue(true);
 
     render(<StorageQuota />);
 
@@ -438,7 +575,6 @@ describe('StorageQuota', () => {
 
   it('cancels confirm dialog when cancel is clicked', async () => {
     mockEstimate.mockResolvedValue({ usage: 50 * 1024 * 1024, quota: 100 * 1024 * 1024 });
-    mockCacheKeys.mockResolvedValue([]);
 
     render(<StorageQuota />);
 
@@ -458,6 +594,6 @@ describe('StorageQuota', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    expect(mockCacheKeys).not.toHaveBeenCalled();
+    expect(clearDisposableCaches).not.toHaveBeenCalled();
   });
 });

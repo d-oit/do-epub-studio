@@ -786,9 +786,22 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'storage.clearing': '정리중...',
   'storage.cleared': '캐시를 성공적으로 정리했습니다.',
   'storage.clearError': '캐시를 정리할 수 없습니다.',
+  'storage.clearPartial': '일부 캐시 데이터를 삭제하지 못했습니다',
+  'storage.resetButton': '로컬 독서 데이터 초기화',
+  'storage.resetTitle': '로컬 독서 데이터 초기화',
+  'storage.resetConfirm':
+    '이 기기의 모든 메모, 읽기 진행 상황, 동기화되지 않은 변경 사항({pending}) 및 다운로드한 책이 영구 삭제됩니다. 되돌릴 수 없습니다. 확실하십니까?',
+  'storage.resetDone': '로컬 독서 데이터가 초기화되었습니다',
+  'storage.resetPartial': '초기화가 완료되었지만 일부 캐시 파일을 제거하지 못했습니다',
+  'storage.resetBlocked':
+    '열려 있는 다른 탭이 초기화를 차단하고 있습니다. 이 앱의 다른 탭을 닫고 다시 시도하세요.',
+  'storage.resetError': '로컬 독서 데이터를 초기화하지 못했습니다',
+  'storage.resetting': '초기화 중...',
+  'storage.resetHint':
+    '이 기기의 메모, 진행 상황, 오프라인 책을 삭제합니다. 일회성 캐시는 별도로 삭제할 수 있습니다.',
   'storage.unsupported': '이 브라우저에서 저장공간 정보를 사용할 수 없습니다.',
   'storage.confirmClear':
-    '이 조치에 캐시된 모든 책, 메모 및 읽기 진행 상황이 삭제됩니다. 동기화되지 않은 데이터는 손실됩니다. 확실하십니까?',
+    '렌더링된 페이지와 임시 파일 같은 일회성 캐시만 삭제합니다. 다운로드한 책, 메모, 읽기 진행 상황은 유지됩니다. 확실하십니까?',
   'library.offline.download': '오프라인 읽기용 다운로드',
   'library.offline.downloading': '다운로드 중…',
   'library.offline.ready': '오프라인에서 사용 가능',
