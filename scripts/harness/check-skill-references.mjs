@@ -18,7 +18,12 @@ import { fileURLToPath } from 'node:url';
 
 const DEFAULT_ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '../..');
 const SKILLS_DIR = '.agents/skills';
-const REF_RE = /\.agents\/skills\/[A-Za-z0-9_./-]+/g;
+// The lookbehind keeps matches out of external URLs: a path like
+// `https://host/x/.agents/skills/y` is always preceded by `/` (or `:`), while
+// local references start at a boundary (start of line, whitespace, quotes,
+// parentheses or backticks). Relative `../` parents are not valid here —
+// references are resolved against the repository root.
+const REF_RE = /(?<![\w:/\\.-])\.agents\/skills\/[A-Za-z0-9_./-]+/g;
 
 function parseArgs(argv) {
   const opts = { root: DEFAULT_ROOT, json: false };

@@ -155,7 +155,8 @@
         "pnpm-workspace.yaml",
         "skills-lock.json",
         "scripts/gate-manifest.json",
-        "scripts/__tests__/generate-changelog.test.mjs"
+        "scripts/__tests__/generate-changelog.test.mjs",
+        ".codacy.yml"
       ],
       "sensors": [
         "skills",
@@ -169,7 +170,7 @@
         "release-automation"
       ],
       "gateChecks": ["check-loc", "format:check", "llms-drift", "compliance-drift", "gate-parity"],
-      "skills": [],
+      "skills": [{ "id": "code-quality", "why": "fix code smells and surfaced quality findings" }],
       "skillRules": [
         {
           "match": "AGENTS.md",
@@ -184,7 +185,9 @@
         },
         {
           "match": ["do-harness.toml", "scripts/harness/**"],
-          "skills": [{ "id": "harness", "why": "do-harness selection, sensors, and recorded verification" }]
+          "skills": [
+            { "id": "harness", "why": "do-harness selection, sensors, and recorded verification" }
+          ]
         },
         {
           "match": [
@@ -194,7 +197,9 @@
             "scripts/tests/*release*.bats",
             "scripts/__tests__/release-*.test.mjs"
           ],
-          "skills": [{ "id": "release-management", "why": "release automation / version governance" }]
+          "skills": [
+            { "id": "release-management", "why": "release automation / version governance" }
+          ]
         },
         {
           "match": ".codacy.yml",

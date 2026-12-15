@@ -487,7 +487,7 @@ describe('scoped skill routing (issue #1618)', () => {
       name: 'AGENTS.md pulls agent policy and GOAP planning only',
       paths: ['AGENTS.md'],
       expect: ['agents-md', 'goap-agent'],
-      absent: ['release-management', 'codacy', 'skill-creator', 'harness', 'code-quality'],
+      absent: ['release-management', 'codacy', 'skill-creator', 'harness'],
     },
     {
       name: 'README pulls no long guides',
@@ -524,6 +524,12 @@ describe('scoped skill routing (issue #1618)', () => {
       paths: ['apps/web/src/features/reader/hooks/useImportNotes.ts'],
       expect: ['offline-data-integrity'],
       absent: ['agents-md', 'skill-creator'],
+    },
+    {
+      name: 'Codacy config routes the codacy guide (issue #1618 review follow-up)',
+      paths: ['.codacy.yml'],
+      expect: ['codacy'],
+      absent: ['agents-md', 'release-management', 'skill-creator'],
     },
   ];
 
