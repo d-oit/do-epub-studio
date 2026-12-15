@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { chunkInsightBatches } from '../insight-sync';
 
-
 describe('chunkInsightBatches', () => {
   it('splits entries into bounded batches', () => {
     const entries = Array.from({ length: 365 }, (_, i) => ({ date: String(i) }));
