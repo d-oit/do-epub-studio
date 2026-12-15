@@ -93,6 +93,19 @@ done
 
 echo ""
 
+# --- Check 4: local skill references inside skill markdown must resolve ---
+# (issue #1618): fenced examples are skipped, external references are out of
+# scope, and failures name both the source file and the missing target.
+echo "Checking local skill references..."
+if node "$REPO_ROOT/scripts/harness/check-skill-references.mjs" --root "$REPO_ROOT"; then
+    :
+else
+    echo -e "${RED}✗ Broken local skill references found${NC}" >&2
+    FAILED=1
+fi
+
+echo ""
+
 # --- Summary ---
 if [ $FAILED -ne 0 ]; then
     echo -e "${RED}─────────────────────────────────────────────────────────────────${NC}" >&2

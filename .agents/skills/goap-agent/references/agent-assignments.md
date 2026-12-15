@@ -28,5 +28,5 @@ Mapping of agent types to task requirements.
 | Accessibility | accessibility-auditor |
 | Quality | code-quality |
 | Multi-agent coordination | goap-agent |
-| Planning | task-decomposition |
+| Planning | goap-agent (references/decomposition-patterns.md) |
 | Architectural decisions | triz-analysis |

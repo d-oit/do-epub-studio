@@ -346,11 +346,32 @@ function getSel(selected, profile) {
   return entry;
 }
 
+/**
+ * Resolve a profile's skills for one selection: profile-level skills always
+ * apply; `skillRules` add skills only when one of the profile's triggering
+ * paths matches the rule's glob(s). Rule matches use the same segment-based
+ * `matchGlob` as path coverage, and results are deduplicated by skill id
+ * (union across rules and profiles, first profile in plan order wins).
+ */
+function skillsForSelection(sel) {
+  const byId = new Map();
+  const add = (skill) => {
+    if (!byId.has(skill.id)) byId.set(skill.id, skill);
+  };
+  for (const skill of sel.profile.skills ?? []) add(skill);
+  for (const rule of sel.profile.skillRules ?? []) {
+    const patterns = Array.isArray(rule.match) ? rule.match : [rule.match];
+    const matched = patterns.some((g) => [...sel.triggeredBy].some((p) => matchGlob(g, p)));
+    if (matched) for (const skill of rule.skills ?? []) add(skill);
+  }
+  return [...byId.values()];
+}
+
 function collectSkills(selProfiles) {
   const skills = [];
   const seen = new Set();
   for (const sel of selProfiles) {
-    for (const skill of sel.profile.skills ?? []) {
+    for (const skill of skillsForSelection(sel)) {
       if (seen.has(skill.id)) continue;
       seen.add(skill.id);
       skills.push({ id: skill.id, profile: sel.id, why: skill.why ?? '' });
@@ -449,7 +470,10 @@ export function formatText(plan) {
   return lines.join('\n');
 }
 
-export function evidenceFromPlan(plan, { root, results = [], artifacts = [], gitHead } = {}) {
+export function evidenceFromPlan(
+  plan,
+  { root, results = [], artifacts = [], gitHead, guideBytes, guideBytesTotal } = {},
+) {
   return {
     kind: 'do-harness-select',
     version: 1,
@@ -462,6 +486,7 @@ export function evidenceFromPlan(plan, { root, results = [], artifacts = [], git
     artifacts,
     verificationLevel: plan.verificationLevel,
     disclaimer: plan.disclaimer,
+    ...(guideBytes ? { guideBytes, guideBytesTotal } : {}),
     env: {
       node: process.version,
       platform: process.platform,

@@ -32,7 +32,7 @@ Two modes:
 |-------|------|---------|
 | Agent contract | `AGENTS.md` | Operating invariants and quality gates |
 | GOAP methodology | `.agents/skills/goap-agent` | Analyze → decompose → strategize → execute |
-| Task decomposition | `.agents/skills/task-decomposition` | Break work into atomic, executable goals |
+| Task decomposition | `.agents/skills/goap-agent/references/decomposition-patterns.md` | Break work into atomic, executable goals |
 | Skill authoring | `.agents/skills/skill-creator` | Creating and pruning skills (anti-AI-slop) |
 | Harness heuristics | `references/heuristics.md` | Heuristics distilled from resolved traces |
 | Sensor pack | `do-harness.toml` | Single source of truth: sensors + signal sets |

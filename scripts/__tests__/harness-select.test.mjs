@@ -150,8 +150,10 @@ describe('sensor profile selection', () => {
     const plan = planFor(['README.md', 'functions/api/[[path]].ts']);
     expect(plan.selection.profiles.map((p) => p.id)).toEqual(['worker-api', 'docs-skills']);
     const skillIds = plan.selection.skills.map((s) => s.id);
-    expect(skillIds).toContain('agents-md');
+    // Scoped routing (issue #1618): a README change must not pull the
+    // agents-md guide; only the Functions side selects skills.
     expect(skillIds).toContain('cloudflare-worker-api');
+    expect(skillIds).not.toContain('agents-md');
     const cmdKeys = plan.commands.map((c) => JSON.stringify(c));
     expect(new Set(cmdKeys).size).toBe(cmdKeys.length);
     expect(cmdKeys.filter((k) => k === JSON.stringify(['pnpm', 'typecheck'])).length).toBe(1);
@@ -476,5 +478,135 @@ describe('end-to-end example issue task (evidence snapshot)', () => {
     expect(ev.verificationLevel).toBe('fast');
     expect(ev.disclaimer).toMatch(/NOT full release verification/);
     rmSync(runTmp, { recursive: true, force: true });
+  });
+});
+
+describe('scoped skill routing (issue #1618)', () => {
+  const cases = [
+    {
+      name: 'AGENTS.md pulls agent policy and GOAP planning only',
+      paths: ['AGENTS.md'],
+      expect: ['agents-md', 'goap-agent'],
+      absent: ['release-management', 'codacy', 'skill-creator', 'harness'],
+    },
+    {
+      name: 'README pulls no long guides',
+      paths: ['README.md'],
+      expect: [],
+      absent: ['agents-md', 'release-management', 'codacy', 'skill-creator', 'harness'],
+    },
+    {
+      name: 'skill authoring pulls skill-creator',
+      paths: ['.agents/skills/triz/SKILL.md'],
+      expect: ['skill-creator'],
+      absent: ['agents-md', 'release-management'],
+    },
+    {
+      name: 'harness config pulls the harness guide',
+      paths: ['do-harness.toml'],
+      expect: ['harness'],
+      absent: ['skill-creator', 'agents-md'],
+    },
+    {
+      name: 'release workflow pulls release-management',
+      paths: ['.github/workflows/release.yml'],
+      expect: ['release-management'],
+      absent: ['agents-md', 'codacy', 'skill-creator'],
+    },
+    {
+      name: 'storage quota UI routes to offline-data-integrity',
+      paths: ['apps/web/src/components/StorageQuota.tsx'],
+      expect: ['offline-data-integrity'],
+      absent: ['agents-md', 'release-management'],
+    },
+    {
+      name: 'markdown notes import routes to offline-data-integrity',
+      paths: ['apps/web/src/features/reader/hooks/useImportNotes.ts'],
+      expect: ['offline-data-integrity'],
+      absent: ['agents-md', 'skill-creator'],
+    },
+    {
+      name: 'Codacy config routes the codacy guide (issue #1618 review follow-up)',
+      paths: ['.codacy.yml'],
+      expect: ['codacy'],
+      absent: ['agents-md', 'release-management', 'skill-creator'],
+    },
+  ];
+
+  for (const c of cases) {
+    it(c.name, () => {
+      const plan = planFor(c.paths);
+      const ids = plan.selection.skills.map((s) => s.id);
+      for (const id of c.expect) expect(ids).toContain(id);
+      for (const id of c.absent) expect(ids).not.toContain(id);
+    });
+  }
+
+  it('mixed release/docs change unions rules and deduplicates skills', () => {
+    const plan = planFor(['AGENTS.md', '.github/workflows/release.yml']);
+    const ids = plan.selection.skills.map((s) => s.id);
+    expect(ids).toContain('agents-md');
+    expect(ids).toContain('release-management');
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('retains docs sensors and gate checks for a policy change', () => {
+    const plan = planFor(['AGENTS.md']);
+    const sensorIds = plan.selection.sensors.map((s) => s.id);
+    expect(sensorIds).toContain('agent-sync');
+    expect(sensorIds).toContain('release-automation');
+    const checkIds = plan.selection.gateChecks.map((g) => g.id);
+    expect(checkIds).toContain('llms-drift');
+  });
+
+  it('reports UTF-8 guide bytes per selected skill in evidence', () => {
+    const plan = planFor(['AGENTS.md']);
+    const ev = evidenceFromPlan(plan, { root: repoRoot, guideBytes: {}, guideBytesTotal: 0 });
+    expect(ev).toHaveProperty('guideBytes');
+    expect(ev).toHaveProperty('guideBytesTotal');
+  });
+});
+
+describe('local skill reference validation (issue #1618)', () => {
+  const checkerPath = resolve(repoRoot, 'scripts/harness/check-skill-references.mjs');
+
+  it('passes on the current repo inputs', () => {
+    const r = spawnSync('node', [checkerPath, '--root', repoRoot], {
+      encoding: 'utf8',
+      timeout: 30_000,
+    });
+    expect(r.status).toBe(0);
+  });
+
+  it('fails a broken reference naming source and target', () => {
+    const tmp = resolve(__dirname, '.tmp-skill-refs');
+    mkdirSync(resolve(tmp, '.agents/skills/goap-agent'), { recursive: true });
+    writeFileSync(
+      resolve(tmp, '.agents/skills/goap-agent/SKILL.md'),
+      'See `.agents/skills/task-decomposition` for details.\n',
+    );
+    const r = spawnSync('node', [checkerPath, '--root', tmp], {
+      encoding: 'utf8',
+      timeout: 30_000,
+    });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('.agents/skills/goap-agent/SKILL.md');
+    expect(r.stderr).toContain('.agents/skills/task-decomposition');
+    rmSync(tmp, { recursive: true, force: true });
+  });
+
+  it('skips fenced examples', () => {
+    const tmp = resolve(__dirname, '.tmp-skill-refs-ok');
+    mkdirSync(resolve(tmp, '.agents/skills/sample'), { recursive: true });
+    writeFileSync(
+      resolve(tmp, '.agents/skills/sample/SKILL.md'),
+      'Example only:\n\n```\nSee `.agents/skills/does-not-exist` in another repo.\n```\n',
+    );
+    const r = spawnSync('node', [checkerPath, '--root', tmp], {
+      encoding: 'utf8',
+      timeout: 30_000,
+    });
+    expect(r.status).toBe(0);
+    rmSync(tmp, { recursive: true, force: true });
   });
 });
