@@ -19,18 +19,18 @@
     "react-dom": "^19"
   },
   "devDependencies": {
-    "@storybook/react-vite": "11.0.2",
+    "@storybook/react-vite": "11.0.5",
     "@tailwindcss/vite": "^4.3.5",
     "tailwindcss": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.12",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.2.0",
     "react": "^19",
     "react-dom": "^19",
-    "storybook": "11.0.2",
+    "storybook": "11.0.5",
     "typescript": "^6.0.3",
     "vitest": "4.1.12"
   }
