@@ -139,6 +139,7 @@
 | 1433 | GOAP-1433 revisit evidence-backed unfixable dependency warnings | `plans/1433-goap-unfixable-dependency-warnings.md` | In Progress (upstream peer ranges still do not cover ESLint 10) |
 | 1434 | GOAP-1434 in-reader footnote popovers and creator glossary lookup | `plans/1434-goap-footnote-popovers-glossary.md` | DONE (all phases complete; tracker issue #1545 closed; Unicode-title follow-ups #1609/#1613 merged) |
 | 1435 | GOAP-1435 close out AI-03 — live corpus re-run and human creator style acceptance | `plans/1435-goap-ai03-human-style-acceptance.md` | DONE (2026-12-16: LT 6/6 §3 properties on re-pinned 6.9-SNAPSHOT digest; shipped 0.5B/q8 story/logic engine produced grounded question-only findings; human creator style gate accepted) |
+| 1436 | GOAP-1436 qualify the cloud assistance provider (Workers AI) and light up gated dispatch | `plans/1436-goap-cloud-provider-qualification.md` | Proposed (first post-GOAP-999 thread; awaiting provider confirmation + cost authorization) |
 | 291 | GOAP-291 web-ui pack corrective slice | `plans/291-goap-web-ui-pack-corrective.md` | DONE (implemented + verified 2026-09-30) |
 | 296 | GOAP-296 insights proof + deployment acceptance record | `plans/296-goap-insights-proof-and-csp-acceptance.md` | DONE (implemented + verified 2026-09-30) |
 | 305 | GOAP-305 telemetry retention that actually runs (A8) | `plans/305-goap-telemetry-retention.md` | DONE (implementation + standalone Worker CI deploy workflow wired via #1542; awaiting operator production run & first live cron firing per ADR-310 §5) |
