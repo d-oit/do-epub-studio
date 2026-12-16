@@ -7,15 +7,27 @@
 ## Named Constants
 
 ```bash
-# File size limits (lines)
+# File size limits
 readonly MAX_LINES_PER_SOURCE_FILE=500
 readonly MAX_LINES_PER_SKILL_MD=250
 readonly MAX_LINES_AGENTS_MD=200
+readonly MAX_BYTES_AGENTS_MD=14336
 
 # Git/PR configuration
 readonly MAX_COMMIT_SUBJECT_LENGTH=72
 readonly MAX_PR_TITLE_LENGTH=72
 ```
+
+`MAX_BYTES_AGENTS_MD` is the agreed 14 KiB byte budget for this guide, measured by `scripts/check-agent-sync.mjs` over every line.
+
+---
+
+## Startup Sequence
+
+1. Fetch and integrate latest `main`: `git fetch origin main && git rebase origin/main`. Work only on feature branches; NEVER commit to `main` directly.
+2. Run `node scripts/harness/select.mjs --changed <paths> --explain` and read every selected skill before editing; reselect as paths expand. `agents-docs/HARNESS-WORKFLOW.md` is the single authoritative workflow; this file is the concise summary and must not duplicate it.
+3. Stage explicitly by path (never `git add -A` / `git add .`; unstage anything not the task's). Commit with `./scripts/atomic-commit/run.sh` (Key Commands) — safe with unrelated uncommitted changes (autostash); rollback undoes only the just-made commit.
+4. Push ordinary updates with `git push -u origin <branch>`. Rewritten branches require the TIER 1 lease flow.
 
 ---
 
@@ -23,43 +35,25 @@ readonly MAX_PR_TITLE_LENGTH=72
 
 **NEVER ignore these rules. Violations cause security incidents or data loss.**
 
-- **MUST fetch and integrate latest `main` branch before starting any changes.** Run `git fetch origin main && git merge origin/main` (or rebase) to stay up-to-date.
-- **NEVER use `gh pr merge --auto`.** Always merge manually after completing the full checklist: (1) all CI checks pass, (2) all review threads resolved, (3) branch rebased onto latest main (`mergeStateStatus: CLEAN`), then `gh pr merge <N> --squash`. Auto-merge fires asynchronously and silently fails when the branch is BEHIND or threads are unresolved, giving no feedback on what is still blocking.
-- **MUST rebase onto `main` before merging a PR.** If `gh pr view <N> --json mergeStateStatus` returns `BEHIND`, run `git fetch origin main && git rebase origin/main` in the worktree, then `git push --force origin <branch>`.
-- **MUST resolve ALL review threads before merging.** The repo enforces `required_review_thread_resolution: true`. After every push, check with `gh api graphql` for unresolved threads (`isResolved: false`). Fix real issues in code; for false-positive bot findings (e.g. OwlWatch flagging plan documents as live code), resolve via `resolveReviewThread` mutation with a comment explaining why it is a false positive.
-- **NEVER commit to `main` directly.** Always use feature branches + PRs.
-- **NEVER leak secrets, tokens, or credentials in code.** Use `.dev.vars` for local only.
-- **MUST distinguish CLI authentication from operation capability.** Before
-  declaring deployment access blocked, verify CLI identity (`render whoami`,
-  `wrangler whoami`) and inspect installed help for the exact operation. An
-  authenticated CLI may lack the operation (for example, route management);
-  use an authenticated Dashboard or documented API path instead. A missing
-  API-key environment variable does not prove the CLI is logged out; request
-  a key only if the chosen path requires it. Follow repo-specific preflight
-  gates: Wrangler OAuth does not replace Cloudflare's explicit token and
-  account-ID requirement. Never request secrets in chat.
-- **NEVER expose R2 file URLs to clients.** Use signed URLs via Workers.
-- **NEVER skip tests for core permission, sync, or auth flows.**
-- **MUST use Argon2id for password hashing.** Never use bcrypt/scrypt.
-- **MUST revoke sessions immediately on grant change.**
-- **MUST use multi-signal locators (CFI + text + chapter) for annotations per ADR-006.**
-- **MUST emit traceId on every Worker request and critical UI action.** MUST emit traceId BEFORE the path-length guard so observability is preserved even on 414 responses.
-- **MUST guard every regex against untrusted input** using `matchBounded` / `testBounded` from `@do-epub-studio/shared` per ADR-034.
-- **NEVER delete .gitignore files.** Binary/test fixtures must be generated via scripts, not tracked. Deleting .gitignore surfaces binary artifacts into the repo and breaks CI reproducibility.
-- **MUST follow the disclosure process in `SECURITY.md` for any vulnerability — never open a public issue first.**
+- **MUST rebase onto `main` before merging a PR.** If `gh pr view <N> --json mergeStateStatus` returns `BEHIND`, fetch and rebase in the worktree. **NEVER use `gh pr merge --auto`** — merge manually only after all CI checks pass, all review threads are resolved, and `mergeStateStatus: CLEAN`.
+- **Push rule (lease flow).** Ordinary updates: `git push -u origin <branch>`. For an authorized rewritten branch: verify the worktree branch matches the PR head (`git branch --show-current` + `gh pr view <N> --json headRefName`), then push with an explicit expected-remote-SHA lease, e.g. `git push --force-with-lease=<branch>:<expected-remote-sha> --force-if-includes origin <branch>`. If the remote head moved, STOP and reconcile manually — **never automatically retry a rejected lease**.
+- **MUST resolve ALL review threads before merging** (`required_review_thread_resolution: true`). Fix real issues in code; resolve false-positive bot findings (e.g. OwlWatch flagging plan documents as live code) via the `resolveReviewThread` mutation with a justification comment.
+- **NEVER leak secrets, tokens, or credentials in code.** Use `.dev.vars` for local only. Follow the disclosure process in `SECURITY.md` for any vulnerability — never a public issue first.
 - **MUST adhere to the compensating controls and security decisions in `docs/security-posture.md` when modifying auth or resource loading.**
-- **MUST verify git worktree branch matches PR head branch before pushing.** Use `git branch --show-current` (in worktree) + `gh pr view <N> --json headRefName` to confirm. Pushing to a wrong branch won't trigger CI for the PR. Use `git push origin <worktree-branch>:<pr-head-branch> --force` to target the correct branch.**
-- **MUST use semantic design tokens (\`text-foreground\`, \`bg-background\`, etc.) from \`globals.css\` for all UI components to ensure WCAG 2.1 AA accessibility compliance per ADR-063.**
-- **NEVER merge a PR with failing CI checks.** Before merging, verify ALL required checks pass via `gh pr checks <N>`. NEVER use `--admin` to bypass branch protection or merge with failing checks. If a check fails, fix the failure first — no exceptions.
-- **MUST resolve every actionable issue encountered or surfaced** by reading, editing, analysis, lint, typecheck, tests, security scans, reviews, or CI — including pre-existing and unrelated findings anywhere in the repository. Fix root causes in this change set; scope and ownership are not exemptions.
-  - **Warnings count.** Fix every warning, even when its command exits 0: LOC warn-zone entries, drift diagnostics, design warnings, deprecations, bundler/config-loader warnings, and tool output. Never skip, suppress, or weaken a check to get green; rerun the failing sensor after the fix.
-  - **External blocker only.** If the issue is outside repository control and cannot be fixed safely, document exact evidence and leave the task incomplete and uncommitted; never present a plan, ADR, known-issue entry, or follow-up issue as resolution or permission to merge.
-- **MUST pass Codacy Static Code Analysis before merge.** The `Codacy Static Code Analysis` row in `gh pr checks <PR>` is treated as a required check on this repo. New issues from `codacy pull-request gh <org> <repo> <pr>` MUST be fixed in code; suppressions are last-resort and require an inline justification. Local ESLint does NOT cover root-level configs (`vite.config.ts`, `vitest.config.ts`, `playwright.config.ts`) — Codacy does, so a green local `pnpm lint` does not guarantee Codacy green. Always re-check `gh pr checks` after pushing. **Engine names in `.codacy.yml` must use current tool names (e.g., `eslint-8` not `eslint`)** — deprecated names silently break `exclude_paths`. See `.agents/skills/codacy/SKILL.md`.
-- **MUST use static imports over `readFileSync` for repo-bundled assets.** When a Vite/webpack/rollup config or a Node-bundled source needs a JSON file or a static text file (e.g. `VERSION`), prefer `import x from './file.json'` (Vite) or `path.join(__dirname, 'literal')` (Node) over `readFileSync(new URL(..., import.meta.url))`. The `new URL` pattern trips Codacy's `security/detect-non-literal-fs-filename` rule (OWASP path-traversal guard) because the URL is non-literal at the call site. See `.agents/skills/security-code-auditor/SKILL.md` § "File-System Path Patterns".
-- **MUST test security headers (HSTS, CSP defaults) on all responses.** CSP must not be overridden on static file responses.
-- **MUST apply parser timeouts to EPUB content parsing** to prevent infinite loops on malformed input.
-- **NEVER approve pnpm build scripts without review.** `onnxruntime-node` (Transformers.js engine) must stay in pnpm's ignored-builds — its Linux/x64 binding ships in the tarball and no postinstall needs to execute; approving runs arbitrary install-time code.
-- **NEVER let a file larger than 25 MiB reach `apps/web/dist` — Cloudflare Pages rejects the upload of any single file >25 MiB** (asset validation fails _after_ install/tsc/vite/SW all pass and every gzip budget is green; the SW `globIgnores` precache exclusion does NOT exempt a file from the upload). `scripts/check-bundle-budget.mjs` enforces the per-file cap from `.performance-budgets.json → platformLimits` in the quality gate (post-build) and bundle-size CI, and `apps/web/vite.config.ts` drops oversize emitted assets at build time (onnxruntime-web's 25.6 MiB wasm is fetched from ORT's version-pinned CDN at runtime per transformers.js defaults — GOAP-273/#1188).
+- **MUST distinguish CLI authentication from operation capability** before declaring deployment access blocked: verify identity (`wrangler whoami`), inspect installed help for the exact operation, and honor repo-specific preflight gates (Wrangler OAuth does not replace Cloudflare's explicit token + account-ID requirement). Never request secrets in chat. Diagnostics: `docs/runbooks/infrastructure-setup.md`.
+- **NEVER expose R2 file URLs to clients** — use signed URLs via Workers.
+- **NEVER skip tests for core permission, sync, or auth flows.** MUST revoke sessions immediately on grant change. MUST use Argon2id for password hashing (never bcrypt/scrypt). MUST use multi-signal locators (CFI + text + chapter) for annotations per ADR-006.
+- **MUST emit traceId on every Worker request and critical UI action**, BEFORE the path-length guard so observability survives 414s.
+- **MUST guard every regex against untrusted input** using `matchBounded` / `testBounded` from `@do-epub-studio/shared` per ADR-034.
+- **NEVER delete .gitignore files.** Binary/test fixtures are generated via scripts, not tracked.
+- **MUST apply parser timeouts to EPUB content parsing.** MUST test security headers (HSTS, CSP defaults) on all responses; CSP is never overridden on static file responses.
+- **MUST use semantic design tokens (`text-foreground`, `bg-background`, …) from `globals.css`** for all UI components, per ADR-063.
+- **MUST pass Codacy Static Code Analysis before merge.** Fix new findings in code; suppressions are last-resort with inline justification. Local ESLint does not cover root-level configs — always re-check `gh pr checks` after pushing. Engine names in `.codacy.yml` must be current (e.g. `eslint-8`). See `.agents/skills/codacy/SKILL.md`.
+- **MUST use static imports over `readFileSync` for repo-bundled assets** (Vite `import x from './file.json'`; Node `path.join(__dirname, 'literal')`) — the `new URL(..., import.meta.url)` pattern trips Codacy's path-traversal guard. See `.agents/skills/security-code-auditor/SKILL.md` § "File-System Path Patterns".
+- **NEVER approve pnpm build scripts without review.** `onnxruntime-node` stays in pnpm's ignored-builds; approving runs arbitrary install-time code.
+- **NEVER let a file larger than 25 MiB reach `apps/web/dist`** — Cloudflare Pages rejects any single file >25 MiB. Enforced by `scripts/check-bundle-budget.mjs` (`.performance-budgets.json → platformLimits`) and the vite asset drop; onnxruntime-web's wasm loads from ORT's version-pinned CDN at runtime (GOAP-273/#1188). Incident history: `docs/performance-budgets.md`.
+
+**Resolve every actionable issue** surfaced by reading, editing, analysis, lint, typecheck, tests, security scans, reviews, or CI — including pre-existing and unrelated findings anywhere in the repository. Fix root causes in the change set; scope and ownership are not exemptions. **Warnings count:** fix every warning even when its command exits 0. Never skip, suppress, weaken, or defer; rerun the failing sensor after the fix. **External blocker only:** if an issue is outside repository control and cannot be fixed safely, document exact evidence and leave the task incomplete and uncommitted — never present a plan, ADR, known-issue entry, or follow-up issue as resolution or permission to merge.
 
 ---
 
@@ -68,50 +62,37 @@ readonly MAX_PR_TITLE_LENGTH=72
 **Run these before every commit. Failures block merge.**
 
 1. **Run `./scripts/quality_gate.sh` before commit.** No exceptions.
-2. **Validate workflows:** All GitHub Actions workflows MUST pass validation via `./scripts/validate-workflows.sh` (includes `actionlint` and `zizmor` security scanning).
-3. **Use `./scripts/atomic-commit/run.sh --message "type(scope): description" --body "WHY"`.** It is safe to run with unrelated uncommitted changes in the working tree: the pre-push rebase uses `git rebase --autostash` (in-progress work is stashed and restored), and any rollback undoes only the just-made commit (`git reset --soft`) — never the working tree.
-   - **CI failure loop:** when the VERIFY phase reports a failed check (`verify.sh` exit 1), follow the self-fix loop in `scripts/AGENTS.md` § "CI self-fix loop" — fix, verify locally, stage explicit paths only, re-run the same flow. `verify.sh` exit 2 is inconclusive, not a failure: stop and diagnose manually instead of retrying. Never `git add -A`; never stage unrelated user changes.
-4. **Coverage Thresholds:** Enforce minimum coverage via `test:coverage`. The single source of truth for per-package `lines`/`functions`/`branches`/`statements` floors is `coverage-thresholds.json`, imported by every `vitest.config.ts` and mirrored by `codecov.yml` (Codecov gates line coverage only — it has no functions metric, so Vitest is the sole enforcer of function floors; never present Codecov as enforcing them).
-   Never hand-type threshold numbers here or in `CONTRIBUTING.md`: `bash scripts/validate-coverage-parity.sh` (gate phase `coverage-parity`, declared in `scripts/gate-manifest.json` → `local.checks`) fails on any JSON ↔ vitest ↔ codecov ↔ docs drift. Policy: `plans/282-adr-coverage-thresholds-source-of-truth.md`.
-5. **Validate commit message:** Run `./scripts/validate-commit-message.sh` or ensure format matches `type(scope): description` (max 72 chars).
-6. **NEVER ignore lint warnings, typecheck errors, or test failures.** Enforced, not aspirational: every package `lint` script runs `eslint … --max-warnings 0`, so a warning alone fails the command, and `scripts/quality_gate.sh` additionally scans lint **and** build output for diagnostics and fails on a zero exit code that still printed them — bundlers and compilers routinely do exactly that. The build pattern is anchored on tool markers (`(!)`, `[rolldown:`, `[plugin:`, `EMPTY_IMPORT_META`, `warning:`, `deprecated:`), never the bare word "warning", which also appears in benign output like `Built with 0 warnings`.
-   - **`@typescript-eslint/require-await` fires only on a body with a statement and no `await`** (an empty `async () => {}` is exempt). The mechanical fix — adding `await Promise.resolve()` — can therefore silently change what a test measures; where a test exists to observe an empty async callback, use a scoped `eslint-disable` instead (see `apps/web/src/__tests__/scratch-act-probe.test.tsx`).
-     Every actionable failure or warning surfaced anywhere (including pre-existing/unrelated) is in scope. Fix root cause and rerun; warning severity, command exit 0, and scope are no exceptions. Never skip, suppress, weaken, or defer. An external blocker with exact evidence leaves the task incomplete and uncommitted.
-7. **If a lint rule is disabled, add inline comment explaining why.**
-   - **ESLint flat-config plugin scoping rule:** A `rules` override block that references `@typescript-eslint/*` rules MUST either (a) be nested inside a config object that also declares `plugins: { '@typescript-eslint': tseslint }`, or (b) not re-declare those rules at all (inherit from the parent config object). Adding `'@typescript-eslint/some-rule': 'error'` to a bare `{ files, rules }` override block without a `plugins` key causes an ESLint crash ("could not find plugin") in packages that inherit the root config. To enforce a `@typescript-eslint` rule uniformly across all files including tests, set it once in the main config object (which already has `plugins`) — do not duplicate it in a file-glob override. To **relax** a rule for tests, set it to `'off'` in the test-files override. To **tighten** it, simply remove the `'off'` line (the parent `'error'` setting is inherited automatically).
-   - **Always run `pnpm lint` across ALL packages (via `turbo run lint`) before committing** — not just `pnpm --filter <app> lint`. A change to the root `eslint.config.js` affects every package; a local lint pass on one package can hide breakage in others.
-8. **MUST load `goap-agent` skill for any analysis, planning, or multi-step task.** Use GOAP methodology (analyze → decompose → strategize → coordinate → execute → synthesize).
-9. Plans/ADRs record durable decisions only; do not use plans, KNOWN-ISSUES, or follow-up issues to defer actionable failures or warnings. KNOWN-ISSUES.md remains a reference mirror of monitor-tier items; never hand-edit it.
-10. Releases MUST use the `release-management` skill — no manual tags or direct CHANGELOG edits. `release.yml` is the only tag writer; `scripts/release/create-release-tag.sh` performs local preflight and workflow dispatch only.
-11. **CI MUST enforce Lighthouse mobile preset with route-specific performance budgets** for catalog, admin, auth, and offline routes.
-12. **MUST run the `learn` skill after every non-trivial change.** Capture non-obvious learnings in the same PR that produced them, using the scoping rules in `agents-docs/LEARNINGS.md` (project-wide → `agents-docs/LEARNINGS.md`, script → `scripts/AGENTS.md`, skill → `.agents/skills/<name>/AGENTS.md`). A PR is not complete until its learnings are recorded or explicitly none exist.
-13. **NEVER run heavy test suites concurrently.** Two simultaneous vitest runs (e.g. an `E2E_LIVE`/`E2E_DIAG` inference suite plus another package's suite) crash worker forks under memory contention — reported as a phantom `Worker exited unexpectedly`, not as the real cause. Serialize runs (one shell at a time); `quality_gate.sh` already self-locks via the same reason. Before an inference-heavy run, check `free -m` shows **≥ ~2.8 GB available**: serialization alone is not enough — the biggest-RSS process is SIGKILLed at pipeline init even in isolation when the baseline is inflated (symptom: death at a repeatable ~10–12 s; see `agents-docs/LEARNINGS.md`). Mid-run, keep instantaneous `available` ≳ 1.5 GB at generation spikes — a ≥2.8 GB precheck does NOT prevent death (measured SIGTERM at available=908: kill-set + 15 s reaper + one fresh process per item + per-item guard, recipe in `agents-docs/LEARNINGS.md`).
+2. **Validate workflows:** all GitHub Actions workflows MUST pass `./scripts/validate-workflows.sh` (actionlint + zizmor).
+3. **Use `./scripts/atomic-commit/run.sh --message "type(scope): description" --body "WHY"`** — safe with unrelated uncommitted changes (autostash); rollback undoes only the just-made commit. **Never `git add -A`; never stage unrelated user changes** — stage explicit paths only. On a VERIFY failure (exit 1) follow the self-fix loop in `scripts/AGENTS.md` § "CI self-fix loop"; exit 2 is inconclusive — stop and diagnose manually instead of retrying.
+4. **Coverage Thresholds:** enforce floors via `test:coverage`. The single source of truth is `coverage-thresholds.json`, imported by every `vitest.config.ts` and mirrored by `codecov.yml` (Codecov gates line coverage only — Vitest is the sole enforcer of function floors; never present Codecov as enforcing them). Never hand-type threshold numbers; `bash scripts/validate-coverage-parity.sh` fails on any drift. Policy: `plans/282-adr-coverage-thresholds-source-of-truth.md`.
+5. **Validate commit message:** `type(scope): description`, max 72 chars (`./scripts/validate-commit-message.sh`).
+6. **NEVER ignore lint warnings, typecheck errors, or test failures.** Every package `lint` runs `eslint --max-warnings 0`, so a warning alone fails; `quality_gate.sh` also fails an exit-0 run that printed lint **or** build diagnostics. Run `turbo run lint` across ALL packages before committing — a root `eslint.config.js` change affects every package. A disabled lint rule needs an inline justification. ESLint flat-config pitfalls (plugin scoping, `require-await`): `docs/coding-guide.md` § "ESLint configuration rules".
+7. **If a lint rule is disabled, add an inline comment explaining why** (flat-config details in the reference above).
+8. **MUST load `goap-agent` for any analysis, planning, or multi-step task.**
+9. Plans/ADRs record durable decisions only; never defer actionable failures or warnings to plans, KNOWN-ISSUES, or follow-up issues. `KNOWN-ISSUES.md` is a reference mirror of monitor-tier items — never hand-edit it.
+10. Releases MUST use the `release-management` skill — no manual tags or direct CHANGELOG edits. `release.yml` is the only tag writer.
+11. CI MUST enforce the Lighthouse mobile preset with route-specific performance budgets for catalog, admin, auth, and offline routes.
+12. **MUST run the `learn` skill after every non-trivial change**, recording non-obvious learnings in the same PR per `agents-docs/LEARNINGS.md` scoping (project-wide → `LEARNINGS.md`, script → `scripts/AGENTS.md`, skill → skill `AGENTS.md`). A PR is not complete without recorded learnings or an explicit "none".
+13. **NEVER run heavy test suites concurrently** — two simultaneous vitest runs crash worker forks (phantom `Worker exited unexpectedly`). Serialize runs; `quality_gate.sh` self-locks. Before inference-heavy runs, check `free -m` shows ≥ ~2.8 GB available. Diagnosis recipes: `agents-docs/LEARNINGS.md`.
 
 ---
 
 ## TIER 3 — STYLE (Guidelines)
 
-**Follow these for consistency. Non-blocking but reviewed.**
+Non-blocking but reviewed.
 
-- **Max 500 LOC per source file.**
-- **No hardcoded environment-specific URLs.**
-- **No hardcoded dates.** Use current date from environment: `date +"%Y-%m-%d"` or `new Date().toISOString()`. Never write literal dates like "September 2025" in plans/documentation.
-- **No `any` unless justified and isolated.**
-- **Use Zod for boundary validation, Zustand for state, Tailwind for styling.**
-- **Use Vitest + Playwright with `pool: 'forks'` for test isolation.**
-- **Use OKLCH for color tokens** to ensure perceptually uniform lightness and wide-gamut P3 support.
-- **Enable View Transitions** for all page-to-page navigations.
-- **Enforce mutual exclusivity** for reader side-panels (TOC, Settings, etc.).
-- **New UI strings must land in all locales together**: add the key to `apps/web/src/i18n/en.ts` **and** the 12 non-English locale files in the same change — each locale is typed `Record<TranslationKeys, …>`, so typecheck fails until every file has it; parity tests gate key-set equality, non-empty values, and `{count}` interpolation (`{other}` params are free).
+- Max 500 LOC per source file. No hardcoded environment-specific URLs. No hardcoded dates — use `new Date().toISOString()`; never write literal dates in plans/documentation.
+- No `any` unless justified and isolated. Zod for boundary validation, Zustand for state, Tailwind for styling. OKLCH color tokens.
+- Vitest + Playwright with `pool: 'forks'` for test isolation. Enable View Transitions for page-to-page navigation. Enforce mutual exclusivity for reader side-panels (TOC, Settings, …).
+- New UI strings land in all locales together: add the key to `apps/web/src/i18n/en.ts` **and** the 12 non-English locale files in the same change — typecheck fails until every file has it; parity tests gate key-set equality, non-empty values, and `{count}` interpolation (`{other}` params are free).
 
 ---
 
-## TIER 4 — REFERENCE (See Agents-Docs)
+## TIER 4 — REFERENCE
 
-- **Architecture & TRIZ:** See `docs/coding-guide.md`, `plans/archive/001-006` (TRIZ + architecture decisions)
-- **Skills & learnings:** Run `ls .agents/skills/` or see `agents-docs/AVAILABLE_SKILLS.md` + `LEARNINGS.md`
-- **GOAP + ADR pattern:** See `plans/archive/020-goap-sprint-141.md` + `plans/archive/024-adr-warning-management.md`
-- **Swarm completion:** All 28 gaps (G1–G28) closed (2026-06-15); Waves 1–4 hardening complete (2026-07-30). See `analysis/SWARM_ANALYSIS.md` + `plans/097-goap-swarm-close-all-gaps.md`.
+- **Architecture & TRIZ:** `docs/coding-guide.md`, `plans/archive/001-006` (TRIZ + architecture decisions)
+- **Skills & learnings:** `ls .agents/skills/`, `agents-docs/AVAILABLE_SKILLS.md`, `agents-docs/LEARNINGS.md`
+- **GOAP + ADR pattern:** `plans/archive/020-goap-sprint-141.md`, `plans/archive/024-adr-warning-management.md`
 
 ---
 
@@ -119,27 +100,25 @@ readonly MAX_PR_TITLE_LENGTH=72
 
 Pick the mode before starting work. The mode changes the depth of the plan, never the rules: every TIER 1/TIER 2 rule, the required skill loads (Tier 2 #8), callsite inspection, and the Compliance Self-Check apply in both modes.
 
-- **Light** — contained, low-risk, single-area work (one file or one callsite; no state/schema/auth surface). Load the matching skill, inspect every callsite you touch, and run targeted verification of what you changed. No separate todo list or GOAP plan for the change itself — Tier 2 #9 still requires fixing every actionable issue or warning surfaced.
-- **Full** — multi-file, cross-package, state/schema, security, or plan work. Required: explicit sequencing plus a tracked todo list, and runtime evidence (command output) behind every claim. When unsure, use Full, and escalate Light → Full the moment the change reaches a shared callsite, a permission/auth path, or a second package.
+- **Light** — contained, low-risk, single-area work (one file or one callsite; no state/schema/auth surface). Load the matching skill, inspect every callsite touched, run targeted verification. No separate todo list or GOAP plan; Tier 1 issue-resolution still applies.
+- **Full** — multi-file, cross-package, state/schema, security, or plan work. Required: explicit sequencing plus a tracked todo list, and runtime evidence behind every claim. When unsure use Full; escalate Light → Full the moment the change reaches a shared callsite, a permission/auth path, or a second package.
 
 ---
 
 ## Compliance Self-Check
 
-Run this before finalizing ANY response:
+Run before finalizing ANY response:
 
-- [ ] Did I read ALL of AGENTS.md (not just first half)?
-- [ ] Did I fetch and merge latest main branch before starting work?
-- [ ] Did I check Named Constants for any values I used?
+- [ ] Did I read ALL of AGENTS.md (not just the first half)?
+- [ ] Did I fetch and merge latest main before starting work?
+- [ ] Did I check Named Constants for values I used?
 - [ ] Did I verify no secrets/tokens in my output?
 - [ ] Did I verify CLI identity and operation support before declaring deployment access blocked?
-- [ ] Did I load `goap-agent` skill for analysis/planning tasks?
+- [ ] Did I load `goap-agent` for analysis/planning tasks (Tier 2 #8)?
 - [ ] Did I fix every actionable failure and warning across the repository, including pre-existing/unrelated, and rerun affected sensors?
-- [ ] If an external blocker remains, did I capture exact evidence and leave the task incomplete/uncommitted rather than call it resolved?
-- [ ] Did I run quality gate before commit?
-- [ ] Is my commit message under 72 chars with correct format?
-- [ ] Did I use feature branch (not main) for changes?
-- [ ] Did I capture non-obvious learnings via the `learn` skill in this PR (Tier 2 #12)?
+- [ ] If an external blocker remains, did I capture exact evidence and leave the task incomplete/uncommitted?
+- [ ] Did I run the quality gate before commit, use a feature branch, and keep the commit message ≤72 chars?
+- [ ] Did I capture non-obvious learnings via the `learn` skill (Tier 2 #12)?
 
 ---
 
@@ -148,31 +127,25 @@ Run this before finalizing ANY response:
 The skill catalog is generated — never hand-edit it and never copy it back into this file.
 
 - **Catalog:** `agents-docs/AVAILABLE_SKILLS.md` (generated by `scripts/generate-available-skills.py` from `.agents/skills/*/SKILL.md`)
-- **Discover:** `ls .agents/skills/` or `do-harness skills suggest --query "cut a release"` — **authoring guide:** `agents-docs/SKILLS.md`
+- **Discover:** `ls .agents/skills/` or `do-harness skills suggest --query "…"` — **authoring guide:** `agents-docs/SKILLS.md`
 
 ---
 
 ## Key Commands
 
 ```bash
-# Environment: Node 22.13+ or Node 24.x, matching `package.json` and CI; other majors are unsupported.
-export PATH=/home/node/.local/bin:$PATH   # persistent ~/.local/node22 symlink
+# Environment: Node 22.13+ or Node 24.x, matching package.json and CI; other majors unsupported.
 
-# Quality gates
-./scripts/quality_gate.sh              # Full gate (lint + typecheck + test + design)
+./scripts/quality_gate.sh                # Full gate (lint + typecheck + test + design)
 SKIP_DESIGN=1 ./scripts/quality_gate.sh  # Skip impeccable detector
 IMPECCABLE_REQUIRED=1 ./scripts/quality_gate.sh  # Design gate blocks on findings
-./scripts/minimal_quality_gate.sh      # Fast gate (lint + typecheck only)
-./scripts/health-check.sh              # Dev environment check
+./scripts/minimal_quality_gate.sh        # Fast gate (lint + typecheck only)
+./scripts/health-check.sh                # Dev environment check
+./scripts/generate-bundle-baseline.sh    # Bundle baseline (docs/performance-budgets.md)
 
-# Bundle baseline regeneration (see docs/performance-budgets.md)
-./scripts/generate-bundle-baseline.sh  # Rebuild + regenerate bundle-baseline.json
-
-# Commit workflow
 ./scripts/atomic-commit/run.sh --message "type(scope): description" --body "WHY"
-./scripts/validate-commit-message.sh <file>  # Validate commit message
+./scripts/validate-commit-message.sh <file>
 
-# Codacy — query PR findings (see Skills Reference for skill)
 codacy pull-request gh d-oit do-epub-studio <PR> --output json
 ```
 
@@ -180,20 +153,8 @@ codacy pull-request gh d-oit do-epub-studio <PR> --output json
 
 ## Agent Completion Contract (do-harness)
 
-Canonical path: `agents-docs/HARNESS-WORKFLOW.md`. Before editing, run
-`node scripts/harness/select.mjs --changed <path> --explain`, read all selected
-skills, and reselect as paths expand; load mandatory task skills it misses.
+Canonical path: `agents-docs/HARNESS-WORKFLOW.md` — it owns the exact command sequence. Before editing, run `node scripts/harness/select.mjs --changed <path> --explain`, read all selected skills, and reselect as paths expand; load mandatory task skills it misses.
 
-```bash
-DO_HARNESS_AUTO_REPORT=off do-harness explain --set feedback --changed
-DO_HARNESS_AUTO_REPORT=off do-harness verify --set feedback --changed --record
-DO_HARNESS_AUTO_REPORT=off do-harness verify --set verification --strict --record
-DO_HARNESS_AUTO_REPORT=off do-harness status --set verification
-```
+Never accept empty sensors or weaken a sensor. Fix all actionable failures and warnings, including pre-existing/unrelated. After commit, repeat verification with `--since origin/main`. External blockers leave the task incomplete and uncommitted.
 
-Never accept empty sensors or weaken a sensor. Fix all actionable failures and warnings, including pre-existing/unrelated. After commit, repeat verification
-with `--since origin/main`. External blockers leave the task incomplete and
-uncommitted.
-
-CI enforces this contract (ADR-1008): pinned strict/recorded verification,
-evidence checks, and artifact upload. See `llms.txt` / `llms-full.txt`.
+CI enforces this contract (ADR-1008): pinned strict/recorded verification, evidence checks, and artifact upload. See `llms.txt` / `llms-full.txt`.

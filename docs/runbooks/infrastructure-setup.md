@@ -373,3 +373,12 @@ pnpm exec wrangler r2 object list do-epub-studio-books
 # Apply D1 migrations
 pnpm --filter @do-epub-studio/worker exec wrangler d1 migrations apply do-epub-studio --remote
 ```
+
+## Deployment diagnostics (agent preflight)
+
+Distinguish CLI authentication from operation capability before declaring deployment access blocked:
+
+1. Verify CLI identity (`render whoami`, `wrangler whoami`) and inspect installed help for the exact operation. An authenticated CLI may lack the operation (for example, route management); use an authenticated Dashboard or documented API path instead.
+2. A missing API-key environment variable does not prove the CLI is logged out; request a key only if the chosen path requires it.
+3. Follow repo-specific preflight gates: Wrangler OAuth does not replace Cloudflare's explicit token and account-ID requirement.
+4. Never request secrets in chat.

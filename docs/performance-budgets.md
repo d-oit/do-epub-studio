@@ -62,3 +62,7 @@ are not baselined** — tracked as a follow-up in
 | `bundle:budget:enforce` fails on entry chunk / total delta | Rebuild the route that grew, confirm the growth is intentional, then regenerate and commit the baseline                                                        |
 | Absolute budget exceeded (not a delta)                     | Refactor or code-split the offending chunk; do **not** raise `gzipBudgets` without an ADR                                                                      |
 | `bundle-sizes` differ between local and CI                 | Confirm both used the same lockfile and dependency set; the generator reads the Vite build manifest, so first run `pnpm install --frozen-lockfile` and rebuild |
+
+## Incident history: 25 MiB per-file Pages cap
+
+Asset validation fails _after_ install/tsc/vite/SW all pass and every gzip budget is green; the SW `globIgnores` precache exclusion does NOT exempt a file from the upload. `scripts/check-bundle-budget.mjs` enforces the per-file cap from `.performance-budgets.json → platformLimits` in the quality gate (post-build) and bundle-size CI, and `apps/web/vite.config.ts` drops oversize emitted assets at build time. onnxruntime-web's 25.6 MiB wasm is fetched from ORT's version-pinned CDN at runtime per transformers.js defaults (GOAP-273/#1188).

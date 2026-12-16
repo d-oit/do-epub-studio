@@ -181,3 +181,10 @@ Anchor drift, offline conflict, grant leakage, auth complexity, storage mistakes
 Private GitHub repo, pnpm + turbo monorepo, `apps/web` + `apps/worker` + `packages/*`, Cloudflare Workers + R2 + D1, `wrangler.jsonc`, Wrangler secrets, `.dev.vars` local dev, `.env.local` browser-safe, EPUB.js MVP, IndexedDB + Cache Storage offline, `AGENTS.md` + `plans/` for AI execution.
 
 **Best first milestone:** one private EPUB, one approved reader grant, one authenticated reading session, one offline-capable resume flow.
+
+## 33. ESLint configuration rules
+
+Moved from `AGENTS.md` (issue #1617); linked from its lint rule.
+
+- **`@typescript-eslint/require-await` fires only on a body with a statement and no `await`** (an empty `async () => {}` is exempt). The mechanical fix — adding `await Promise.resolve()` — can silently change what a test measures; where a test exists to observe an empty async callback, use a scoped `eslint-disable` instead (see `apps/web/src/__tests__/scratch-act-probe.test.tsx`).
+- **ESLint flat-config plugin scoping rule:** a `rules` override block that references `@typescript-eslint/*` rules MUST either (a) be nested inside a config object that also declares `plugins: { '@typescript-eslint': tseslint }`, or (b) not re-declare those rules at all (inherit from the parent config object). Adding `'@typescript-eslint/some-rule': 'error'` to a bare `{ files, rules }` override without a `plugins` key causes an ESLint crash ("could not find plugin") in packages that inherit the root config. To enforce a `@typescript-eslint` rule uniformly across all files including tests, set it once in the main config object (which already has `plugins`). To relax a rule for tests, set it to `'off'` in the test-files override; to tighten it, remove the `'off'` line (the parent `'error'` setting is inherited automatically).

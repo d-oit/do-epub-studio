@@ -48,6 +48,11 @@ const SOFT_LOC_CAP = 80;
 // Canonical AGENTS.md LOC cap (AGENTS.md "max 200 LOC" rule).
 const CANONICAL_LOC_CAP = 200;
 
+// Canonical AGENTS.md byte cap (issue #1617): the measured UTF-8 size of the
+// guide, excluding no lines. Agreed limit documented in AGENTS.md Named
+// Constants (MAX_BYTES_AGENTS_MD).
+const CANONICAL_BYTE_CAP = 14336;
+
 // Sections from AGENTS.md that must NOT appear (verbatim) in adapters.
 const FORBIDDEN_SECTION_HEADINGS = [
   '## Named Constants',
@@ -129,10 +134,17 @@ function checkAdapter(relPath) {
 
 const agentsContent = readCanonicalAgentsFile();
 const agentsLines = agentsContent.split('\n').length;
+const agentsBytes = Buffer.byteLength(agentsContent, 'utf8');
 
 // 2. AGENTS.md LOC guard (enforce the AGENTS.md "max 200 LOC" rule).
 if (agentsLines > CANONICAL_LOC_CAP) {
   err('AGENTS.md', `exceeds ${CANONICAL_LOC_CAP} LOC cap (currently ${agentsLines})`);
+}
+
+// 2b. AGENTS.md byte guard (issue #1617): a line ceiling alone allows lengthy
+// paragraphs; the byte cap bounds the guide's loaded size.
+if (agentsBytes > CANONICAL_BYTE_CAP) {
+  err('AGENTS.md', `exceeds ${CANONICAL_BYTE_CAP}-byte cap (currently ${agentsBytes} bytes)`);
 }
 
 // 3. Local skill-lock audit — `sourceType: "local"` entries pin the sha256
@@ -176,5 +188,7 @@ if (failed > 0) {
 
 console.log('✓ All agent adapters are thin and reference AGENTS.md.');
 console.log('✓ Local skills-lock entries match their SKILL.md hashes.');
-console.log(`  AGENTS.md: ${agentsLines} LOC (cap ${CANONICAL_LOC_CAP})`);
+console.log(
+  `  AGENTS.md: ${agentsLines} LOC (cap ${CANONICAL_LOC_CAP}), ${agentsBytes} bytes (cap ${CANONICAL_BYTE_CAP})`,
+);
 console.log(`  ${ADAPTERS.length} adapter files checked (cap ${SOFT_LOC_CAP} LOC each)`);
