@@ -26,7 +26,7 @@ LT_HOME="${LT_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/do-epub-studio/languagetool}
 # so the content is verified against a pinned digest. Drift fails loudly and
 # is re-pinned consciously in both constants — never silently updated.
 LT_PIN_VERSION="6.9-SNAPSHOT"
-LT_PIN_SHA256="8efc9fca82aacbd4ab68d46f4317ec3fb96542bceaaace254aeeefecf839b13d"
+LT_PIN_SHA256="88ea06e00476012f2b0b08d9e044d3f97b5dcd074481a7059f731b893f70516a"
 LT_ZIP_URL="https://languagetool.org/download/snapshots/LanguageTool-latest-snapshot.zip"
 # JRE: major pinned to 17+ (LanguageTool requirement), patch floats so security
 # updates flow in (ADR-274 D4).
