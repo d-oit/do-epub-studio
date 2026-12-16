@@ -234,17 +234,19 @@ describe('editorial grounding validator (deterministic)', () => {
 });
 
 describe('qualification gate (honest availability)', () => {
-  it('records local-engine met for all four categories and cloud still unmet', () => {
+  it('records local-engine met for all four categories and cloud met for story/logic', () => {
     const local = milestone('local-engine');
     expect(local.status).toBe('met');
     expect(local.qualifiedAt).not.toBeNull();
     expect(local.categories).toEqual(['spelling', 'grammar', 'story', 'logic']);
     expect(local.notes.length).toBeGreaterThan(20);
 
+    // GOAP-1436: the cloud milestone is met for the model-served categories on
+    // recorded evidence — official-docs terms check plus the §3 corpus run.
     const cloud = milestone('cloud-provider');
-    expect(cloud.status).toBe('unmet');
-    expect(cloud.qualifiedAt).toBeNull();
-    expect(cloud.categories).toHaveLength(0);
+    expect(cloud.status).toBe('met');
+    expect(cloud.qualifiedAt).not.toBeNull();
+    expect(cloud.categories).toEqual(['story', 'logic']);
     expect(cloud.notes.length).toBeGreaterThan(20);
   });
 
@@ -395,24 +397,34 @@ describe('engine-quality properties after the local-engine flips', () => {
   // and asserting that keeps the debt visibly closed rather than forgotten.
   const deferred: string[] = [];
 
-  it('qualifies story/logic locally only with B2 evidence on the milestone', () => {
+  it('qualifies story/logic via two evidence-backed milestones (local B2, cloud GOAP-1436)', () => {
     const storyLogic = QUALIFICATION_MILESTONES.filter(
       (entry) => entry.categories.includes('story') || entry.categories.includes('logic'),
     );
-    expect(storyLogic).toHaveLength(1);
-    const [entry] = storyLogic;
-    expect(entry?.id).toBe('local-engine');
-    expect(entry?.status).toBe('met');
+    expect(storyLogic).toHaveLength(2);
+    const [local, cloud] = storyLogic;
+    expect(local?.id).toBe('local-engine');
+    expect(local?.status).toBe('met');
     // The flip is reporting-only, so it must carry evidence, not just a flag.
-    expect(entry?.notes).toContain('B2');
-    expect(entry?.notes).toMatch(/corpus items 3\/5/);
+    expect(local?.notes).toContain('B2');
+    expect(local?.notes).toMatch(/corpus items 3\/5/);
     // And it must not claim more coverage than was actually measured.
-    expect(entry?.notes).toContain('NOT WebGPU-measured');
+    expect(local?.notes).toContain('NOT WebGPU-measured');
+    // The cloud milestone carries its own evidence: terms citation + corpus.
+    expect(cloud?.id).toBe('cloud-provider');
+    expect(cloud?.status).toBe('met');
+    expect(cloud?.notes).toMatch(/data-usage/);
+    expect(cloud?.notes).toMatch(/items 3\/5\/6/);
+    expect(cloud?.notes).toContain('3/3');
   });
 
-  it('keeps cloud unqualified — no provider is selected', () => {
-    expect(milestone('cloud-provider').status).toBe('unmet');
-    expect(milestone('cloud-provider').categories).toEqual([]);
+  it('keeps cloud availability honest — met only with recorded evidence', () => {
+    const cloud = milestone('cloud-provider');
+    expect(cloud.status).toBe('met');
+    expect(cloud.categories).toEqual(['story', 'logic']);
+    // Evidence-backed, not just a flag: the terms source and the corpus draw
+    // counts must stay in the notes for the qualification to remain reviewable.
+    expect(cloud.notes).toMatch(/Zero data retention|zero data retention|No training/);
   });
 
   it('still refuses every category when no engine is present', () => {

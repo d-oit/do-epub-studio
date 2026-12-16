@@ -384,7 +384,7 @@ describe('Cloud dispatch (GOAP-1436, qualified provider)', () => {
     // The prompt went to the binding with the numbered passages, not raw book rows.
     expect(runMock).toHaveBeenCalledTimes(1);
     const runArgs = runMock.mock.calls[0];
-    expect(String(runArgs?.[0])).toContain('llama-3.1-8b-instruct');
+    expect(String(runArgs?.[0])).toContain('llama-3.3-70b-instruct');
     expect(JSON.stringify(runArgs?.[1])).toContain('thirty-two');
   });
 

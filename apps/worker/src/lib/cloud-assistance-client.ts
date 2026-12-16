@@ -27,7 +27,10 @@ import type { AssistanceFinding } from '@do-epub-studio/schema';
  * finding, and a failed draw is an honest refusal — never a fabricated result.
  */
 
-export const CLOUD_ASSISTANCE_MODEL = '@cf/meta/llama-3.1-8b-instruct-fp8';
+// Pin: live catalog queried via env.AI.models() (2026-12-16): the 3.1-8b
+// instruct models were deprecated 2026-11-20; this is the account's fast
+// 70b instruct variant — strongest at verbatim-quote JSON adherence.
+export const CLOUD_ASSISTANCE_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 
 /** Findings cap shares one source of truth with the prompt contract. */
 const MAX_OUTPUT_TOKENS = 1_024;

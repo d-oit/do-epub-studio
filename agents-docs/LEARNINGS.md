@@ -1056,3 +1056,10 @@ Temporary probe: with ci.yml's `paths-ignore` removed, a markdown-only PR must n
 
 - **`check-adr-index.mjs` reconciles a plan row against every file listed in its File cell, not just the one you edited.** Flipping GOAP-999's index row to DONE failed the gate until the status lines of BOTH `plans/999-goap-…-audit.md` and `plans/999-adr-…-contract.md` agreed with it; update all companions in the same edit.
 - **Plain `node --experimental-strip-types` cannot run repo `.ts` (extensionless relative imports), and vitest 4 ships no `vite-node`.** To script one-off adapter/inference runs, drop a temp `*.test.ts` with a `/** @vitest-environment node */` pragma into `src/ai/__tests__/`, run it with `E2E_LIVE=1 vitest run`, write JSON to `/tmp`, then delete the file — jsdom (the package default) kills every generation with the realm `Float32Array` error.
+
+### GOAP-1436 cloud dispatch qualification (2026-12-16)
+
+- **Workers AI model deprecation surfaces only at runtime** (`AiError: 5028 … was deprecated on <date>`) — the generated `worker-configuration.d.ts` catalog lags the live one. Query `env.AI.models()` through the binding for the account's authoritative catalog before pinning a model; a deprecation discovered after a pin looks like an adapter bug.
+- **`wrangler types` output is not Prettier-stable** across wrangler versions (the regenerated `worker-configuration.d.ts` failed `prettier --check .` with 14k whitespace changes); run `prettier --write` on it after every regeneration or the gate fails.
+- **`extractAssistantText` knows pipeline shapes only** — Workers AI answers `{ response: string }`; unwrap it before handing model output to the shared parsing contract.
+- **Regenerate `worker-configuration.d.ts` with `.dev.vars` temporarily moved aside** (the env.ts header rule): the generator inlines local secrets into the otherwise-committed artifact; `mv` it away, run `wrangler types`, restore, and verify `git diff` shows no secret material.
