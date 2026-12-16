@@ -440,6 +440,16 @@ export async function mockReaderApi(
       body: JSON.stringify({ ok: true, data: null }),
     });
   });
+  // ADR-313 D7: the reader performs a background glossary lookup on book load
+  // (GOAP-1434); without a safe default it surfaces as an uncaught network
+  // error in specs that never exercise glossary behaviour.
+  await pageOrContext.route('**/api/books/*/glossary', async (route: Route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true, data: [] }),
+    });
+  });
   if (opts.includeFeedback !== false) {
     await pageOrContext.route('**/api/books/*/feedback', async (route: Route) => {
       await route.fulfill({

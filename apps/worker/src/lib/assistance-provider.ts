@@ -22,8 +22,6 @@ export interface AssistanceProviderConfig {
   provider: string;
 }
 
-export type AssistanceDispatchRefusalReason = 'cloud_not_configured' | 'cloud_not_qualified';
-
 export function resolveAssistanceProvider(env: Env): AssistanceProviderConfig | null {
   const provider = env.ASSISTANCE_CLOUD_PROVIDER?.trim();
   if (!provider || !ALLOWED_ASSISTANCE_PROVIDERS.has(provider)) {
