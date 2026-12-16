@@ -1,10 +1,14 @@
 import { useCallback } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { matchBounded } from '@do-epub-studio/shared';
 import { useAuthStore, useReaderStore } from '../../../stores';
 import type { Bookmark, Comment, Highlight } from '../../../stores/reader';
 import { apiRequest } from '../../../lib/api';
-import { parseNotesMarkdown } from '../lib/export-notes-markdown';
+import {
+  parseNotesMarkdown,
+  NOTES_MAX_TOTAL_CHARS,
+  type NotesParseFailureReason,
+} from '../lib/export-notes-markdown';
+import { deterministicUuid } from '../../../lib/portability/identity';
 import {
   NOTES_FORMAT_VERSION,
   NOTES_MIME_TYPE,
@@ -35,6 +39,10 @@ export interface NotesImportResult {
   bookmarks: Bookmark[];
   skipped: number;
   errors: string[];
+  /** Machine-readable rejection reason when the file itself was not accepted. */
+  reason?: NotesParseFailureReason;
+  /** Line-level parse counters (records / malformed / oversized), when parsed. */
+  report?: { records: number; malformed: number; oversizedLines: number };
 }
 
 function highlightToExported(h: Highlight): ExportedHighlight {
@@ -87,17 +95,20 @@ function bookmarkToExported(b: Bookmark): ExportedBookmark {
 export function buildNotesExport(params: {
   bookTitle: string;
   bookId: string | null;
+  /** Privacy-aware portable identity (UUID v5 of the book id), issue #1619. */
+  bookIdentity: string | null;
   highlights: Highlight[];
   comments: Comment[];
   bookmarks: Bookmark[];
 }): NotesExport {
-  const { bookTitle, bookId, highlights, comments, bookmarks } = params;
+  const { bookTitle, bookId, bookIdentity, highlights, comments, bookmarks } = params;
   return {
     format: 'do-epub-studio-notes',
     version: NOTES_FORMAT_VERSION,
     exportedAt: new Date().toISOString(),
     bookTitle,
     bookId,
+    bookIdentity,
     annotations: [
       ...highlights.map(highlightToExported),
       ...comments.filter((c) => c.status !== 'deleted').map(commentToExported),
@@ -112,7 +123,9 @@ export function notesExportToMarkdown(payload: NotesExport): string {
     '',
     `<!-- format: ${payload.format} v${payload.version} -->`,
     `<!-- exportedAt: ${payload.exportedAt} -->`,
-    payload.bookId ? `<!-- bookId: ${payload.bookId} -->` : '',
+    // Legacy exports carried the raw internal id; current exports write only
+    // the one-way portable identity (issue #1619).
+    payload.bookIdentity ? `<!-- bookIdentity: ${payload.bookIdentity} -->` : '',
     '',
   ].filter(Boolean);
 
@@ -248,50 +261,56 @@ function exportedToEntities(payload: NotesExport): {
   return { highlights, comments, bookmarks, skipped, errors };
 }
 
-export function importNotesFromMarkdown(markdown: string): NotesImportResult {
-  const payload = parseNotesMarkdown(markdown);
-  if (!payload) {
+export async function importNotesFromMarkdown(markdown: string): Promise<NotesImportResult> {
+  const parsed = await parseNotesMarkdown(markdown);
+  if (!parsed.ok) {
     return {
       ok: false,
       highlights: [],
       comments: [],
       bookmarks: [],
       skipped: 0,
-      errors: [
-        'Unrecognized notes format — expected `<!-- format: do-epub-studio-notes v1 -->` header.',
-      ],
+      errors: [importFailureMessage(parsed.reason)],
+      reason: parsed.reason,
     };
   }
-  const entities = exportedToEntities(payload);
+  const entities = exportedToEntities(parsed.export);
   return {
     ok: entities.errors.length === 0,
+    report: parsed.report,
     ...entities,
   };
 }
 
 export type NotesMarkdownParseResult =
   | { ok: true; export: NotesExport }
-  | { ok: false; reason: 'empty' | 'invalid_format' | 'unsupported_version' };
+  | { ok: false; reason: 'empty' | 'invalid_format' | 'unsupported_version' | 'too_large' };
 
 /**
- * Classified parse for the import preview (issue #1620): distinguishes an
- * empty file, an unrecognized format, and a future format version so the UI
- * can show a specific status message instead of one generic failure.
+ * Classified parse for the import preview (issues #1620/#1619): distinguishes
+ * an empty file, an unrecognized format, a future format version, and an
+ * oversized file so the UI can show a specific status message instead of one
+ * generic failure. Async since the parser derives stable UUID identities.
  */
-export function parseNotesMarkdownResult(markdown: string): NotesMarkdownParseResult {
-  if (markdown.trim().length === 0) return { ok: false, reason: 'empty' };
-  const header = markdown.slice(0, 512);
-  const versionMatch = matchBounded(
-    /<!--\s*format:\s*do-epub-studio-notes\s+v(\d+)\s*-->/,
-    header,
-    header.length,
-  );
-  if (!versionMatch) return { ok: false, reason: 'invalid_format' };
-  if (versionMatch[1] !== String(NOTES_FORMAT_VERSION)) {
-    return { ok: false, reason: 'unsupported_version' };
+export async function parseNotesMarkdownResult(
+  markdown: string,
+): Promise<NotesMarkdownParseResult> {
+  const parsed = await parseNotesMarkdown(markdown);
+  if (parsed.ok) return { ok: true, export: parsed.export };
+  return { ok: false, reason: parsed.reason };
+}
+
+function importFailureMessage(reason: NotesParseFailureReason): string {
+  switch (reason) {
+    case 'too_large':
+      return `Notes file exceeds the ${NOTES_MAX_TOTAL_CHARS} character limit.`;
+    case 'empty':
+      return 'Notes file is empty.';
+    case 'unsupported_version':
+      return 'Unsupported notes format version — expected `<!-- format: do-epub-studio-notes v1 -->`.';
+    case 'invalid_format':
+      return 'Unrecognized notes format — expected `<!-- format: do-epub-studio-notes v1 -->` header.';
   }
-  const parsed = parseNotesMarkdown(markdown);
-  return parsed ? { ok: true, export: parsed } : { ok: false, reason: 'invalid_format' };
 }
 
 export function parseExportFilename(
@@ -334,9 +353,14 @@ export function useExportNotes(): UseExportNotesReturn {
   const handleExportNotes = useCallback(
     async (bookTitle: string | null | undefined, format: NotesExportFormat = 'markdown') => {
       if (format === 'markdown') {
+        // One-way portable identity instead of the raw internal book id
+        // (issue #1619): re-imports can bind the file to this book without
+        // leaking the id itself.
+        const identity = bookId ? await deterministicUuid(`book:${bookId}`) : null;
         const payload = buildNotesExport({
           bookTitle: bookTitle ?? 'Book',
           bookId: null,
+          bookIdentity: identity,
           highlights,
           comments,
           bookmarks,

@@ -1,213 +1,131 @@
 import { matchBounded } from '@do-epub-studio/shared';
+import { deterministicUuid, anchorIdentityKey } from '../../../lib/portability/identity';
 import type { NotesExport, ExportedAnnotation } from './notes-types';
 import { NOTES_FORMAT_VERSION } from './notes-types';
+import { parseHighlightLine, parseBookmarkLine, parseCommentLine } from './notes-line-parsers';
+import { MAX_RECORD_LINE } from './notes-limits';
 
-function findCfiInBrackets(text: string): string | null {
-  const markerIdx = text.indexOf('[epubcfi(');
-  if (markerIdx < 0) return null;
-  let depth = 1;
-  let i = markerIdx + '[epubcfi('.length;
-  while (i < text.length && depth > 0) {
-    const ch = text.charAt(i);
-    if (ch === '[') depth += 1;
-    else if (ch === ']') depth -= 1;
-    i += 1;
+/**
+ * Upper bound on accepted Markdown bytes (issue #1619). Enforced by the caller
+ * on `file.size` BEFORE `file.text()` and re-checked here on the decoded
+ * string, so a multi-megabyte file never reaches the regex stage.
+ */
+export const NOTES_MAX_TOTAL_CHARS = 3 * 1024 * 1024;
+
+/** The format comment must appear within the first lines of the metadata region. */
+const MAX_FORMAT_HEADER_LINES = 16;
+/** Header (metadata) region: lines before the first `## ` section, bounded. */
+const MAX_HEADER_LINES = 64;
+const MAX_HEADER_CHARS = 2048;
+
+/** Classification counters for what the parser did with each line. */
+export interface NotesParseReport {
+  totalLines: number;
+  /** Records successfully parsed into annotations. */
+  records: number;
+  /** `- ` lines inside a known section that could not be parsed. */
+  malformed: number;
+  /** Lines skipped for exceeding the per-line length bound. */
+  oversizedLines: number;
+}
+
+export type NotesParseFailureReason =
+  'empty' | 'invalid_format' | 'unsupported_version' | 'too_large';
+
+export type NotesParseResult =
+  | { ok: true; export: NotesExport; report: NotesParseReport }
+  | { ok: false; reason: NotesParseFailureReason };
+
+/**
+ * Metadata comes ONLY from the bounded header region (lines before the first
+ * `## ` section), matched per complete line, so body text can never inject
+ * metadata (issue #1619). `matchBounded` itself stays untouched.
+ */
+function headerRegionOf(markdown: string): { region: string; lines: string[] } {
+  const allLines = markdown.split('\n');
+  const headerLines: string[] = [];
+  for (const rawLine of allLines) {
+    if (headerLines.length >= MAX_HEADER_LINES) break;
+    const line = rawLine.trim();
+    if (line.startsWith('## ')) break;
+    headerLines.push(line);
   }
-  if (depth !== 0) return null;
-  const close = i - 1;
-  const inside = text.slice(markerIdx + 1, close);
-  if (inside.length > 600 || !inside.startsWith('epubcfi(') || !inside.endsWith(')')) {
-    return null;
+  return { region: headerLines.join('\n'), lines: headerLines };
+}
+
+function matchHeaderLine(lines: string[], regex: RegExp): RegExpMatchArray | null {
+  for (const line of lines) {
+    const match = matchBounded(regex, line, Math.max(line.length, 1));
+    if (match) return match;
   }
-  return inside;
+  return null;
 }
 
-function findChapterInParens(text: string): string | null {
-  const open = text.indexOf('(');
-  if (open < 0) return null;
-  const close = text.indexOf(')', open + 1);
-  if (close < 0 || close - open - 1 > 255) return null;
-  const inside = text.slice(open + 1, close);
-  if (inside.startsWith('#')) return null;
-  return inside;
+/** Stable import identity: exact re-imports collide deliberately (idempotent). */
+async function stableImportId(params: {
+  letter: 'h' | 'b' | 'c';
+  identityKey: string;
+}): Promise<string> {
+  const uuid = await deterministicUuid(`notes-import:${params.identityKey}`);
+  return `imported-${params.letter}-${uuid}`;
 }
 
-function findNoteAfterDash(text: string): string | null {
-  const idx = text.indexOf('— ');
-  if (idx < 0) return null;
-  return text.slice(idx + 2);
-}
-
-interface ParsedHighlight {
-  selectedText: string;
-  color: string;
-  note: string | null;
-  cfi: string | null;
-  chapterRef: string | undefined;
-}
-
-interface ParsedBookmark {
-  selectedText: string;
-  label: string | null;
-  cfi: string | null;
-  chapterRef: string | undefined;
-}
-
-interface ParsedComment {
-  body: string;
-  quote: string | null;
-  cfi: string | null;
-}
-
-function removeCfiFromText(rest: string, cfi: string): { text: string; cfiFound: string | null } {
-  const start = rest.indexOf('[epubcfi(');
-  if (start < 0) return { text: rest, cfiFound: null };
-  let depth = 1;
-  let i = start + '[epubcfi('.length;
-  while (i < rest.length && depth > 0) {
-    const ch = rest[i];
-    if (ch === '[') depth += 1;
-    else if (ch === ']') depth -= 1;
-    i += 1;
+export async function parseNotesMarkdown(markdown: string): Promise<NotesParseResult> {
+  if (markdown.trim().length === 0) {
+    return { ok: false, reason: 'empty' };
   }
-  return { text: rest.slice(0, start) + rest.slice(i), cfiFound: cfi };
-}
-
-function removeChapterFromText(rest: string, chapterRef: string | undefined): string {
-  if (chapterRef === undefined) return rest;
-  const open = rest.indexOf('(');
-  const close = rest.indexOf(')', open) + 1;
-  return rest.slice(0, open) + rest.slice(close);
-}
-
-function parseHighlightLine(line: string, fallbackCfi: string | undefined): ParsedHighlight | null {
-  if (!line.startsWith('- ')) return null;
-  let rest = line.slice(2);
-  if (rest.length > 4096) return null;
-  if (rest.startsWith('"')) rest = rest.slice(1);
-  const closingQuote = rest.indexOf('" [');
-  if (closingQuote >= 0) rest = rest.slice(0, closingQuote) + rest.slice(closingQuote + 1);
-  else if (rest.endsWith('"')) rest = rest.slice(0, -1);
-
-  const cfi = findCfiInBrackets(rest);
-  if (cfi) {
-    const result = removeCfiFromText(rest, cfi);
-    rest = result.text;
+  if (markdown.length > NOTES_MAX_TOTAL_CHARS) {
+    return { ok: false, reason: 'too_large' };
   }
 
-  const chapterRef = findChapterInParens(rest) ?? undefined;
-  rest = removeChapterFromText(rest, chapterRef);
+  const { region, lines: headerLines } = headerRegionOf(markdown);
 
-  const colorMatch = rest.match(/\((#[0-9a-fA-F]{3,8})\)/);
-  const color = colorMatch?.[1] ?? '#ffeb3b';
-  if (colorMatch) {
-    const open = rest.indexOf(colorMatch[0]);
-    rest = rest.slice(0, open) + rest.slice(open + colorMatch[0].length);
-  }
-
-  const note = findNoteAfterDash(rest);
-  const selectedText = (note ? rest.slice(0, rest.indexOf('— ')).trim() : rest.trim()).slice(
-    0,
-    2048,
+  const formatLineIdx = headerLines.findIndex((line) =>
+    matchBounded(
+      /<!--\s*format:\s*do-epub-studio-notes\s+v\d+\s*-->/,
+      line,
+      Math.max(line.length, 1),
+    ),
   );
-  if (selectedText.length === 0) return null;
-
-  return {
-    selectedText,
-    color,
-    note,
-    cfi: cfi ?? fallbackCfi ?? null,
-    chapterRef,
-  };
-}
-
-function parseBookmarkLine(line: string, fallbackCfi: string | undefined): ParsedBookmark | null {
-  if (!line.startsWith('- ')) return null;
-  let rest = line.slice(2);
-  if (rest.length > 4096) return null;
-  if (rest.startsWith('"')) rest = rest.slice(1);
-  const closingQuote = rest.indexOf('" [');
-  if (closingQuote >= 0) rest = rest.slice(0, closingQuote) + rest.slice(closingQuote + 1);
-  else if (rest.endsWith('"')) rest = rest.slice(0, -1);
-
-  const cfi = findCfiInBrackets(rest);
-  if (cfi) {
-    const result = removeCfiFromText(rest, cfi);
-    rest = result.text;
+  if (formatLineIdx < 0 || formatLineIdx >= MAX_FORMAT_HEADER_LINES) {
+    return { ok: false, reason: 'invalid_format' };
   }
-
-  const chapterRef = findChapterInParens(rest) ?? undefined;
-  rest = removeChapterFromText(rest, chapterRef);
-
-  const label = findNoteAfterDash(rest);
-  const selectedText = (label ? rest.slice(0, rest.indexOf('— ')).trim() : rest.trim()).slice(
-    0,
-    2048,
-  );
-  if (selectedText.length === 0) return null;
-
-  return {
-    selectedText,
-    label,
-    cfi: cfi ?? fallbackCfi ?? null,
-    chapterRef,
-  };
-}
-
-function parseCommentLine(line: string, fallbackCfi: string | undefined): ParsedComment | null {
-  if (!line.startsWith('- ')) return null;
-  let rest = line.slice(2);
-  if (rest.length > 4096) return null;
-
-  const cfi = findCfiInBrackets(rest);
-  if (cfi) {
-    const result = removeCfiFromText(rest, cfi);
-    rest = result.text;
-  }
-
-  const noteIdx = rest.indexOf('— "');
-  let body = rest;
-  let quote: string | null = null;
-  if (noteIdx >= 0) {
-    body = rest.slice(0, noteIdx).trim();
-    const after = rest.slice(noteIdx + 3);
-    const close = after.lastIndexOf('"');
-    if (close > 0) {
-      quote = after.slice(0, close).slice(0, 2048);
-    } else {
-      quote = after.slice(0, 2048);
-    }
-  }
-  if (body.length === 0) return null;
-
-  return {
-    body: body.slice(0, 2048),
-    quote,
-    cfi: cfi ?? fallbackCfi ?? null,
-  };
-}
-
-export function parseNotesMarkdown(markdown: string): NotesExport | null {
-  const MAX_HEADER = 512;
   const formatMatch = matchBounded(
     /<!--\s*format:\s*(do-epub-studio-notes)\s+v(\d+)\s*-->/,
-    markdown,
-    MAX_HEADER,
+    headerLines[formatLineIdx] ?? '',
+    Math.max((headerLines[formatLineIdx] ?? '').length, 1),
   );
-  if (!formatMatch) return null;
-  if (formatMatch[2] !== '1') return null;
+  if (!formatMatch) {
+    return { ok: false, reason: 'invalid_format' };
+  }
+  if (formatMatch[2] !== '1') {
+    return { ok: false, reason: 'unsupported_version' };
+  }
 
-  const exportedAtMatch = matchBounded(/<!--\s*exportedAt:\s*([^>]+?)\s*-->/, markdown, MAX_HEADER);
-  const bookIdMatch = matchBounded(/<!--\s*bookId:\s*([^>]+?)\s*-->/, markdown, MAX_HEADER);
-  const titleMatch = matchBounded(/^#\s+(.+?)\s+- Exported Notes\s*$/m, markdown, 1024);
+  const exportedAtMatch = matchHeaderLine(headerLines, /<!--\s*exportedAt:\s*([^>]+?)\s*-->/);
+  const bookIdMatch = matchHeaderLine(headerLines, /<!--\s*bookId:\s*([^>]+?)\s*-->/);
+  const bookIdentityMatch = matchHeaderLine(headerLines, /<!--\s*bookIdentity:\s*([^>]+?)\s*-->/);
+  const titleMatch = matchBounded(/^#\s+(.+?)\s+- Exported Notes\s*$/m, region, MAX_HEADER_CHARS);
 
-  const annotations: ExportedAnnotation[] = [];
+  const report: NotesParseReport = {
+    totalLines: markdown.split('\n').length,
+    records: 0,
+    malformed: 0,
+    oversizedLines: 0,
+  };
 
-  const lines = markdown.split('\n');
+  type PendingRecord = {
+    letter: 'h' | 'b' | 'c';
+    identityKey: string;
+    build: (id: string) => ExportedAnnotation;
+  };
+  const pending: PendingRecord[] = [];
+
+  const sectionLines = markdown.split('\n');
   let inHighlights = false;
   let inBookmarks = false;
   let inComments = false;
-  for (const rawLine of lines) {
+  for (const rawLine of sectionLines) {
     const line = rawLine.trim();
     if (line === '## Highlights') {
       inHighlights = true;
@@ -234,17 +152,36 @@ export function parseNotesMarkdown(markdown: string): NotesExport | null {
       continue;
     }
     if (!line.startsWith('- ')) continue;
-    if (line.length > 4096) continue;
+    if (line.length > MAX_RECORD_LINE) {
+      report.oversizedLines += 1;
+      continue;
+    }
 
-    const cfiMatch = matchBounded(/\[(epubcfi\([^)]{1,512}\))\]/, line, 4096);
+    const cfiMatch = matchBounded(/\[(epubcfi\([^)]{1,512}\))\]/, line, line.length);
     const cfi = cfiMatch?.[1];
 
     if (inHighlights) {
       const parsed = parseHighlightLine(line, cfi);
-      if (parsed) {
-        annotations.push({
+      if (!parsed) {
+        report.malformed += 1;
+        continue;
+      }
+      const identityKey = [
+        anchorIdentityKey({
+          kind: 'highlight',
+          cfi: parsed.cfi,
+          selectedText: parsed.selectedText,
+          chapterRef: parsed.chapterRef,
+        }),
+        parsed.color,
+        parsed.note ?? '',
+      ].join('|');
+      pending.push({
+        letter: 'h',
+        identityKey,
+        build: (id) => ({
           type: 'highlight',
-          id: `imported-h-${annotations.length}`,
+          id,
           selectedText: parsed.selectedText,
           color: parsed.color,
           note: parsed.note,
@@ -253,14 +190,29 @@ export function parseNotesMarkdown(markdown: string): NotesExport | null {
           locator: parsed.cfi
             ? { cfi: parsed.cfi, selectedText: parsed.selectedText, chapterRef: parsed.chapterRef }
             : null,
-        });
-      }
+        }),
+      });
     } else if (inBookmarks) {
       const parsed = parseBookmarkLine(line, cfi);
-      if (parsed) {
-        annotations.push({
+      if (!parsed) {
+        report.malformed += 1;
+        continue;
+      }
+      const identityKey = [
+        anchorIdentityKey({
+          kind: 'bookmark',
+          cfi: parsed.cfi,
+          selectedText: parsed.selectedText,
+          chapterRef: parsed.chapterRef,
+        }),
+        parsed.label ?? '',
+      ].join('|');
+      pending.push({
+        letter: 'b',
+        identityKey,
+        build: (id) => ({
           type: 'bookmark',
-          id: `imported-b-${annotations.length}`,
+          id,
           label: parsed.label,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -269,14 +221,27 @@ export function parseNotesMarkdown(markdown: string): NotesExport | null {
             selectedText: parsed.selectedText,
             chapterRef: parsed.chapterRef,
           },
-        });
-      }
+        }),
+      });
     } else if (inComments) {
       const parsed = parseCommentLine(line, cfi);
-      if (parsed) {
-        annotations.push({
+      if (!parsed) {
+        report.malformed += 1;
+        continue;
+      }
+      const identityKey = anchorIdentityKey({
+        kind: 'comment',
+        cfi: parsed.cfi,
+        selectedText: parsed.quote,
+        chapterRef: undefined,
+        body: parsed.body,
+      });
+      pending.push({
+        letter: 'c',
+        identityKey,
+        build: (id) => ({
           type: 'comment',
-          id: `imported-c-${annotations.length}`,
+          id,
           body: parsed.body,
           status: 'open',
           visibility: 'shared',
@@ -285,17 +250,35 @@ export function parseNotesMarkdown(markdown: string): NotesExport | null {
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
           locator: parsed.cfi ? { cfi: parsed.cfi, selectedText: parsed.quote ?? undefined } : null,
-        });
-      }
+        }),
+      });
     }
   }
 
+  report.records = pending.length;
+  const ids = await Promise.all(
+    pending.map((record) =>
+      stableImportId({ letter: record.letter, identityKey: record.identityKey }),
+    ),
+  );
+  const annotations = pending.map((record, i) => record.build(definedId(ids[i])));
+
   return {
-    format: 'do-epub-studio-notes',
-    version: NOTES_FORMAT_VERSION,
-    exportedAt: exportedAtMatch?.[1] ?? new Date().toISOString(),
-    bookTitle: titleMatch?.[1] ?? 'Imported Book',
-    bookId: bookIdMatch?.[1] ?? null,
-    annotations,
+    ok: true,
+    export: {
+      format: 'do-epub-studio-notes',
+      version: NOTES_FORMAT_VERSION,
+      exportedAt: exportedAtMatch?.[1] ?? new Date().toISOString(),
+      bookTitle: titleMatch?.[1] ?? 'Imported Book',
+      bookId: bookIdMatch?.[1] ?? null,
+      bookIdentity: bookIdentityMatch?.[1] ?? null,
+      annotations,
+    },
+    report,
   };
+}
+
+function definedId(id: string | undefined): string {
+  if (id === undefined) throw new Error('stable import id generation failed');
+  return id;
 }

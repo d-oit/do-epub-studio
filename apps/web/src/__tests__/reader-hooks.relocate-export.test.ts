@@ -235,7 +235,7 @@ describe('useExportNotes', () => {
     expect(typeof result.current.handleExportNotes).toBe('function');
   });
 
-  it('exports notes as markdown', () => {
+  it('exports notes as markdown', async () => {
     const { result } = renderHook(() => useExportNotes());
     const mockClick = vi.fn();
     const createElement = vi.spyOn(document, 'createElement');
@@ -247,7 +247,9 @@ describe('useExportNotes', () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:url');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
 
-    result.current.handleExportNotes('My Book');
+    // The markdown export derives the portable book identity (async) before
+    // writing the blob, so the download lands a microtask later.
+    await result.current.handleExportNotes('My Book');
 
     expect(mockClick).toHaveBeenCalled();
     vi.restoreAllMocks();

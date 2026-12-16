@@ -99,7 +99,7 @@ describe('EPUB Annotations 1.0 Working Draft interchange', () => {
     expect(parsed.state.comments[0]?.body).toBe('<script>alert(1)</script>');
     expect(parsed.document.items[0]?.body.format).toBe('text/plain');
   });
-  it('preserves bounded namespaced extensions and the legacy Markdown parser remains unchanged', () => {
+  it('preserves bounded namespaced extensions and the legacy Markdown parser remains unchanged', async () => {
     const document = JSON.parse(exportText());
     document.items[0].extensions = {
       'https://example.test/extensions/context': { quote: 'synthetic', active: true },
@@ -108,7 +108,8 @@ describe('EPUB Annotations 1.0 Working Draft interchange', () => {
     expect(parsed.document.items[0]?.extensions).toEqual(document.items[0].extensions);
     const markdown =
       '# Book - Exported Notes\n\n<!-- format: do-epub-studio-notes v1 -->\n\n## Highlights\n\n- "text" [epubcfi(/6/4)] (#ff0000)';
-    expect(parseNotesMarkdown(markdown)?.format).toBe('do-epub-studio-notes');
+    const parsedNotes = await parseNotesMarkdown(markdown);
+    expect(parsedNotes.ok && parsedNotes.export.format).toBe('do-epub-studio-notes');
   });
 
   it('rejects unsafe URI schemes and oversized extension payloads', () => {

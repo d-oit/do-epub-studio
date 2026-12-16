@@ -28,9 +28,6 @@ vi.mock('../lib/offline/db', () => ({
 }));
 
 vi.mock('../lib/offline', () => ({
-  getAllReadingInsights: vi.fn(() =>
-    Promise.resolve([...insightStore.values()].map((e) => ({ ...e }))),
-  ),
   getReadingInsightsForBook: vi.fn((bookId: string) =>
     Promise.resolve([...insightStore.values()].filter((e) => e.bookId === bookId)),
   ),

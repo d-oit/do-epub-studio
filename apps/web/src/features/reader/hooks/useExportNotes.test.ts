@@ -25,6 +25,7 @@ describe('useExportNotes — buildNotesExport', () => {
     const result = buildNotesExport({
       bookTitle: 'Test Book',
       bookId: 'book-1',
+      bookIdentity: null,
       highlights: [],
       comments: [],
       bookmarks: [],
@@ -41,6 +42,7 @@ describe('useExportNotes — buildNotesExport', () => {
     const result = buildNotesExport({
       bookTitle: 'Book',
       bookId: null,
+      bookIdentity: null,
       highlights: [
         {
           id: 'h1',
@@ -90,6 +92,7 @@ describe('useExportNotes — buildNotesExport', () => {
     const result = buildNotesExport({
       bookTitle: 'Book',
       bookId: null,
+      bookIdentity: null,
       highlights: [],
       comments: [
         {
@@ -177,14 +180,14 @@ describe('useExportNotes — notesExportToMarkdown', () => {
 });
 
 describe('useExportNotes — importNotesFromMarkdown', () => {
-  it('returns error for unrecognized format', () => {
-    const result = importNotesFromMarkdown('# Just a plain markdown');
+  it('returns error for unrecognized format', async () => {
+    const result = await importNotesFromMarkdown('# Just a plain markdown');
 
     expect(result.ok).toBe(false);
     expect(result.errors[0]).toContain('Unrecognized notes format');
   });
 
-  it('imports highlights from markdown', () => {
+  it('imports highlights from markdown', async () => {
     const md = `# Test Book - Exported Notes
 
 <!-- format: do-epub-studio-notes v1 -->
@@ -194,14 +197,14 @@ describe('useExportNotes — importNotesFromMarkdown', () => {
 
 - "important text" (#ff0000)
 `;
-    const result = importNotesFromMarkdown(md);
+    const result = await importNotesFromMarkdown(md);
 
     expect(result.ok).toBe(true);
     expect(result.highlights).toHaveLength(1);
     expect(result.highlights[0]?.selectedText).toMatch(/^important text/);
   });
 
-  it('imports bookmarks from markdown', () => {
+  it('imports bookmarks from markdown', async () => {
     const md = `# Test Book - Exported Notes
 
 <!-- format: do-epub-studio-notes v1 -->
@@ -210,14 +213,14 @@ describe('useExportNotes — importNotesFromMarkdown', () => {
 
 - "bookmark text" — my label
 `;
-    const result = importNotesFromMarkdown(md);
+    const result = await importNotesFromMarkdown(md);
 
     expect(result.ok).toBe(true);
     expect(result.bookmarks).toHaveLength(1);
     expect(result.bookmarks[0]?.label).toBe('my label');
   });
 
-  it('imports comments from markdown', () => {
+  it('imports comments from markdown', async () => {
     const md = `# Test Book - Exported Notes
 
 <!-- format: do-epub-studio-notes v1 -->
@@ -226,7 +229,7 @@ describe('useExportNotes — importNotesFromMarkdown', () => {
 
 - This is my comment — "quoted text"
 `;
-    const result = importNotesFromMarkdown(md);
+    const result = await importNotesFromMarkdown(md);
 
     expect(result.ok).toBe(true);
     expect(result.comments).toHaveLength(1);
