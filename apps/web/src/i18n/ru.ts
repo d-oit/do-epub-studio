@@ -1061,4 +1061,43 @@ export const ru: Record<TranslationKeys, TranslationValue> = {
     many: 'Перед публикацией следует проверить {count} предупреждений.',
     other: 'Перед публикацией следует проверить {count} предупреждений.',
   },
+  'reader.import.tab': 'Импорт Markdown',
+  'reader.import.description':
+    'Восстановите заметки из экспорта в Markdown. Проверьте предпросмотр и подтвердите: до этого ничего не записывается.',
+  'reader.import.chooseFile': 'Выбрать файл Markdown',
+  'reader.import.selected': 'Выбрано: {name}',
+  'reader.import.sourceBook': 'Книга-источник: {title}',
+  'reader.import.bookMatch': 'Файл был экспортирован для этой книги.',
+  'reader.import.bookMismatch':
+    'Файл был экспортирован для другой книги. Импортировать здесь ничего нельзя.',
+  'reader.import.bookUnknown': 'Файл не содержит идентификатора книги.',
+  'reader.import.explicitMapping': 'Эти заметки относятся к текущей книге',
+  'reader.import.countsTotal': { other: 'Найдено записей: {count}' },
+  'reader.import.countsByType':
+    '{highlights} выделений · {bookmarks} закладок · {comments} комментариев',
+  'reader.import.countsNew': { other: 'Новых: {count}' },
+  'reader.import.countsUnchanged': { other: 'Дубликаты: {count} (оставлены как есть)' },
+  'reader.import.countsConflicting': { other: 'Конфликты: {count} (ваши правки сохраняются)' },
+  'reader.import.countsUnanchored': { other: 'Без привязки: {count} (не импортированы)' },
+  'reader.import.countsRejected': { other: 'Исключено: {count}' },
+  'reader.import.nothingToImport':
+    'Импортировать нечего: каждая запись — дубликат, конфликт, без привязки или исключена.',
+  'reader.import.confirm': { other: 'Импортировать записи: {count}' },
+  'reader.import.importing': 'Импорт…',
+  'reader.import.done': {
+    other:
+      'Импортировано записей: {count}. Сохранено на этом устройстве и поставлено в очередь синхронизации.',
+  },
+  'reader.import.partial':
+    'Импортировано {applied} из {total}. Подтвердите ещё раз, чтобы повторить остальное.',
+  'reader.import.stale':
+    'Страница изменилась во время импорта. Ничего не применено — проверьте предпросмотр и повторите попытку.',
+  'reader.import.tooLarge': 'Этот файл слишком велик для импорта.',
+  'reader.import.empty': 'Этот файл не содержит записей для импорта.',
+  'reader.import.invalidFormat':
+    'Неизвестный формат заметок — ожидался экспорт Markdown do-epub-studio.',
+  'reader.import.unsupportedVersion':
+    'Этот экспорт использует более новую версию формата. Обновите приложение, чтобы импортировать его.',
+  'reader.import.sessionRequired': 'Для импорта заметок требуется активный сеанс чтения.',
+  'reader.import.readError': 'Не удалось прочитать файл. Проверьте файл и повторите попытку.',
 };

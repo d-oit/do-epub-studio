@@ -12,8 +12,8 @@
   "routeBudgets": {
     "reader": {
       "entry": "src/features/reader/ReaderPage.tsx",
-      "maxSize": 1200000,
-      "description": "Raw initial-load bytes for the reader entry, its static transitive JS imports, and their CSS; excludes dynamic imports. 1190000 -> 1200000: clean main measured 1163.72 KB after the reader-side merges #1614/#1621/#1625 crossed the previous 1162.11 KB limit (pre-existing gate failure, fixed in the issue #1615 change set); 1200000 restores ~3% headroom over the measured entry."
+      "maxSize": 1250000,
+      "description": "Raw initial-load bytes for the reader entry, its static transitive JS imports, and their CSS; excludes dynamic imports. 1190000 -> 1200000: clean main measured 1163.72 KB after the reader-side merges #1614/#1621/#1625 crossed the previous 1162.11 KB limit (pre-existing gate failure, fixed in the issue #1615 change set); 1200000 restores ~3% headroom over the measured entry. 1200000 -> 1250000: issue #1620 adds the Markdown notes import UI (preview/apply with per-record classification) to the reader route; clean main + feature measured 1180.48 KB (1208811 B), and 1250000 restores ~3.4% headroom."
     },
     "catalog": {
       "entry": "src/features/catalog/CatalogPage.tsx",

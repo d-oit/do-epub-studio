@@ -1043,4 +1043,44 @@ export const pt: Record<TranslationKeys, TranslationValue> = {
     one: '{count} aviso deve ser revisado antes de publicar.',
     other: '{count} avisos devem ser revisados antes de publicar.',
   },
+  'reader.import.tab': 'Importar Markdown',
+  'reader.import.description':
+    'Restaura notas de uma exportação em Markdown. Reveja a pré-visualização e confirme: nada é gravado antes disso.',
+  'reader.import.chooseFile': 'Escolher ficheiro Markdown',
+  'reader.import.selected': 'Selecionado: {name}',
+  'reader.import.sourceBook': 'Livro de origem: {title}',
+  'reader.import.bookMatch': 'O ficheiro foi exportado para este livro.',
+  'reader.import.bookMismatch':
+    'O ficheiro foi exportado para outro livro. Nada pode ser importado aqui.',
+  'reader.import.bookUnknown': 'O ficheiro não tem identidade de livro.',
+  'reader.import.explicitMapping': 'Estas notas pertencem ao livro atual',
+  'reader.import.countsTotal': { other: '{count} registos encontrados' },
+  'reader.import.countsByType':
+    '{highlights} destaques · {bookmarks} marcadores · {comments} comentários',
+  'reader.import.countsNew': { other: 'Novos: {count}' },
+  'reader.import.countsUnchanged': { other: 'Duplicados: {count} (mantidos como estão)' },
+  'reader.import.countsConflicting': {
+    other: 'Conflitos: {count} (as suas edições existentes são mantidas)',
+  },
+  'reader.import.countsUnanchored': { other: 'Sem âncora: {count} (não importados)' },
+  'reader.import.countsRejected': { other: 'Excluídos: {count}' },
+  'reader.import.nothingToImport':
+    'Nada a importar: cada registo é um duplicado, um conflito, está sem âncora ou foi excluído.',
+  'reader.import.confirm': { other: 'Importar {count} registos' },
+  'reader.import.importing': 'A importar…',
+  'reader.import.done': {
+    other: '{count} registos importados. Guardados neste dispositivo e em fila para sincronização.',
+  },
+  'reader.import.partial':
+    'Importados {applied} de {total}. Confirme novamente para repetir o resto.',
+  'reader.import.stale':
+    'A página mudou durante a importação. Nada foi aplicado — reveja a pré-visualização e tente de novo.',
+  'reader.import.tooLarge': 'Este ficheiro é demasiado grande para importar.',
+  'reader.import.empty': 'Este ficheiro não contém registos importáveis.',
+  'reader.import.invalidFormat':
+    'Formato de notas não reconhecido — esperava-se uma exportação Markdown do do-epub-studio.',
+  'reader.import.unsupportedVersion':
+    'Esta exportação usa uma versão mais recente do formato. Atualize a aplicação para a importar.',
+  'reader.import.sessionRequired': 'É necessária uma sessão de leitura ativa para importar notas.',
+  'reader.import.readError': 'Não foi possível ler o ficheiro. Verifique-o e tente novamente.',
 };
