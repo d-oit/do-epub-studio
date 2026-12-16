@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-11T20:21:44.343Z",
+  "generatedAt": "2026-12-16T19:40:22.935Z",
   "routes": [
     {
       "path": "/api/admin/account/mfa/passkey/:id",
@@ -6182,14 +6182,119 @@
       "method": "POST",
       "auth": "reader",
       "statusCodes": [
-        200
+        200,
+        501,
+        502
       ],
       "responseKind": "json",
       "requestSchemaShape": {
         "query": null,
-        "body": null
+        "body": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "consentConfirmed": {
+              "type": "boolean",
+              "const": true
+            },
+            "passages": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 4000
+              }
+            }
+          },
+          "required": [
+            "consentConfirmed"
+          ],
+          "additionalProperties": false
+        }
       },
-      "responseSchemaShape": null
+      "responseSchemaShape": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "findings": {
+                "maxItems": 8,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "category": {
+                      "type": "string",
+                      "enum": [
+                        "story",
+                        "logic"
+                      ]
+                    },
+                    "explanation": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000
+                    },
+                    "spans": {
+                      "minItems": 1,
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "passageIndex": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "quote": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "passageIndex",
+                          "quote"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "uncertainty": {
+                      "type": "string",
+                      "enum": [
+                        "review_needed",
+                        "insufficient_context"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "category",
+                    "explanation",
+                    "spans",
+                    "uncertainty"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "findings"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "data"
+        ],
+        "additionalProperties": {}
+      }
     },
     {
       "path": "/api/creator/books/:bookId/export",

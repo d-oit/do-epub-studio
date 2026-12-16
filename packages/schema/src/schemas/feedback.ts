@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { apiSuccessEnvelope } from './api-envelope';
 
 export const FeedbackKindSchema = z.enum(['comment', 'suggestion']);
 
@@ -214,3 +215,28 @@ export const AssistanceDispatchSchema = z.object({
 });
 
 export type AssistanceDispatch = z.infer<typeof AssistanceDispatchSchema>;
+
+// Cloud dispatch findings (GOAP-1436): the Worker returns only grounding-checked
+// story/logic questions. Each span's `quote` is verified as a verbatim substring
+// of the dispatched passage at `passageIndex` before the response is built, and
+// ungrounded spans are dropped — the response can be empty, never fabricated.
+// `explanation` is the reviewer-authored question; no rewrite is ever proposed.
+export const AssistanceFindingSpanSchema = z.object({
+  passageIndex: z.number().int().min(0),
+  quote: z.string().min(1),
+});
+
+export const AssistanceFindingSchema = z.object({
+  category: z.enum(['story', 'logic']),
+  explanation: z.string().min(1).max(2_000),
+  spans: z.array(AssistanceFindingSpanSchema).min(1).max(20),
+  uncertainty: z.enum(['review_needed', 'insufficient_context']),
+});
+
+export const AssistanceDispatchResponseSchema = apiSuccessEnvelope(
+  z.object({
+    findings: z.array(AssistanceFindingSchema).max(8),
+  }),
+);
+
+export type AssistanceFinding = z.infer<typeof AssistanceFindingSchema>;

@@ -218,6 +218,9 @@ export function makeEnv(): Env {
         }),
       }),
     } as unknown as DurableObjectNamespace<RateLimiterDO>,
+    AI: {
+      run: vi.fn().mockResolvedValue({ response: '[]' }),
+    } as unknown as Ai,
   };
 }
 

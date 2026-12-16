@@ -23,6 +23,8 @@ import {
   ReferenceVerifySchema,
   StyleProfileSchema,
   AssistanceConsentSchema,
+  AssistanceDispatchSchema,
+  AssistanceDispatchResponseSchema,
   FeedbackExportSchema,
   ApiActionSuccessEnvelopeSchema,
   BookDetailResponseSchema,
@@ -385,7 +387,11 @@ export const readerRoutes: ApiContractEntry[] = [
     path: '/api/creator/books/:bookId/assistance/dispatch',
     method: 'POST',
     auth: 'reader',
-    statusCodes: [200],
+    // 501 = no qualified provider/binding (fail-closed); 502 = the qualified
+    // provider failed the draw (honest refusal, no fabricated findings).
+    statusCodes: [200, 501, 502],
+    request: { body: AssistanceDispatchSchema },
+    response: AssistanceDispatchResponseSchema,
   },
   {
     path: '/api/creator/books/:bookId/export',
