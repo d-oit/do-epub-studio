@@ -1,6 +1,6 @@
 # ADR-999: Reader–Creator Editorial Contract
 
-**Status:** Accepted (2026-09-29) — normative D1–D6 decision is implemented; GOAP-999 remains open only for AI-03 human creator-style review. §3 describes contract verification; §1 is historical pre-implementation context.
+**Status:** Accepted (2026-09-29) — normative D1–D6 decision is implemented; GOAP-999 closed: the final open slice (AI-03 human creator-style review) was accepted by the maintainer after fresh live corpus runs.
 **Date:** 2026-09-10
 **Companion backlog:** `plans/999-goap-codebase-improvements-uiux-e2e-audit.md` (GOAP-999)
 **Amends:** GOAP-262 categorical prohibition on book-text network processing (scoped cloud opt-in only; local-first/default-off remains)
