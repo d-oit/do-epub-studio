@@ -1,6 +1,6 @@
 # GOAP-1434: In-reader footnote popovers and creator glossary lookup
 
-**Status:** In Progress
+**Status:** Complete (all phases [x]; tracker issue #1545 closed; Unicode-title follow-ups #1609/#1613 merged)
 **Date:** 2026-12-11
 **Issue:** #1545
 **Related:** ADR-082a (panel mutual exclusivity), ADR-006 (multi-signal locators), ADR-035/ADR-278 (sanitizer allowlist ratchet), ADR-063a (OKLCH tokens), #1491, GOAP-1023 Wave 3 (FEAT-04)
