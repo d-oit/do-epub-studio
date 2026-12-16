@@ -165,3 +165,7 @@ pipe` after `grep` exits on the first match. Use `find -print -quit`.
 - `.github/workflows/auto-release.yml` uses `persist-credentials: false` and a command-scoped `http.extraheader` for the release-branch push. Stale marked proposals are retired with the job's `GITHUB_TOKEN`.
 - `pnpm-workspace.yaml` allows the reviewed `protobufjs` postinstall (a dependent-version compatibility warning only); `onnxruntime-node` remains intentionally blocked and must not be approved.
 - `scripts/tests/release-automation.bats` runs the deterministic release unit tests through the script quality-gate lane.
+
+## LanguageTool pin maintenance (GOAP-1435)
+
+- The `LanguageTool-latest-snapshot.zip` URL is rolling by design, so the pinned sha256 in `scripts/dev/languagetool.sh` drifts and `up` fails loud (ADR-274 D3). Re-pin consciously: download fresh, sanity-check size (~251 MiB) and top-level dir (`LanguageTool-6.9-SNAPSHOT` keeps `LT_PIN_VERSION`), `sed` the digest, and seed `$LT_HOME/lt.zip` with the verified download — the script skips its own download when that file exists.

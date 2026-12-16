@@ -1051,3 +1051,8 @@ Temporary probe: with ci.yml's `paths-ignore` removed, a markdown-only PR must n
 
 - **npm 12 hard-errors on unknown flags (`EUNKNOWNCONFIG`), and pre-commit 4.6.0 still passes the removed `--ignore-prepublish` to `npm install` when building node-hook envs** (e.g. markdownlint-cli) → every commit dies with `Framework hooks FAILED` even though the code is clean. Fix without downgrading the system npm: `npm install -g npm@11 --prefix ~/.local/npm11` and prepend `PATH=~/.local/npm11/bin:$PATH` for the commit.
 - **After npm 11 unblocks the env install, vendored nodeenv 1.10.0 crashes parsing nodejs.org's dist index** (`ValueError: invalid literal for int() with base 10: '0-alpha'` from a prerelease entry); `pip install --user --break-system-packages --upgrade nodeenv` (1.12.0) fixes it. The first post-fix run downloads a full Node build — minutes, not seconds; run the commit in a background process rather than a 120 s shell.
+
+### GOAP-1435 AI-03 closure runs (2026-12-16)
+
+- **`check-adr-index.mjs` reconciles a plan row against every file listed in its File cell, not just the one you edited.** Flipping GOAP-999's index row to DONE failed the gate until the status lines of BOTH `plans/999-goap-…-audit.md` and `plans/999-adr-…-contract.md` agreed with it; update all companions in the same edit.
+- **Plain `node --experimental-strip-types` cannot run repo `.ts` (extensionless relative imports), and vitest 4 ships no `vite-node`.** To script one-off adapter/inference runs, drop a temp `*.test.ts` with a `/** @vitest-environment node */` pragma into `src/ai/__tests__/`, run it with `E2E_LIVE=1 vitest run`, write JSON to `/tmp`, then delete the file — jsdom (the package default) kills every generation with the realm `Float32Array` error.
