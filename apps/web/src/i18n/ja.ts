@@ -480,6 +480,11 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'asst.cloudConsentOff': 'クラウド処理は無効です',
   'asst.cloudNotQualified': '資格を持つクラウド事業者がまだありません — 送信は無効です。',
   'asst.dispatch': '箇所を確認',
+  'asst.cloudConsentModalTitle': 'クラウド支援の確認',
+  'asst.cloudConsentModalBody':
+    '確認すると、選択した部分のテキストを、保持なしの契約を結んだ認定済みクラウドプロバイダーに送信して編集支援を受けられます。テキストが送信されるのはクラウドチェックを明示的に実行したときだけで、学習には一切使われず、ここで確認するまでクラウド支援はオフのままです。この本にのみ適用されます。',
+  'asst.cloudConsentModalConfirm': 'クラウド支援を許可',
+  'asst.cloudConsentModalCancel': 'キャンセル',
   'asst.rejected': '根拠がないため却下',
   'asst.staleCitation': '引用後に原稿が変更されました',
   'asst.unknownReference': '不明な参照',

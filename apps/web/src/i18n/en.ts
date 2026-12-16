@@ -634,6 +634,11 @@ export const en = {
   'asst.cloudConsentOff': 'Cloud processing is off',
   'asst.cloudNotQualified': 'No cloud provider is qualified yet — dispatch is disabled.',
   'asst.dispatch': 'Check passages',
+  'asst.cloudConsentModalTitle': 'Confirm cloud assistance',
+  'asst.cloudConsentModalBody':
+    'Confirming allows editorial dispatch to send the text of the passages you select to the qualified zero-retention cloud provider. Text is sent only when you explicitly run a cloud check, is never used for training, and cloud assistance stays off until you confirm here. This applies to this book only.',
+  'asst.cloudConsentModalConfirm': 'Allow cloud assistance',
+  'asst.cloudConsentModalCancel': 'Cancel',
   'asst.rejected': 'Rejected as unsupported',
   'asst.staleCitation': 'Source changed since it was cited',
   'asst.unknownReference': 'Unknown reference',

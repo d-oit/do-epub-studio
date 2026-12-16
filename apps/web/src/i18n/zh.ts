@@ -460,6 +460,11 @@ export const zh: Record<TranslationKeys, TranslationValue> = {
   'asst.cloudConsentOff': '云端处理已关闭',
   'asst.cloudNotQualified': '尚无合格的云服务商 — 发送已禁用。',
   'asst.dispatch': '检查段落',
+  'asst.cloudConsentModalTitle': '确认云端辅助',
+  'asst.cloudConsentModalBody':
+    '确认后，编辑调度会把您所选段落的文本发送给符合零保留要求的合格云端服务商。只有您明确运行云端检查时才会发送文本，文本绝不用于训练，在此确认之前云端辅助保持关闭。仅对本书生效。',
+  'asst.cloudConsentModalConfirm': '允许云端辅助',
+  'asst.cloudConsentModalCancel': '取消',
   'asst.rejected': '因缺少依据被拒绝',
   'asst.staleCitation': '引用后原稿已更改',
   'asst.unknownReference': '未知引用',

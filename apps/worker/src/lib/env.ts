@@ -55,6 +55,8 @@ export type Env = Omit<CloudflareEnv, RelaxedKeys> & {
   EPUBCHECK_RUNNER_URL?: string;
   EPUBCHECK_RUNNER_TOKEN?: string;
   EPUBCHECK_RUNNER_ALLOWED_HOSTS?: string;
+  ASSISTANCE_CLOUD_PROVIDER?: string;
+  ASSISTANCE_CLOUD_API_KEY?: string;
 };
 
 export type JsonRow = Record<string, string | number | null | undefined>;

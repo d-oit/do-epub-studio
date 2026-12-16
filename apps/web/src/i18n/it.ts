@@ -482,6 +482,11 @@ export const it: Record<TranslationKeys, TranslationValue> = {
   'asst.cloudConsentOff': 'L’elaborazione cloud è disattivata',
   'asst.cloudNotQualified': 'Nessun provider cloud qualificato — invio disattivato.',
   'asst.dispatch': 'Verifica passaggi',
+  'asst.cloudConsentModalTitle': 'Conferma assistenza cloud',
+  'asst.cloudConsentModalBody':
+    'La conferma consente all’invio editoriale di trasmettere il testo dei passaggi selezionati al fornitore cloud qualificato senza conservazione. Il testo viene inviato solo quando avvii esplicitamente una verifica cloud, non è mai usato per l’addestramento, e l’assistenza cloud resta disattivata finché non confermi qui. Vale solo per questo libro.',
+  'asst.cloudConsentModalConfirm': 'Consenti assistenza cloud',
+  'asst.cloudConsentModalCancel': 'Annulla',
   'asst.rejected': 'Respinto perché non supportato',
   'asst.staleCitation': 'La fonte è cambiata dopo la citazione',
   'asst.unknownReference': 'Riferimento sconosciuto',

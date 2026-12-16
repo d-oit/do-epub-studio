@@ -593,6 +593,11 @@ export const de: Record<TranslationKeys, TranslationValue> = {
   'asst.cloudConsentOff': 'Cloud-Verarbeitung ist aus',
   'asst.cloudNotQualified': 'Noch kein Cloud-Anbieter qualifiziert — Versand deaktiviert.',
   'asst.dispatch': 'Passagen prüfen',
+  'asst.cloudConsentModalTitle': 'Cloud-Unterstützung bestätigen',
+  'asst.cloudConsentModalBody':
+    'Die Bestätigung erlaubt der redaktionellen Verarbeitung, den Text der von Ihnen ausgewählten Abschnitte an den qualifizierten Cloud-Anbieter ohne Speicherung zu senden. Text wird nur gesendet, wenn Sie eine Cloud-Prüfung ausdrücklich starten, wird niemals zum Training verwendet, und Cloud-Unterstützung bleibt ausgeschaltet, bis Sie hier bestätigen. Gilt nur für dieses Buch.',
+  'asst.cloudConsentModalConfirm': 'Cloud-Unterstützung erlauben',
+  'asst.cloudConsentModalCancel': 'Abbrechen',
   'asst.rejected': 'Als unbelegt verworfen',
   'asst.staleCitation': 'Quelle hat sich seit dem Zitat geändert',
   'asst.unknownReference': 'Unbekannte Referenz',
