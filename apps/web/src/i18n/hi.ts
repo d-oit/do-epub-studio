@@ -1037,4 +1037,40 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
     one: 'प्रकाशन से पहले {count} चेतावनी की समीक्षा की जानी चाहिए।',
     other: 'प्रकाशन से पहले {count} चेतावनियों की समीक्षा की जानी चाहिए।',
   },
+  'reader.import.tab': 'Markdown आयात करें',
+  'reader.import.description':
+    'Markdown निर्यात से नोट्स पुनर्स्थापित करें। पूर्वावलोकन देखें, फिर पुष्टि करें: उससे पहले कुछ भी लिखा नहीं जाता।',
+  'reader.import.chooseFile': 'Markdown फ़ाइल चुनें',
+  'reader.import.selected': 'चयनित: {name}',
+  'reader.import.sourceBook': 'स्रोत पुस्तक: {title}',
+  'reader.import.bookMatch': 'फ़ाइल इसी पुस्तक के लिए निर्यात की गई थी।',
+  'reader.import.bookMismatch':
+    'फ़ाइल किसी अन्य पुस्तक के लिए निर्यात की गई थी। यहाँ कुछ भी आयात नहीं किया जा सकता।',
+  'reader.import.bookUnknown': 'फ़ाइल में पुस्तक पहचान नहीं है।',
+  'reader.import.explicitMapping': 'ये नोट्स वर्तमान पुस्तक से संबंधित हैं',
+  'reader.import.countsTotal': { other: '{count} रिकॉर्ड मिले' },
+  'reader.import.countsByType': '{highlights} हाइलाइट · {bookmarks} बुकमार्क · {comments} टिप्पणियाँ',
+  'reader.import.countsNew': { other: 'नए: {count}' },
+  'reader.import.countsUnchanged': { other: 'डुप्लिकेट: {count} (जस के तस रखे गए)' },
+  'reader.import.countsConflicting': { other: 'टकराव: {count} (आपके मौजूदा संपादन बने रहेंगे)' },
+  'reader.import.countsUnanchored': { other: 'बिना एंकर: {count} (आयात नहीं होंगे)' },
+  'reader.import.countsRejected': { other: 'बाहर रखे गए: {count}' },
+  'reader.import.nothingToImport':
+    'आयात करने के लिए कुछ नहीं: हर रिकॉर्ड डुप्लिकेट, टकराव, बिना एंकर या बाहर रखा गया है।',
+  'reader.import.confirm': { other: '{count} रिकॉर्ड आयात करें' },
+  'reader.import.importing': 'आयात हो रहा है…',
+  'reader.import.done': {
+    other: '{count} रिकॉर्ड आयात हुए। इस डिवाइस पर सहेजे गए और सिंक के लिए कतार में डाले गए।',
+  },
+  'reader.import.partial':
+    '{total} में से {applied} आयात हुए। बाकी को फिर से आज़माने के लिए दोबारा पुष्टि करें।',
+  'reader.import.stale':
+    'आयात के दौरान पृष्ठ बदल गया। कुछ भी लागू नहीं हुआ — पूर्वावलोकन देखें और फिर कोशिश करें।',
+  'reader.import.tooLarge': 'यह फ़ाइल आयात के लिए बहुत बड़ी है।',
+  'reader.import.empty': 'इस फ़ाइल में कोई आयात-योग्य रिकॉर्ड नहीं है।',
+  'reader.import.invalidFormat': 'अज्ञात नोट प्रारूप — do-epub-studio का Markdown निर्यात अपेक्षित है।',
+  'reader.import.unsupportedVersion':
+    'यह निर्यात नए प्रारूप संस्करण का उपयोग करता है। आयात करने के लिए ऐप अपडेट करें।',
+  'reader.import.sessionRequired': 'नोट्स आयात करने के लिए सक्रिय रीडिंग सत्र आवश्यक है।',
+  'reader.import.readError': 'फ़ाइल पढ़ी नहीं जा सकी। फ़ाइल जाँचें और फिर कोशिश करें।',
 };

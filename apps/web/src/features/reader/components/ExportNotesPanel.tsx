@@ -7,8 +7,10 @@ import { fetchAnnotationExport } from '../../../lib/api/annotation-export';
 import { useAuthStore } from '../../../stores/auth';
 import { useReaderStore } from '../../../stores/reader';
 import { parseExportFilename, useExportNotes } from '../hooks/useExportNotes';
+import { ImportMarkdownSection } from './ImportMarkdownSection';
 
 type ExportFormat = 'markdown' | 'html' | 'epub';
+type PanelMode = 'export' | 'import';
 
 // Named constants: i18next/no-literal-string forbids raw JSX string values,
 // and these identifiers double as the canonical format tokens.
@@ -48,6 +50,7 @@ export function ExportNotesPanel({ onClose }: ExportNotesPanelProps) {
   const { handleExportNotes } = useExportNotes();
 
   const [format, setFormat] = useState<ExportFormat>('markdown');
+  const [mode, setMode] = useState<PanelMode>('export');
   const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -170,7 +173,7 @@ export function ExportNotesPanel({ onClose }: ExportNotesPanelProps) {
     >
       <div className="p-4 border-b border-border flex items-center justify-between">
         <h2 id={titleId} className="text-lg font-semibold text-foreground">
-          {t('reader.export.title')}
+          {mode === 'import' ? t('reader.import.tab') : t('reader.export.title')}
         </h2>
         <IconButton onClick={handleClose} variant="ghost" aria-label={t('a11y.close')}>
           <svg
@@ -190,71 +193,106 @@ export function ExportNotesPanel({ onClose }: ExportNotesPanelProps) {
         </IconButton>
       </div>
 
-      <div className="p-4 flex flex-col gap-4">
-        <p id={descriptionId} className="text-sm text-foreground-muted">
-          {t('reader.export.description')}
-        </p>
-        {isOffline && (
-          <p id={offlineMessageId} role="status" className="text-sm text-accent-warning">
-            {t('reader.export.onlineRequired')}
-          </p>
-        )}
-        {!isOffline && (!bookId || !sessionToken) && (
-          <p id={sessionMessageId} role="status" className="text-sm text-accent-warning">
-            {t('reader.export.sessionRequired')}
-          </p>
-        )}
-
-        <div className="flex flex-col gap-2">
-          <label htmlFor={`${titleId}-format`} className="text-sm font-medium text-foreground">
-            {t('reader.export.formatLabel')}
-          </label>
-          <select
-            ref={formatSelectRef}
-            id={`${titleId}-format`}
-            value={format}
-            onChange={(event) => setFormat(event.target.value as ExportFormat)}
-            disabled={isExporting}
-            aria-describedby={blockedReasonId}
-            className="min-h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <option value={EXPORT_FORMAT_MARKDOWN}>{t('reader.export.markdown')}</option>
-            <option value={EXPORT_FORMAT_HTML} disabled={!canExportOnline}>
-              {t('reader.export.html')}
-            </option>
-            <option value={EXPORT_FORMAT_EPUB} disabled={!canExportOnline}>
-              {t('reader.export.epub')}
-            </option>
-          </select>
-        </div>
-
-        {isExporting && (
-          <p role="status" aria-live="polite" className="text-sm text-foreground-muted">
-            {t('reader.export.downloading')}
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="text-sm text-accent-error">
-            {error}
-          </p>
-        )}
-
-        <div className="flex items-center gap-2">
-          <Button
-            variant="primary"
-            size="md"
-            disabled={downloadDisabled}
-            onClick={() => void handleDownload()}
-          >
-            {t('reader.export.download')}
-          </Button>
-          {isExporting && format !== 'markdown' && (
-            <Button variant="secondary" size="md" onClick={() => abortRef.current?.abort()}>
-              {t('reader.export.cancel')}
-            </Button>
-          )}
-        </div>
+      <div className="px-4 pt-3 flex gap-2" role="tablist" aria-label={t('reader.export.title')}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'export'}
+          onClick={() => setMode('export')}
+          className={`min-h-9 px-3 rounded-md text-sm border ${
+            mode === 'export'
+              ? 'bg-background-secondary border-border text-foreground font-medium'
+              : 'border-transparent text-foreground-muted hover:text-foreground'
+          } focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent`}
+        >
+          {t('reader.export.title')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'import'}
+          onClick={() => setMode('import')}
+          className={`min-h-9 px-3 rounded-md text-sm border ${
+            mode === 'import'
+              ? 'bg-background-secondary border-border text-foreground font-medium'
+              : 'border-transparent text-foreground-muted hover:text-foreground'
+          } focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent`}
+        >
+          {t('reader.import.tab')}
+        </button>
       </div>
+
+      {mode === 'import' ? (
+        <div className="p-4 flex flex-col gap-4 overflow-y-auto">
+          <ImportMarkdownSection onImported={handleClose} />
+        </div>
+      ) : (
+        <div className="p-4 flex flex-col gap-4">
+          <p id={descriptionId} className="text-sm text-foreground-muted">
+            {t('reader.export.description')}
+          </p>
+          {isOffline && (
+            <p id={offlineMessageId} role="status" className="text-sm text-accent-warning">
+              {t('reader.export.onlineRequired')}
+            </p>
+          )}
+          {!isOffline && (!bookId || !sessionToken) && (
+            <p id={sessionMessageId} role="status" className="text-sm text-accent-warning">
+              {t('reader.export.sessionRequired')}
+            </p>
+          )}
+
+          <div className="flex flex-col gap-2">
+            <label htmlFor={`${titleId}-format`} className="text-sm font-medium text-foreground">
+              {t('reader.export.formatLabel')}
+            </label>
+            <select
+              ref={formatSelectRef}
+              id={`${titleId}-format`}
+              value={format}
+              onChange={(event) => setFormat(event.target.value as ExportFormat)}
+              disabled={isExporting}
+              aria-describedby={blockedReasonId}
+              className="min-h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <option value={EXPORT_FORMAT_MARKDOWN}>{t('reader.export.markdown')}</option>
+              <option value={EXPORT_FORMAT_HTML} disabled={!canExportOnline}>
+                {t('reader.export.html')}
+              </option>
+              <option value={EXPORT_FORMAT_EPUB} disabled={!canExportOnline}>
+                {t('reader.export.epub')}
+              </option>
+            </select>
+          </div>
+
+          {isExporting && (
+            <p role="status" aria-live="polite" className="text-sm text-foreground-muted">
+              {t('reader.export.downloading')}
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="text-sm text-accent-error">
+              {error}
+            </p>
+          )}
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="primary"
+              size="md"
+              disabled={downloadDisabled}
+              onClick={() => void handleDownload()}
+            >
+              {t('reader.export.download')}
+            </Button>
+            {isExporting && format !== 'markdown' && (
+              <Button variant="secondary" size="md" onClick={() => abortRef.current?.abort()}>
+                {t('reader.export.cancel')}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

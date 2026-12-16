@@ -1041,4 +1041,46 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
     one: '{count} waarschuwing moet vóór publicatie worden nagekeken.',
     other: '{count} waarschuwingen moeten vóór publicatie worden nagekeken.',
   },
+  'reader.import.tab': 'Markdown importeren',
+  'reader.import.description':
+    'Zet notities terug vanuit een Markdown-export. Controleer het voorbeeld en bevestig daarna: er wordt niets weggeschreven vóór die tijd.',
+  'reader.import.chooseFile': 'Markdown-bestand kiezen',
+  'reader.import.selected': 'Geselecteerd: {name}',
+  'reader.import.sourceBook': 'Bronboek: {title}',
+  'reader.import.bookMatch': 'Het bestand is geëxporteerd voor dit boek.',
+  'reader.import.bookMismatch':
+    'Het bestand is geëxporteerd voor een ander boek. Hier kan niets worden geïmporteerd.',
+  'reader.import.bookUnknown': 'Het bestand bevat geen boekidentiteit.',
+  'reader.import.explicitMapping': 'Deze notities horen bij het huidige boek',
+  'reader.import.countsTotal': { other: '{count} items gevonden' },
+  'reader.import.countsByType':
+    '{highlights} markeringen · {bookmarks} bladwijzers · {comments} reacties',
+  'reader.import.countsNew': { other: 'Nieuw: {count}' },
+  'reader.import.countsUnchanged': { other: 'Duplicaten: {count} (ongewijzigd gelaten)' },
+  'reader.import.countsConflicting': {
+    other: 'Conflicten: {count} (je bestaande bewerkingen blijven behouden)',
+  },
+  'reader.import.countsUnanchored': { other: 'Zonder anker: {count} (niet geïmporteerd)' },
+  'reader.import.countsRejected': { other: 'Uitgesloten: {count}' },
+  'reader.import.nothingToImport':
+    'Niets te importeren: elk item is een duplicaat, een conflict, zonder anker of uitgesloten.',
+  'reader.import.confirm': { other: '{count} items importeren' },
+  'reader.import.importing': 'Importeren…',
+  'reader.import.done': {
+    other:
+      '{count} items geïmporteerd. Opgeslagen op dit apparaat en in de wachtrij voor synchronisatie.',
+  },
+  'reader.import.partial':
+    '{applied} van {total} geïmporteerd. Bevestig opnieuw om de rest opnieuw te proberen.',
+  'reader.import.stale':
+    'De pagina is gewijzigd tijdens het importeren. Niets is toegepast — controleer het voorbeeld en probeer het opnieuw.',
+  'reader.import.tooLarge': 'Dit bestand is te groot om te importeren.',
+  'reader.import.empty': 'Dit bestand bevat geen importeerbare items.',
+  'reader.import.invalidFormat':
+    'Onbekend notitieformaat — er wordt een Markdown-export van do-epub-studio verwacht.',
+  'reader.import.unsupportedVersion':
+    'Deze export gebruikt een nieuwere formaatversie. Werk de app bij om te importeren.',
+  'reader.import.sessionRequired': 'Een actieve leessessie is vereist om notities te importeren.',
+  'reader.import.readError':
+    'Het bestand kon niet worden gelezen. Controleer het bestand en probeer het opnieuw.',
 };

@@ -1052,4 +1052,39 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
     many: 'يُوصى بمراجعة {count} تحذيراً قبل النشر.',
     other: 'يُوصى بمراجعة {count} تحذير قبل النشر.',
   },
+  'reader.import.tab': 'استيراد Markdown',
+  'reader.import.description':
+    'استعد الملاحظات من تصدير Markdown. راجع المعاينة ثم أكّد: لا يُكتب أي شيء قبل التأكيد.',
+  'reader.import.chooseFile': 'اختر ملف Markdown',
+  'reader.import.selected': 'المحدد: {name}',
+  'reader.import.sourceBook': 'الكتاب المصدر: {title}',
+  'reader.import.bookMatch': 'تم تصدير الملف لهذا الكتاب.',
+  'reader.import.bookMismatch': 'تم تصدير الملف لكتاب آخر. لا يمكن استيراد أي شيء هنا.',
+  'reader.import.bookUnknown': 'الملف لا يحمل هوية كتاب.',
+  'reader.import.explicitMapping': 'هذه الملاحظات تخص الكتاب الحالي',
+  'reader.import.countsTotal': { other: 'عُثر على {count} سجلاً' },
+  'reader.import.countsByType': '{highlights} تظليل · {bookmarks} إشارة مرجعية · {comments} تعليق',
+  'reader.import.countsNew': { other: 'جديد: {count}' },
+  'reader.import.countsUnchanged': { other: 'مكررات: {count} (تُترك كما هي)' },
+  'reader.import.countsConflicting': { other: 'تعارضات: {count} (تُحتفظ تعديلاتك الحالية)' },
+  'reader.import.countsUnanchored': { other: 'بدون مرساة: {count} (لا تُستورد)' },
+  'reader.import.countsRejected': { other: 'مستبعدة: {count}' },
+  'reader.import.nothingToImport':
+    'لا شيء للاستيراد: كل سجل إما مكرر أو متعارض أو بدون مرساة أو مستبعد.',
+  'reader.import.confirm': { other: 'استيراد {count} سجل' },
+  'reader.import.importing': 'جارٍ الاستيراد…',
+  'reader.import.done': {
+    other: 'تم استيراد {count} سجل. حُفظت على هذا الجهاز وأُضيفت إلى قائمة المزامنة.',
+  },
+  'reader.import.partial': 'تم استيراد {applied} من {total}. أكّد مرة أخرى لإعادة المحاولة للباقي.',
+  'reader.import.stale':
+    'تغيّرت الصفحة أثناء الاستيراد. لم يُطبق أي شيء — راجع المعاينة وحاول مرة أخرى.',
+  'reader.import.tooLarge': 'هذا الملف كبير جدًا بحيث لا يمكن استيراده.',
+  'reader.import.empty': 'هذا الملف لا يحتوي على سجلات قابلة للاستيراد.',
+  'reader.import.invalidFormat':
+    'تنسيق ملاحظات غير معروف — يُتوقع تصدير Markdown من do-epub-studio.',
+  'reader.import.unsupportedVersion':
+    'يستخدم هذا التصدير إصدارًا أحدث من التنسيق. حدِّث التطبيق لاستيراده.',
+  'reader.import.sessionRequired': 'يلزم جلسة قراءة نشطة لاستيراد الملاحظات.',
+  'reader.import.readError': 'تعذّرت قراءة الملف. تحقق من الملف وحاول مرة أخرى.',
 };

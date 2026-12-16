@@ -1026,4 +1026,42 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'author.publish.a11y.warningSummary': {
     other: '게시 전에 검토해야 할 경고가 {count}건 있습니다.',
   },
+  'reader.import.tab': 'Markdown 가져오기',
+  'reader.import.description':
+    'Markdown 내보내기에서 메모를 복원합니다. 미리 보기를 확인한 후 확정하세요. 확정 전에는 아무것도 기록되지 않습니다.',
+  'reader.import.chooseFile': 'Markdown 파일 선택',
+  'reader.import.selected': '선택됨: {name}',
+  'reader.import.sourceBook': '원본 책: {title}',
+  'reader.import.bookMatch': '이 책에서 내보낸 파일입니다.',
+  'reader.import.bookMismatch':
+    '이 파일은 다른 책에서 내보낸 것입니다. 여기서는 가져올 수 없습니다.',
+  'reader.import.bookUnknown': '파일에 책 식별 정보가 없습니다.',
+  'reader.import.explicitMapping': '이 메모들은 현재 책의 것입니다',
+  'reader.import.countsTotal': { other: '{count}개의 레코드를 찾았습니다' },
+  'reader.import.countsByType':
+    '하이라이트 {highlights}개 · 책갈피 {bookmarks}개 · 댓글 {comments}개',
+  'reader.import.countsNew': { other: '새 항목: {count}' },
+  'reader.import.countsUnchanged': { other: '중복: {count} (그대로 유지)' },
+  'reader.import.countsConflicting': { other: '충돌: {count} (기존 편집이 유지됩니다)' },
+  'reader.import.countsUnanchored': { other: '위치 정보 없음: {count} (가져오지 않음)' },
+  'reader.import.countsRejected': { other: '제외됨: {count}' },
+  'reader.import.nothingToImport':
+    '가져올 것이 없습니다: 모든 레코드가 중복, 충돌, 위치 정보 없음 또는 제외 중 하나입니다.',
+  'reader.import.confirm': { other: '{count}개 레코드 가져오기' },
+  'reader.import.importing': '가져오는 중…',
+  'reader.import.done': {
+    other: '{count}개의 레코드를 가져왔습니다. 이 기기에 저장되고 동기화 대기열에 추가되었습니다.',
+  },
+  'reader.import.partial':
+    '{total}개 중 {applied}개를 가져왔습니다. 나머지를 다시 시도하려면 확정을 다시 누르세요.',
+  'reader.import.stale':
+    '가져오는 중 페이지가 변경되었습니다. 아무것도 적용되지 않았습니다 — 미리 보기를 확인하고 다시 시도하세요.',
+  'reader.import.tooLarge': '이 파일은 너무 커서 가져올 수 없습니다.',
+  'reader.import.empty': '이 파일에는 가져올 수 있는 레코드가 없습니다.',
+  'reader.import.invalidFormat':
+    '알 수 없는 메모 형식입니다 — do-epub-studio Markdown 내보내기 파일이 필요합니다.',
+  'reader.import.unsupportedVersion':
+    '이 내보내기는 더 새로운 형식 버전을 사용합니다. 가져오려면 앱을 업데이트하세요.',
+  'reader.import.sessionRequired': '메모를 가져오려면 활성 읽기 세션이 필요합니다.',
+  'reader.import.readError': '파일을 읽을 수 없습니다. 파일을 확인하고 다시 시도하세요.',
 };

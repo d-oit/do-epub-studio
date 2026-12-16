@@ -1038,4 +1038,43 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'author.publish.a11y.warningSummary': {
     other: '公開前に確認すべき警告が {count} 件あります。',
   },
+  'reader.import.tab': 'Markdown を読み込む',
+  'reader.import.description':
+    'Markdown エクスポートからメモを復元します。プレビューを確認してから確定してください。確定まで何も書き込まれません。',
+  'reader.import.chooseFile': 'Markdown ファイルを選択',
+  'reader.import.selected': '選択中: {name}',
+  'reader.import.sourceBook': '元の本: {title}',
+  'reader.import.bookMatch': 'この本から書き出されたファイルです。',
+  'reader.import.bookMismatch':
+    'このファイルは別の本から書き出されたものです。ここには読み込めません。',
+  'reader.import.bookUnknown': 'ファイルに本の識別情報がありません。',
+  'reader.import.explicitMapping': 'これらのメモは現在の本のものです',
+  'reader.import.countsTotal': { other: '{count} 件のレコードが見つかりました' },
+  'reader.import.countsByType':
+    'ハイライト {highlights} 件 · しおり {bookmarks} 件 · コメント {comments} 件',
+  'reader.import.countsNew': { other: '新規: {count}' },
+  'reader.import.countsUnchanged': { other: '重複: {count}（そのまま維持）' },
+  'reader.import.countsConflicting': { other: '競合: {count}（既存の編集を優先）' },
+  'reader.import.countsUnanchored': { other: '位置情報なし: {count}（読み込まれない）' },
+  'reader.import.countsRejected': { other: '対象外: {count}' },
+  'reader.import.nothingToImport':
+    '読み込むものがありません: すべてのレコードが重複・競合・位置情報なし・対象外のいずれかです。',
+  'reader.import.confirm': { other: '{count} 件のレコードを読み込む' },
+  'reader.import.importing': '読み込み中…',
+  'reader.import.done': {
+    other: '{count} 件のレコードを読み込みました。この端末に保存し、同期キューに追加しました。',
+  },
+  'reader.import.partial':
+    '{total} 件のうち {applied} 件を読み込みました。残りを再試行するにはもう一度確定してください。',
+  'reader.import.stale':
+    '読み込み中にページが変わりました。何も適用されていません — プレビューを確認して再試行してください。',
+  'reader.import.tooLarge': 'このファイルは大きすぎて読み込めません。',
+  'reader.import.empty': 'このファイルには読み込み可能なレコードがありません。',
+  'reader.import.invalidFormat':
+    '認識できないメモ形式です — do-epub-studio の Markdown エクスポートが必要です。',
+  'reader.import.unsupportedVersion':
+    'このエクスポートは新しい形式バージョンを使用しています。読み込むにはアプリを更新してください。',
+  'reader.import.sessionRequired': 'メモを読み込むにはアクティブな閲覧セッションが必要です。',
+  'reader.import.readError':
+    'ファイルを読み取れませんでした。ファイルを確認して再試行してください。',
 };

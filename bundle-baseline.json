@@ -1,31 +1,31 @@
 {
-  "generated": "2026-11-30",
+  "generated": "2026-12-15",
   "routes": {
     "reader": {
-      "entry": "assets/reader-route-DYWvKVm1.js",
-      "gzip": 57777,
-      "brotli": 47982,
+      "entry": "assets/reader-route-uhmixJjw.js",
+      "gzip": 64266,
+      "brotli": 53157,
       "totalTransitive": {
-        "gzip": 337974,
-        "brotli": 289007
+        "gzip": 349110,
+        "brotli": 298270
       }
     },
     "catalog": {
-      "entry": "assets/CatalogPage-5Njnc4rm.js",
-      "gzip": 1801,
-      "brotli": 1598,
+      "entry": "assets/CatalogPage-D7OzAqDC.js",
+      "gzip": 1800,
+      "brotli": 1591,
       "totalTransitive": {
-        "gzip": 106911,
-        "brotli": 91264
+        "gzip": 109187,
+        "brotli": 93162
       }
     },
     "admin": {
-      "entry": "assets/admin-route-CL1JSx2H.js",
-      "gzip": 104483,
-      "brotli": 89125,
+      "entry": "assets/admin-route-o8A3Cj_I.js",
+      "gzip": 106739,
+      "brotli": 91014,
       "totalTransitive": {
-        "gzip": 105110,
-        "brotli": 89666
+        "gzip": 107387,
+        "brotli": 91571
       }
     }
   }
