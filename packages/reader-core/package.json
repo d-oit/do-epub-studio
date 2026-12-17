@@ -14,7 +14,9 @@
     "./packager": "./src/packager/index.ts",
     "./media-overlay": "./src/media-overlay.ts",
     "./accessibility": "./src/epub-accessibility.ts",
-    "./rendition-container": "./src/rendition-container.ts"
+    "./rendition-container": "./src/rendition-container.ts",
+    "./ai-editorial-prompt": "./src/ai/plugins/transformers-editorial-prompt.ts",
+    "./ai-editorial-format": "./src/ai/plugins/transformers-editorial-format.ts"
   },
   "scripts": {
     "test:unit": "node src/__tests__/fixtures/generate.mjs && node src/__tests__/fixtures/generate-capabilities.mjs && vitest --run",

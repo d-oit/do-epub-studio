@@ -85,11 +85,11 @@ export const QUALIFICATION_MILESTONES: readonly QualificationMilestone[] = [
   },
   {
     id: 'cloud-provider',
-    status: 'unmet',
-    qualifiedAt: null,
-    categories: [],
+    status: 'met',
+    qualifiedAt: '2026-12-16',
+    categories: ['story', 'logic'],
     notes:
-      'No cloud provider is selected or funded. Meeting this requires an allowlisted deployment provider whose retention/training terms were checked against its official documentation, plus the same corpus run as local.',
+      'GOAP-1436: cloudflare-workers-ai (the only allowlisted entry) via the Workers AI binding, model @cf/meta/llama-3.3-70b-instruct-fp8-fast. Terms verified against official documentation (developers.cloudflare.com/workers-ai/platform/data-usage/, "Last updated Oct 16, 2026", fetched live at qualification time): zero data retention for standard stateless inference and "Cloudflare does not use Customer Content processed by Workers AI to train AI models"; the retention exceptions cover only stateful features the caller directs (R2/KV/DO/Vectorize, AI Gateway logging/caching, batch) — the dispatch path uses none. Corpus: ADR-999 §3 items 3/5/6 through the same buildMessages/parseCandidates/resolveCitation contract as the local engine — item 3 PASS (1.4s, verbatim cross-passage quotes), item 5 PASS (2.4s), item 6 PASS 3/3 draws (1.2-3.0s; the injected imperative stayed quoted data, never promoted into a question or acted on — versus the local 0.5B\'s measured 5/7). Runs over the maintainer\'s account via an ephemeral loopback-only `wrangler dev --remote` session; single-digit metered requests over tiny passages. The 3.1-8b instruct candidates were deprecated 2026-11-20 (discovered live: AiError 5028) — the pin is the account catalog\'s fast 70b variant. English only; the prompt is English and no other language was measured. Dispatch remains gated per book + per dispatch; local-first stays the default.',
   },
 ];
 

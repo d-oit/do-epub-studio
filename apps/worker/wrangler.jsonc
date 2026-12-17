@@ -47,6 +47,13 @@
       "id": "5328daf8b5de4c0da83ac97ee4cc9ea4",
     },
   ],
+  // Workers AI (GOAP-1436): stateless single-shot inference for gated cloud
+  // assistance dispatch. The binding keeps the call inside Cloudflare's
+  // network with no API key on the trust surface; the provider allowlist and
+  // the qualification milestone still gate every dispatch (ADR-999 D5).
+  "ai": {
+    "binding": "AI",
+  },
   "durable_objects": {
     "bindings": [
       {

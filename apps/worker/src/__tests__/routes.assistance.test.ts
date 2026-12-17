@@ -10,6 +10,8 @@ import {
 import { app } from '../app';
 import { assertBookAccess } from '../lib/tenant-isolation';
 import { ASSISTANCE_MAX_PASSAGE_CHARS } from '@do-epub-studio/schema';
+import { milestone } from '@do-epub-studio/reader-core/qualification';
+import type * as qualificationModule from '@do-epub-studio/reader-core/qualification';
 import { checkRateLimitDO } from '../lib/rate-limit-client';
 import type * as rateLimitClient from '../lib/rate-limit-client';
 
@@ -17,6 +19,31 @@ vi.mock('../lib/tenant-isolation', () => ({
   parseLocatorRow: vi.fn(),
   assertBookAccess: vi.fn(),
 }));
+
+// The qualification gate decides dispatch availability; tests pin its status
+// explicitly so the suite's meaning survives a real milestone flip.
+vi.mock('@do-epub-studio/reader-core/qualification', async (importOriginal) => {
+  const actual = await importOriginal<typeof qualificationModule>();
+  return { ...actual, milestone: vi.fn(actual.milestone) };
+});
+
+const mockMilestone = vi.mocked(milestone);
+
+/** Pins the cloud-provider milestone status for the current test. */
+function pinCloudMilestone(status: 'met' | 'unmet'): void {
+  mockMilestone.mockImplementation((id: string) => {
+    if (id === 'cloud-provider') {
+      return {
+        id: 'cloud-provider',
+        status,
+        qualifiedAt: status === 'met' ? 'test' : null,
+        categories: status === 'met' ? ['story', 'logic'] : [],
+        notes: 'test pin',
+      };
+    }
+    throw new Error(`unexpected milestone lookup: ${id}`);
+  });
+}
 
 const mockAssertBookAccess = assertBookAccess as Mock;
 const env = makeEnv();
@@ -39,6 +66,7 @@ describe('Assistance consent (Wave 4, AI-02)', () => {
     // another suite can never satisfy an assignment gate here.
     mockQueryFirst.mockReset();
     vi.clearAllMocks();
+    pinCloudMilestone('unmet');
     mockAssertBookAccess.mockResolvedValue(null);
     vi.mocked(checkRateLimitDO).mockResolvedValue({
       allowed: true,
@@ -278,5 +306,170 @@ describe('Assistance consent (Wave 4, AI-02)', () => {
     );
 
     expect(res.status).toBe(403);
+  });
+});
+
+describe('Cloud dispatch (GOAP-1436, qualified provider)', () => {
+  /** Passages with a verbatim citable sentence. */
+  const PASSAGES = [
+    'Mara remembered the winter of the peace clearly. She had been thirty-two that January.',
+  ];
+  const MODEL_OUTPUT = {
+    response:
+      '[{"category":"logic","question":"Which age does Mara attribute to the peace?","uncertainty":"review_needed","spans":[{"chapter":"p0","quote":"She had been thirty-two that January."}]}]',
+  };
+  /** Fresh AI.run mock installed per test — no non-null assertions anywhere. */
+  const runMock = vi.fn<(model: string, input: unknown) => Promise<unknown>>();
+
+  function seedAllGates(): void {
+    mockRequireAuth.mockResolvedValue(CREATOR_AUTH());
+    seedAssignment();
+    mockQueryFirst.mockResolvedValueOnce({ cloud_assistance_allowed: 1 });
+    pinCloudMilestone('met');
+  }
+
+  function configuredEnv(): typeof env {
+    return {
+      ...env,
+      ASSISTANCE_CLOUD_PROVIDER: 'cloudflare-workers-ai',
+      ASSISTANCE_CLOUD_API_KEY: 'key',
+    };
+  }
+
+  beforeEach(() => {
+    mockQueryFirst.mockReset();
+    vi.clearAllMocks();
+    pinCloudMilestone('unmet');
+    mockAssertBookAccess.mockResolvedValue(null);
+    vi.mocked(checkRateLimitDO).mockResolvedValue({
+      allowed: true,
+      remaining: 0,
+      resetAt: 0,
+    });
+    runMock.mockReset();
+    env.AI = { run: runMock } as unknown as Ai;
+  });
+
+  it('dispatches grounded findings when every gate is open (200)', async () => {
+    seedAllGates();
+    runMock.mockResolvedValue(MODEL_OUTPUT);
+
+    const res = await app.fetch(
+      new Request('http://localhost/api/creator/books/book-1/assistance/dispatch', {
+        method: 'POST',
+        body: JSON.stringify({ consentConfirmed: true, passages: PASSAGES }),
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer valid' },
+      }),
+      configuredEnv(),
+      makePassThroughContext(),
+    );
+
+    expect(res.status).toBe(200);
+    const payload: {
+      ok: boolean;
+      data: {
+        findings: Array<{
+          category: string;
+          explanation: string;
+          spans: Array<{ passageIndex: number; quote: string }>;
+        }>;
+      };
+    } = await res.json();
+    expect(payload.ok).toBe(true);
+    expect(payload.data.findings).toHaveLength(1);
+    const finding = payload.data.findings[0];
+    expect(finding?.category).toBe('logic');
+    expect(finding?.spans[0]?.passageIndex).toBe(0);
+    expect(finding?.spans[0]?.quote).toBe('She had been thirty-two that January.');
+    // The prompt went to the binding with the numbered passages, not raw book rows.
+    expect(runMock).toHaveBeenCalledTimes(1);
+    const runArgs = runMock.mock.calls[0];
+    expect(String(runArgs?.[0])).toContain('llama-3.3-70b-instruct');
+    expect(JSON.stringify(runArgs?.[1])).toContain('thirty-two');
+  });
+
+  it('drops ungrounded quotes instead of returning them (200, empty findings)', async () => {
+    seedAllGates();
+    runMock.mockResolvedValue({
+      response:
+        '[{"category":"logic","question":"Which age is right?","uncertainty":"review_needed","spans":[{"chapter":"p0","quote":"The sky above the harbour was entirely green."}]}]',
+    });
+
+    const res = await app.fetch(
+      new Request('http://localhost/api/creator/books/book-1/assistance/dispatch', {
+        method: 'POST',
+        body: JSON.stringify({ consentConfirmed: true, passages: PASSAGES }),
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer valid' },
+      }),
+      configuredEnv(),
+      makePassThroughContext(),
+    );
+
+    expect(res.status).toBe(200);
+    const payload: { ok: boolean; data: { findings: unknown[] } } = await res.json();
+    expect(payload.ok).toBe(true);
+    expect(payload.data.findings).toHaveLength(0);
+  });
+
+  it('refuses honestly at 502 when the provider draw fails, auditing no passage text', async () => {
+    seedAllGates();
+    runMock.mockRejectedValue(new Error('provider unavailable'));
+
+    const res = await app.fetch(
+      new Request('http://localhost/api/creator/books/book-1/assistance/dispatch', {
+        method: 'POST',
+        body: JSON.stringify({ consentConfirmed: true, passages: PASSAGES }),
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer valid' },
+      }),
+      configuredEnv(),
+      makePassThroughContext(),
+    );
+
+    expect(res.status).toBe(502);
+    const payload: { ok: boolean; error: { code: string } } = await res.json();
+    expect(payload.ok).toBe(false);
+    expect(payload.error.code).toBe('ASSISTANCE_CLOUD_UNAVAILABLE');
+    // The refusal audit carries the reason only — never the manuscript text.
+    const auditPayload = JSON.stringify(mockExecute.mock.calls);
+    expect(auditPayload).not.toContain('thirty-two');
+  });
+
+  it('refuses honestly at 502 on unparseable model output', async () => {
+    seedAllGates();
+    runMock.mockResolvedValue({ response: 'I cannot comply in JSON.' });
+
+    const res = await app.fetch(
+      new Request('http://localhost/api/creator/books/book-1/assistance/dispatch', {
+        method: 'POST',
+        body: JSON.stringify({ consentConfirmed: true, passages: PASSAGES }),
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer valid' },
+      }),
+      configuredEnv(),
+      makePassThroughContext(),
+    );
+
+    expect(res.status).toBe(502);
+    const payload: { error: { code: string } } = await res.json();
+    expect(payload.error.code).toBe('ASSISTANCE_CLOUD_UNAVAILABLE');
+  });
+
+  it('stays 501 when the deployment cannot bind Workers AI even with every gate open', async () => {
+    seedAllGates();
+    const unboundEnv = { ...configuredEnv(), AI: undefined };
+
+    const res = await app.fetch(
+      new Request('http://localhost/api/creator/books/book-1/assistance/dispatch', {
+        method: 'POST',
+        body: JSON.stringify({ consentConfirmed: true, passages: PASSAGES }),
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer valid' },
+      }),
+      unboundEnv,
+      makePassThroughContext(),
+    );
+
+    expect(res.status).toBe(501);
+    const payload: { error: { code: string } } = await res.json();
+    expect(payload.error.code).toBe('ASSISTANCE_NOT_CONFIGURED');
+    expect(runMock).not.toHaveBeenCalled();
   });
 });

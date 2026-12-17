@@ -27,6 +27,7 @@
 /** Generated keys this type deliberately treats as optional. */
 type RelaxedKeys =
   | 'EMAIL_SEND'
+  | 'AI'
   | 'EMAIL_SENDER'
   | 'SENTRY_DSN'
   | 'ENVIRONMENT'
@@ -40,6 +41,8 @@ type RelaxedKeys =
 
 export type Env = Omit<CloudflareEnv, RelaxedKeys> & {
   EMAIL_SEND?: SendEmail;
+  /** Pages Function deployments cannot bind Workers AI; absence fails closed. */
+  AI?: Ai;
   EMAIL_SENDER?: string;
   SENTRY_DSN?: string;
   ENVIRONMENT?: string;

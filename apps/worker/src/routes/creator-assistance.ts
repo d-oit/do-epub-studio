@@ -10,6 +10,7 @@ import { readerAuth } from '../middleware/auth';
 import { requireCreator, bookAccessGuard } from './creator-shared';
 import { checkRateLimitDO, type RateLimitConfig } from '../lib/rate-limit-client';
 import { resolveAssistanceProvider } from '../lib/assistance-provider';
+import { dispatchCloudAssistance } from '../lib/cloud-assistance-client';
 
 export const assistanceRouter = new Hono<{ Bindings: Env; Variables: { auth: AuthContext } }>();
 
@@ -43,8 +44,8 @@ assistanceRouter.get('/creator/books/:bookId/assistance-consent', readerAuth, as
     ok: true,
     data: {
       allowed: row?.cloud_assistance_allowed === 1,
-      // Never configurable: the qualification gate owns this fact.
-      cloudQualified: false,
+      // Never configurable by hand: the qualification gate owns this fact.
+      cloudQualified: milestone('cloud-provider').status === 'met',
     },
   });
 });
@@ -93,6 +94,7 @@ assistanceRouter.post(
   async (c) => {
     const bookId = c.req.param('bookId');
     const auth = c.get('auth');
+    const body = c.req.valid('json');
 
     const denied = await bookAccessGuard(c, bookId);
     if (denied) return denied;
@@ -181,10 +183,42 @@ assistanceRouter.post(
       );
     }
 
-    // Both gates are open: the provider dispatch client (redacted, bounded
-    // request against `provider`) is delivered together with the qualification
-    // evidence that opens the milestone, per ADR-999 D5. Until that reviewable
-    // change lands, this point stays unreachable and the refusal above holds.
+    // Both gates are open: dispatch the creator-selected passages to the
+    // allowlisted, qualified provider (ADR-999 D5). Findings are
+    // grounding-checked inside the client before they leave the Worker;
+    // provider failures are honest refusals, never fabricated results.
+    if (!c.env.AI) {
+      // Pages Function deployments cannot bind Workers AI — same relaxation
+      // as EMAIL_SEND. Absence of the binding fails closed.
+      await logAudit(
+        c.env,
+        {
+          entityType: 'editorial-feedback',
+          entityId: bookId,
+          action: 'assistance-dispatch-refused',
+          actorEmail: auth.email,
+          payload: { bookId, reason: 'cloud_binding_missing', provider: provider.provider },
+        },
+        c.executionCtx,
+      );
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'ASSISTANCE_NOT_CONFIGURED',
+            message: 'No cloud provider binding is configured; dispatch is disabled.',
+          },
+        },
+        501,
+      );
+    }
+    const outcome = await dispatchCloudAssistance(c.env.AI, body.passages ?? []);
+    if (outcome.status === 'ok' || outcome.status === 'no_supported_findings') {
+      return c.json({
+        ok: true,
+        data: { findings: outcome.status === 'ok' ? outcome.findings : [] },
+      });
+    }
     await logAudit(
       c.env,
       {
@@ -192,7 +226,7 @@ assistanceRouter.post(
         entityId: bookId,
         action: 'assistance-dispatch-refused',
         actorEmail: auth.email,
-        payload: { bookId, reason: 'dispatch_client_pending', provider: provider.provider },
+        payload: { bookId, reason: outcome.reason, provider: provider.provider },
       },
       c.executionCtx,
     );
@@ -200,11 +234,11 @@ assistanceRouter.post(
       {
         ok: false,
         error: {
-          code: 'ASSISTANCE_NOT_CONFIGURED',
-          message: 'Dispatch client is not deployed for the qualified provider yet.',
+          code: 'ASSISTANCE_CLOUD_UNAVAILABLE',
+          message: 'The cloud review did not complete; nothing was fabricated.',
         },
       },
-      501,
+      502,
     );
   },
 );
