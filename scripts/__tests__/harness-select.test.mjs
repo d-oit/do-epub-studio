@@ -6,7 +6,15 @@
  * copies of the manifest / sensor pack. */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync, rmSync, copyFileSync, readFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  writeFileSync,
+  rmSync,
+  copyFileSync,
+  readFileSync,
+  appendFileSync,
+  chmodSync,
+} from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import {
@@ -608,5 +616,241 @@ describe('local skill reference validation (issue #1618)', () => {
     });
     expect(r.status).toBe(0);
     rmSync(tmp, { recursive: true, force: true });
+  });
+});
+
+describe('git-derived path resolution (issue #1647)', () => {
+  const base = resolve(repoRoot, '.tmp-harness-gitpaths');
+  const configDir = resolve(base, 'config');
+  const binDir = resolve(base, 'bin');
+
+  const PROFILES = {
+    version: 1,
+    profiles: [
+      {
+        id: 'pkgprof',
+        label: 'Pkg',
+        description: 'pkg side',
+        paths: ['pkg/**'],
+        sensors: ['s1'],
+        gateChecks: [],
+        skills: [],
+      },
+      {
+        id: 'webprof',
+        label: 'Web',
+        description: 'web side',
+        paths: ['web/**'],
+        sensors: ['s2'],
+        gateChecks: [],
+        skills: [],
+      },
+    ],
+    dependencies: [],
+  };
+  const MANIFEST = {
+    version: 1,
+    local: { checks: [] },
+    pr: { checks: [] },
+    release: { checks: [] },
+  };
+  const SENSORS =
+    '[[sensors]]\nname = "s1"\nargv = ["true"]\n\n[[sensors]]\nname = "s2"\nargv = ["true"]\n';
+
+  function git(cwd, ...args) {
+    const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${r.stderr}`);
+    return r.stdout.trim();
+  }
+
+  function initRepo(name) {
+    const repo = resolve(base, name);
+    rmSync(repo, { recursive: true, force: true });
+    mkdirSync(repo, { recursive: true });
+    git(repo, 'init', '-q');
+    git(repo, 'config', 'user.email', 'fixture@example.com');
+    git(repo, 'config', 'user.name', 'fixture');
+    return repo;
+  }
+
+  function writeRepoFile(repo, name, content) {
+    const full = resolve(repo, name);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, content);
+  }
+
+  function runSelect(repo, extraArgs = [], env = process.env) {
+    return spawnSync(
+      'node',
+      [
+        resolve(repoRoot, 'scripts/harness/select.mjs'),
+        '--json',
+        '--root',
+        repo,
+        '--profiles',
+        resolve(configDir, 'profiles.json'),
+        '--manifest',
+        resolve(configDir, 'manifest.json'),
+        '--sensors',
+        resolve(configDir, 'sensors.toml'),
+        ...extraArgs,
+      ],
+      { encoding: 'utf8', timeout: 60_000, env },
+    );
+  }
+
+  beforeAll(() => {
+    rmSync(base, { recursive: true, force: true });
+    mkdirSync(configDir, { recursive: true });
+    mkdirSync(binDir, { recursive: true });
+    writeFileSync(resolve(configDir, 'profiles.json'), JSON.stringify(PROFILES));
+    writeFileSync(resolve(configDir, 'manifest.json'), JSON.stringify(MANIFEST));
+    writeFileSync(resolve(configDir, 'sensors.toml'), SENSORS);
+  });
+
+  afterAll(() => {
+    rmSync(base, { recursive: true, force: true });
+  });
+
+  it('automatic selection keeps spaces, unicode, arrows and both rename sides', () => {
+    const repo = initRepo('paths');
+    writeRepoFile(repo, 'pkg/old.ts', 'export {};\n');
+    writeRepoFile(repo, 'pkg/keep.txt', 'keep\n');
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-qm', 'base');
+
+    // Rename across profile boundaries (pkg/** -> web/**), staged.
+    mkdirSync(resolve(repo, 'web'), { recursive: true });
+    git(repo, 'mv', 'pkg/old.ts', 'web/new file ö.ts');
+    // Modification of a tracked file.
+    appendFileSync(resolve(repo, 'pkg/keep.txt'), 'more\n');
+    // Untracked files whose names break line/arrow-based parsing.
+    writeRepoFile(repo, 'pkg/note -> draft.md', 'x');
+    writeRepoFile(repo, 'web/über space.txt', 'y');
+
+    const auto = runSelect(repo);
+    expect(auto.status).toBe(0);
+    const evAuto = JSON.parse(auto.stdout);
+    expect(evAuto.changedPaths).toEqual(
+      expect.arrayContaining([
+        'pkg/old.ts', // rename source retained
+        'web/new file ö.ts',
+        'pkg/note -> draft.md', // literal arrow survives intact
+        'web/über space.txt',
+        'pkg/keep.txt',
+      ]),
+    );
+    expect(evAuto.changedPaths).not.toContain('draft.md');
+    expect(evAuto.changedPaths).not.toContain('"web/new \\303\\266 file.ts"');
+    expect(evAuto.changedPaths).toHaveLength(5);
+    const profileIds = evAuto.selection.profiles.map((p) => p.id);
+    expect(profileIds).toContain('pkgprof');
+    expect(profileIds).toContain('webprof');
+
+    // Repeated explicit --changed flags (one per path) must select the same.
+    const explicit = runSelect(
+      repo,
+      evAuto.changedPaths.flatMap((p) => ['--changed', p]),
+    );
+    expect(explicit.status).toBe(0);
+    const evExplicit = JSON.parse(explicit.stdout);
+    expect(evExplicit.changedPaths).toEqual(evAuto.changedPaths);
+    expect(JSON.stringify(evExplicit.selection)).toBe(JSON.stringify(evAuto.selection));
+    expect(JSON.stringify(evExplicit.commands)).toBe(JSON.stringify(evAuto.commands));
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'parses newline-bearing file names on systems that support them',
+    () => {
+      const repo = initRepo('newline');
+      writeRepoFile(repo, 'pkg/base.txt', 'b\n');
+      git(repo, 'add', '-A');
+      git(repo, 'commit', '-qm', 'base');
+      writeRepoFile(repo, 'pkg/we\nird.txt', 'x');
+
+      const r = runSelect(repo);
+      expect(r.status).toBe(0);
+      const ev = JSON.parse(r.stdout);
+      expect(ev.changedPaths).toContain('pkg/we\nird.txt');
+    },
+  );
+
+  it('--diff retains both sides of a committed rename', () => {
+    const repo = initRepo('diffrename');
+    writeRepoFile(repo, 'pkg/old.ts', 'x');
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-qm', 'base');
+    mkdirSync(resolve(repo, 'web'), { recursive: true });
+    git(repo, 'mv', 'pkg/old.ts', 'web/renamed.ts');
+    git(repo, 'commit', '-qm', 'move');
+    const baseSha = git(repo, 'rev-parse', 'HEAD~1');
+
+    const r = runSelect(repo, ['--diff', baseSha, 'HEAD']);
+    expect(r.status).toBe(0);
+    const ev = JSON.parse(r.stdout);
+    expect(ev.changedPaths).toEqual(['pkg/old.ts', 'web/renamed.ts']);
+    const ids = ev.selection.profiles.map((p) => p.id);
+    expect(ids).toContain('pkgprof');
+    expect(ids).toContain('webprof');
+  });
+
+  it('fails closed with exit 2 when the status probe errors despite a valid committed diff', () => {
+    rmSync(resolve(base, 'probe'), { recursive: true, force: true });
+    const repo = resolve(base, 'probe');
+    mkdirSync(repo, { recursive: true });
+    // No real git repo needed: the shim intercepts every git invocation.
+    const shim = resolve(binDir, 'git');
+    writeFileSync(
+      shim,
+      [
+        '#!/bin/sh',
+        'if [ "$1" = "rev-parse" ]; then echo deadbeefdeadbeef; exit 0; fi',
+        'if [ "$1" = "diff" ]; then printf \'M\\0pkg/committed.txt\\0\'; exit 0; fi',
+        'if [ "$1" = "status" ]; then echo "git: status exploded" >&2; exit 128; fi',
+        'exit 1',
+        '',
+      ].join('\n'),
+    );
+    chmodSync(shim, 0o755);
+
+    const r = runSelect(repo, [], {
+      ...process.env,
+      PATH: `${binDir}:${process.env.PATH}`,
+    });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('git status');
+    expect(r.stderr).toContain('failed');
+    // No complete evidence may be produced from a partial path set.
+    expect(r.stdout).not.toContain('"kind"');
+  });
+
+  it('keeps --changed-file stdin behavior: one path per line', () => {
+    const repo = initRepo('changed-file');
+    writeRepoFile(repo, 'pkg/a.txt', 'a\n');
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-qm', 'base');
+
+    const r = spawnSync(
+      'node',
+      [
+        resolve(repoRoot, 'scripts/harness/select.mjs'),
+        '--json',
+        '--root',
+        repo,
+        '--profiles',
+        resolve(configDir, 'profiles.json'),
+        '--manifest',
+        resolve(configDir, 'manifest.json'),
+        '--sensors',
+        resolve(configDir, 'sensors.toml'),
+        '--changed-file',
+        '-',
+      ],
+      { encoding: 'utf8', timeout: 60_000, input: 'pkg/a.txt\npkg/a.txt\n' },
+    );
+    expect(r.status).toBe(0);
+    const ev = JSON.parse(r.stdout);
+    expect(ev.changedPaths).toEqual(['pkg/a.txt']);
+    expect(ev.selection.profiles.map((p) => p.id)).toEqual(['pkgprof']);
   });
 });

@@ -77,6 +77,8 @@ pipe` after `grep` exits on the first match. Use `find -print -quit`.
 
 - **`Numbers tracked: N` is not the number of index rows**: `addNumber()` is gated on `filePath.includes('-adr-')` (ADR-083 §2 shares one numeric space between `*-goap-*` and `*-adr-*`), so adding a GOAP-only row leaves the count unchanged. Never audit coverage by this count.
 - **Coverage is now enforced by path**: every root `plans/<n>-adr-*.md` / `plans/<n>-goap-*.md` must appear in some row's File cell, every backticked File-cell path must exist (multi-file cells split first), and a finished record parked under `## Proposed` fails. Add fixtures (`--root`) rather than eyeballing the index; `plans/276-goap-external-harness-benchmark-adoption.md` is the historical case that motivated it.
+- **GOAP-record identity is dual (filename OR H1), because the filename rule is violable**: a record whose filename lacks `-goap-` (e.g. `316-ladybird-smoke-experiment.md`, H1 `# GOAP-316: …`) escaped both duplicate-row tracking and the coverage walk, so it sat unindexed and duplicable forever. `isGoapTitledRecord` reads the H1 (`^#\s+GOAP-\d/m`) as the fallback. Do NOT "fix" this by tracking every File-cell path: ADR pairing across rows is the sanctioned ADR-083 §2 pattern, and auxiliary docs (`003-system-design.md`) legitimately recur — filename/H1 classification is what keeps those exempt.
+- **The root-record regexes anchor on the `plans/`-prefixed path, not the dirent name**: the coverage walk maps entries to `plans/<name>` first, so the record test is `/^plans\/\d+[a-z]?-(?:adr|goap)-/` (and `/^plans\/ADR-\d+/`). Anchoring `/^\d+/` against the mapped path silently matches nothing — the walk yields zero records and every coverage assertion passes as a false green.
 
 ## gh resolves the repository from your cwd
 
@@ -169,3 +171,8 @@ pipe` after `grep` exits on the first match. Use `find -print -quit`.
 ## LanguageTool pin maintenance (GOAP-1435)
 
 - The `LanguageTool-latest-snapshot.zip` URL is rolling by design, so the pinned sha256 in `scripts/dev/languagetool.sh` drifts and `up` fails loud (ADR-274 D3). Re-pin consciously: download fresh, sanity-check size (~251 MiB) and top-level dir (`LanguageTool-6.9-SNAPSHOT` keeps `LT_PIN_VERSION`), `sed` the digest, and seed `$LT_HOME/lt.zip` with the verified download — the script skips its own download when that file exists.
+
+## Harness select automatic path selection
+
+- With no `--changed`/`--changed-file`/`--diff`, `scripts/harness/select.mjs` unions `git diff --name-status -z` (against `origin/main` when it exists, else `HEAD`) with `git status --porcelain -z --untracked-files=all`; rename records contribute both the old and the new path so a cross-profile move selects both profiles' skills. Output is NUL-delimited, so paths with spaces, Unicode, newlines, or a literal `->` survive intact.
+- A failing `git status` probe is a hard error (exit 2): a committed diff must never mask lost untracked paths by silently producing a "complete" plan. Pass explicit paths (`--changed` per path, or `--changed-file`) to bypass automatic detection; `--diff <base> <head>` uses the same NUL parsing.
