@@ -401,4 +401,89 @@ describe('check-adr-index.mjs (ADR-083)', () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('Stale status for 321');
   });
+
+  // Issue #1651: a GOAP record path may occupy at most one row across the
+  // whole index. GOAP rows never enter the duplicate-number rules (they carry
+  // no `-adr-` file), and a GOAP plan needs no **Status:** header, so a plan
+  // row repeated across sections — the exact shape GOAP-316 had — passed every
+  // pre-existing check.
+  describe('duplicate GOAP file rows (issue #1651)', () => {
+    it('rejects the same GOAP plan listed twice with conflicting statuses', () => {
+      const root = writeTree({
+        'plans/ADR-INDEX.md': `# ADR Index
+
+## Accepted
+
+| Number | Title | File | Status |
+| ------ | ---- | ---- | ------ |
+| 330 | Adapt governance | \`plans/330-goap-governance.md\` | DONE (merged via PR #1) |
+
+## Proposed
+
+| Number | Title | File | Status |
+| ------ | ---- | ---- | ------ |
+| 330 | Adopt governance | \`plans/330-goap-governance.md\` | IN PROGRESS (audit started) |
+`,
+        // Headerless on purpose: the real 316 plan carries no **Status** line,
+        // so the status-drift rules cannot catch the duplication either.
+        'plans/330-goap-governance.md': '# GOAP-330\n\nWork log.\n', // plan-refs: ignore
+      });
+      const result = runRoot(root);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('Duplicate file path');
+      expect(result.stderr).toContain('plans/330-goap-governance.md');
+      expect(result.stderr).toContain('330 ("Accepted")');
+      expect(result.stderr).toContain('330 ("Proposed")');
+    });
+
+    it('rejects an identical repeated GOAP path even without a status conflict', () => {
+      const root = writeTree({
+        'plans/ADR-INDEX.md': `# ADR Index
+
+## Accepted
+
+| Number | Title | File | Status |
+| ------ | ---- | ---- | ------ |
+| 331 | Work | \`plans/331-goap-work.md\` | DONE |
+| 332 | Same work, re-listed | \`plans/331-goap-work.md\` | DONE |
+`,
+        'plans/331-goap-work.md': '# GOAP-331\n', // plan-refs: ignore
+      });
+      const result = runRoot(root);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('Duplicate file path');
+      expect(result.stderr).toContain('331 ("Accepted")');
+      expect(result.stderr).toContain('332 ("Accepted")');
+    });
+
+    it('keeps sibling pairs, suffixed collisions and ADR cross-references valid', () => {
+      const root = writeTree({
+        'plans/ADR-INDEX.md': `# ADR Index
+
+## Accepted
+
+| Number | Title | File | Status |
+| ------ | ---- | ---- | ------ |
+| 340 | Decision | \`plans/340-adr-decision.md\` | Accepted |
+| 340 | Login work | \`plans/archive/340-goap-sibling.md\` | COMPLETED |
+| 341a | Collision A | \`plans/341-adr-collision-a.md\` | Accepted (ADR-083 §5: canonical) |
+| 341b | Collision B | \`plans/341-adr-collision-b.md\` | Accepted (ADR-083 §5: collision) |
+
+## Cross-referenced (archived GOAP execution records)
+
+| Number | Title | File | Notes |
+| ------ | ----- | ---- | ----- |
+| 350 | Adoption | \`plans/archive/350-goap-adoption.md\`, \`plans/340-adr-decision.md\` | DONE |
+`,
+        'plans/340-adr-decision.md': '# ADR-340\n\n**Status:** Accepted\n', // plan-refs: ignore
+        'plans/341-adr-collision-a.md': '# ADR-341a\n\n**Status:** Accepted\n', // plan-refs: ignore
+        'plans/341-adr-collision-b.md': '# ADR-341b\n\n**Status:** Accepted\n', // plan-refs: ignore
+        'plans/archive/340-goap-sibling.md': '# GOAP-340\n', // plan-refs: ignore
+        'plans/archive/350-goap-adoption.md': '# GOAP-350\n', // plan-refs: ignore
+      });
+      const result = runRoot(root);
+      expect(result.stderr).not.toContain('Duplicate file path');
+      expect(result.status).toBe(0);
+    });
+  });
 });
