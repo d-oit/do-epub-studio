@@ -36,9 +36,19 @@ test.describe('Live demo reader login (Render origin)', () => {
   test('renders the feature bullets without any interaction', async ({ page }) => {
     await page.goto(`/login?book=${DEMO_BOOK_SLUG}`);
 
-    await expect(page.getByText('Responsive EPUB reading')).toBeVisible();
-    await expect(page.getByText('Highlights, annotations & bookmarks')).toBeVisible();
-    await expect(page.getByText('Offline reading with sync')).toBeVisible();
+    // The bullets render twice by design — desktop brand panel + compact
+    // mobile block (LOGIN_FEATURE_KEYS is shared; both stay in the DOM at
+    // every viewport). Assert the user-facing truth: exactly one visible
+    // copy at this viewport, never a strict-mode second element.
+    await expect(page.getByText('Responsive EPUB reading').filter({ visible: true })).toHaveCount(
+      1,
+    );
+    await expect(
+      page.getByText('Highlights, annotations & bookmarks').filter({ visible: true }),
+    ).toHaveCount(1);
+    await expect(page.getByText('Offline reading with sync').filter({ visible: true })).toHaveCount(
+      1,
+    );
   });
 
   test('renders the mobile brand header and info block on small viewports', async ({ page }) => {
@@ -47,7 +57,9 @@ test.describe('Live demo reader login (Render origin)', () => {
 
     await expect(page.getByTestId('login-brand')).toBeVisible();
     await expect(page.getByTestId('login-about')).toBeVisible();
-    await expect(page.getByText(/No signup needed/)).toBeVisible();
+    // Scoped to the compact block: the same sentence also renders in the
+    // desktop brand panel, so a page-wide strict match would see two.
+    await expect(page.getByTestId('login-about').getByText(/No signup needed/)).toBeVisible();
   });
 
   test('password toggle works on the right side', async ({ page }) => {
