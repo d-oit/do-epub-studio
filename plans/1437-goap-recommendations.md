@@ -1,9 +1,32 @@
 # GOAP-1437 — Reader, offline and workflow follow-ups
 
-**Status:** IN PROGRESS — six open acceptance items at reconciliation.
-**Baseline:** main at `6c5ab4d`. GitHub tracks current issue state.
+**Status:** IN PROGRESS — six prior items and eight new follow-ups.
+**Baseline:** main at `cf7e28c`. GitHub tracks current issue state.
 
-## Execution order
+## Review progress
+
+- [x] Reconciled the six earlier items with [PR #1655](https://github.com/d-oit/do-epub-studio/pull/1655). It proposes fixes for #1647, #1649 and #1651. Keep all three open pending merge and regression evidence.
+- [x] Checked the [live demo run](https://github.com/d-oit/do-epub-studio/actions/runs/50264368795) outcome reported in that PR. Two tests failed and nine did not run. Repeat the feature text and admin login checks before accepting #1652.
+- [x] Compared Playwright discovery from the E2E workspace and the root. The same conformance spec listed 49 cases without named projects and 126 project cases respectively. These are discovery counts only.
+- [x] Compared explicit harness selection for the root Playwright config and a search spec. Only the spec selected integration-e2e. Profile consistency passed despite this gap.
+- [x] Reproduced both #1656 failures with temporary Vitest probes. At 300 ms an empty spine still reported busy. Clearing the query before a pending section resolved restored one stale hit. The existing 17 hook tests passed.
+- [x] Ran all three existing in-book search cases on alternate Chromium 158 with video disabled. Input, close and no matches passed. Positive passage navigation remains open in #1657.
+
+## Reader and library
+
+- [ ] [#1656](https://github.com/d-oit/do-epub-studio/issues/1656) — Invalidate pending section loads on reset and settle an empty spine. Use deferred loads to prove stale hits cannot return or end the next search.
+- [ ] [#1657](https://github.com/d-oit/do-epub-studio/issues/1657) — Reproduce wrapped result overlap at narrow widths. Test keyboard and pointer navigation to a known chapter passage in a generated EPUB, including the final result.
+- [ ] [#1662](https://github.com/d-oit/do-epub-studio/issues/1662) — After #1656 and #1657, continue past hit 50 in reading order. Test reverse load order, a single chapter with 51 matches and a query change between pages.
+- [ ] [#1658](https://github.com/d-oit/do-epub-studio/issues/1658) — Independently surface recent unfinished books before pagination. Check an older read among 50 newer titles, account isolation, grant expiry and stable page boundaries.
+
+## Agent workflow
+
+- [ ] [#1659](https://github.com/d-oit/do-epub-studio/issues/1659) — Select integration-e2e for the root Playwright config alone. Repeat the explicit probe after #1647 and check mixed changes for duplicate commands.
+- [ ] [#1660](https://github.com/d-oit/do-epub-studio/issues/1660) — Run the conformance recipe from the root. Confirm named projects in discovery and record an executed case separately.
+- [ ] [#1661](https://github.com/d-oit/do-epub-studio/issues/1661) — Align the agents-md template with the generated catalog in AGENTS.md. Verify the pointer and reject the obsolete example without banning other tables.
+- [ ] [#1663](https://github.com/d-oit/do-epub-studio/issues/1663) — Resolve browser readiness through the locked Playwright CLI. Verify cold, warm, stale and custom caches and retain hard failures.
+
+## Earlier acceptance items
 
 Start the two workflow fixes independently. The manual evidence checks can run
 in parallel with either fix. Run the index regression against the cleaned index.
