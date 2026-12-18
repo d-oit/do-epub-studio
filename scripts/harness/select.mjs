@@ -38,7 +38,7 @@ Usage:
 Options:
   --changed <path>      A changed path (repeatable; or pass as positional after --)
   --changed-file <file> Read changed paths from a file (one per line); "-" = stdin
-  --diff <base> <head>  Changed paths from \`git diff --name-only base head\`
+  --diff <base> <head>  Changed paths from \`git diff --name-status -z\` (renames contribute both paths)
   --explain | --dry-run  Print the plan as text without running anything (default)
   --json                Emit machine-readable evidence JSON to stdout
   --run                 Execute the planned commands serially and record results
@@ -58,17 +58,81 @@ function fail(msg, code = 2) {
   process.exit(code);
 }
 
-function gitDiff(base, head) {
-  const args =
-    base === null ? ['diff', '--name-only', 'HEAD'] : ['diff', '--name-only', base, head];
-  const r = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8', timeout: 30_000 });
-  if (r.status !== 0) {
-    fail(`git ${args.join(' ')} failed: ${(r.stderr || '').trim() || r.status}`);
+/**
+ * Changed paths from `git diff --name-status -z` in `cwd`.
+ *
+ * NUL-delimited output is load-bearing (issue #1647): the default quoted
+ * output mangles non-ASCII paths ("f\303\266.txt") and cannot represent
+ * paths containing newlines at all. `--name-status` instead of `--name-only`
+ * makes rename records explicit so both sides are retained: a move can cross
+ * profile boundaries, and the source path still selects the profile whose
+ * sensors must re-run.
+ */
+function gitDiff(base, head, cwd) {
+  const args = ['diff', '--name-status', '-z'];
+  if (base !== null) {
+    args.push(base, head);
+  } else {
+    args.push('HEAD');
   }
-  return r.stdout
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean);
+  const r = spawnSync('git', args, { cwd, encoding: 'utf8', timeout: 30_000 });
+  if (r.error || r.status !== 0) {
+    const reason = (r.stderr || r.error?.message || '').trim() || String(r.status);
+    fail(`git ${args.join(' ')} failed: ${reason}`);
+  }
+  return parseDiffNameStatus(r.stdout ?? '');
+}
+
+/** Parse `git diff --name-status -z` output into changed paths. */
+function parseDiffNameStatus(stdout) {
+  const tokens = stdout.split('\0');
+  const paths = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    const status = tokens[i];
+    if (status === '') continue;
+    const from = tokens[i + 1];
+    if (from === undefined) break;
+    paths.push(from);
+    if (status.startsWith('R') || status.startsWith('C')) {
+      // Rename/copy record: two NUL-terminated path fields, source first.
+      const target = tokens[i + 2];
+      if (target) {
+        paths.push(target);
+        i += 1;
+      }
+      i += 1;
+    } else {
+      i += 1;
+    }
+  }
+  return paths;
+}
+
+/**
+ * Parse `git status --porcelain -z` output into working-tree paths.
+ * Records are `XY <path>` NUL; renames/copies append the other side as a
+ * second NUL-terminated field — to-path first, then the original, the
+ * opposite order of `git diff`. Both sides are retained so a cross-profile
+ * move selects the skills of both the source and the destination profile.
+ */
+function parseStatusPorcelain(raw) {
+  const tokens = raw.split('\0');
+  const paths = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    const record = tokens[i];
+    if (record.length < 4) continue; // trailing NUL or a malformed record
+    const x = record[0];
+    const y = record[1];
+    paths.push(record.slice(3));
+    if (x === 'R' || x === 'C' || y === 'R' || y === 'C') {
+      const other = tokens[i + 1];
+      if (other) {
+        paths.push(other);
+        i += 1;
+      }
+    }
+  }
+  return paths;
 }
 
 function readChangedFile(file) {
@@ -79,9 +143,9 @@ function readChangedFile(file) {
     .filter(Boolean);
 }
 
-function getGitHead() {
+function getGitHead(cwd) {
   const r = spawnSync('git', ['rev-parse', 'HEAD'], {
-    cwd: ROOT,
+    cwd,
     encoding: 'utf8',
     timeout: 10_000,
   });
@@ -173,7 +237,7 @@ function main() {
     : loadSensorPack(root);
 
   let changed = opts.changed;
-  if (changed.length === 0 && opts.diff) changed = gitDiff(opts.diff[0], opts.diff[1]);
+  if (changed.length === 0 && opts.diff) changed = gitDiff(opts.diff[0], opts.diff[1], root);
   if (changed.length === 0 && !opts.diff) {
     const base = spawnSync(
       'git',
@@ -184,22 +248,28 @@ function main() {
         timeout: 10_000,
       },
     );
-    const committed = base.status === 0 ? gitDiff('origin/main', 'HEAD') : gitDiff(null, null);
-    // Union with working-tree paths (modified + untracked) so a pre-commit
-    // dirty tree still selects sensors when HEAD has no commits beyond main.
-    const status = spawnSync('git', ['status', '--porcelain', '--untracked-files=all'], {
+    const committed =
+      base.status === 0 ? gitDiff('origin/main', 'HEAD', root) : gitDiff(null, null, root);
+    // Union with working-tree paths (modified, renamed and untracked) so a
+    // pre-commit dirty tree still selects sensors when HEAD has no commits
+    // beyond main. Renames contribute both sides, and a failing status probe
+    // is a hard error (exit 2): silently treating it as an empty tree would
+    // let the committed diff mask the lost untracked paths, producing a plan
+    // that looks complete while it is not (issue #1647).
+    const status = spawnSync('git', ['status', '--porcelain', '-z', '--untracked-files=all'], {
       cwd: root,
       encoding: 'utf8',
       timeout: 10_000,
     });
-    const tree =
-      status.status === 0
-        ? status.stdout
-            .split('\n')
-            .filter((l) => l.length > 3)
-            .map((l) => (l.includes(' -> ') ? l.split(' -> ').pop() : l.slice(3)))
-        : [];
-    changed = [...new Set([...committed, ...tree])];
+    if (status.error || status.status !== 0) {
+      const reason = (status.stderr || status.error?.message || '').trim() || String(status.status);
+      fail(
+        `git status failed in ${root}: ${reason}. Automatic selection cannot ` +
+          'know which working-tree paths changed; pass explicit paths via ' +
+          '--changed / --changed-file instead.',
+      );
+    }
+    changed = [...new Set([...committed, ...parseStatusPorcelain(status.stdout ?? '')])];
   }
   if (changed.length === 0)
     fail('no changed paths provided (use --changed, --changed-file, --diff, or a dirty git tree)');
@@ -250,7 +320,7 @@ function main() {
   const evidence = evidenceFromPlan(plan, {
     root,
     results,
-    gitHead: getGitHead(),
+    gitHead: getGitHead(root),
     guideBytes,
     guideBytesTotal,
   });

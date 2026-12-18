@@ -169,3 +169,8 @@ pipe` after `grep` exits on the first match. Use `find -print -quit`.
 ## LanguageTool pin maintenance (GOAP-1435)
 
 - The `LanguageTool-latest-snapshot.zip` URL is rolling by design, so the pinned sha256 in `scripts/dev/languagetool.sh` drifts and `up` fails loud (ADR-274 D3). Re-pin consciously: download fresh, sanity-check size (~251 MiB) and top-level dir (`LanguageTool-6.9-SNAPSHOT` keeps `LT_PIN_VERSION`), `sed` the digest, and seed `$LT_HOME/lt.zip` with the verified download — the script skips its own download when that file exists.
+
+## Harness select automatic path selection
+
+- With no `--changed`/`--changed-file`/`--diff`, `scripts/harness/select.mjs` unions `git diff --name-status -z` (against `origin/main` when it exists, else `HEAD`) with `git status --porcelain -z --untracked-files=all`; rename records contribute both the old and the new path so a cross-profile move selects both profiles' skills. Output is NUL-delimited, so paths with spaces, Unicode, newlines, or a literal `->` survive intact.
+- A failing `git status` probe is a hard error (exit 2): a committed diff must never mask lost untracked paths by silently producing a "complete" plan. Pass explicit paths (`--changed` per path, or `--changed-file`) to bypass automatic detection; `--diff <base> <head>` uses the same NUL parsing.
