@@ -72,6 +72,38 @@ const warnings = [];
 /** Every path referenced from a File cell, for the root-coverage rule below. */
 const indexedPaths = new Set();
 
+/**
+ * GOAP record paths → every row referencing them, tracked across all
+ * sections. A GOAP record has no ADR number for the duplicate-number rules
+ * above and needs no status header, so a plan row duplicated across sections
+ * (e.g. DONE under one heading and IN PROGRESS under another) would otherwise
+ * pass every existing check (issue #1651). ADR paths are exempt on purpose:
+ * pairing an ADR into a sibling GOAP row's multi-file cell while the ADR also
+ * keeps its own row is the sanctioned ADR-083 §2 pattern.
+ */
+const goapPathRows = new Map();
+
+/** A GOAP execution record path, e.g. `plans/316-goap-harness-release-governance.md`. */
+const isGoapRecordPath = (path) => /-\d*[a-z]?goap-[^/]*\.md$/.test(path);
+
+/**
+ * Content fallback for GOAP records whose filename violates the ADR-083 §2
+ * `0NN-goap-*` naming rule (a verification note or side experiment still
+ * titled `# GOAP-<n>`): filename-only tracking would let such a record
+ * duplicate across rows unseen, and the coverage walk below would never
+ * require it to be indexed. An H1-level heading self-identifying as
+ * `GOAP-<n>` marks the record whatever the file is called. These regexes run
+ * over trusted repo files in a build-time gate (not untrusted input) and are
+ * linear — no nested quantifiers.
+ */
+const isGoapTitledRecord = (fullPath) => {
+  try {
+    return readFileSync(fullPath, 'utf-8').match(/^#\s+GOAP-\d/im) !== null;
+  } catch {
+    return false;
+  }
+};
+
 function addNumber(baseNum, entry) {
   const existing = numbers.get(baseNum);
   if (existing) {
@@ -190,8 +222,16 @@ for (const section of sections) {
     if (filePath) {
       const cellPaths = [...filePath.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
       const referenced = cellPaths.length > 0 ? cellPaths : [filePath.replace(/`/g, '').trim()];
-      for (const cleanPath of referenced.filter(Boolean)) {
+      // Sibling records (an ADR and its GOAP plan) legitimately share one
+      // row cell, so dedupe within the row; only a path recurring across
+      // rows (checked below) is a duplicate.
+      for (const cleanPath of new Set(referenced.filter(Boolean))) {
         const fullPath = join(scanRoot, cleanPath);
+        if (isGoapRecordPath(cleanPath) || isGoapTitledRecord(fullPath)) {
+          const rows = goapPathRows.get(cleanPath);
+          if (rows) rows.push({ num: numStr, section: sectionName });
+          else goapPathRows.set(cleanPath, [{ num: numStr, section: sectionName }]);
+        }
         if (!existsSync(fullPath)) {
           errors.push(`File not found: ${cleanPath} (ADR ${numStr})`);
         } else {
@@ -247,22 +287,40 @@ for (const section of sections) {
   }
 }
 
+// A GOAP record may occupy only one row across the whole index. A GOAP plan
+// carries no ADR number for the duplicate-number rules above, and it needs no
+// status header either, so a plan row duplicated across sections (e.g. DONE
+// under one heading and IN PROGRESS under another, as GOAP-316 was) would
+// otherwise pass every check while misleading exactly the audits this index
+// exists for (issue #1651). Diagnostics name the repeated path plus every row
+// number and section that references it.
+for (const [duplicatePath, rows] of goapPathRows) {
+  if (rows.length > 1) {
+    const locations = rows.map((row) => `${row.num} ("${row.section}")`).join(', ');
+    errors.push(`Duplicate file path \`${duplicatePath}\` referenced by rows: ${locations}`);
+  }
+}
+
 // Every root numbered record must be reachable by path from a File cell: a plan
 // absent from the index is invisible to an audit, and this file is the single
 // source of truth for numbers (ADR-083 §2).
 let rootRecords = [];
 try {
   rootRecords = readdirSync(join(scanRoot, 'plans'), { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
+    .map((entry) => `plans/${entry.name}`)
     .filter(
-      (entry) =>
-        entry.isFile() &&
-        (/^\d+[a-z]?-(?:adr|goap)-.+\.md$/.test(entry.name) ||
-          // Legacy convention kept in place: `ADR-<n>-<slug>.md` root files
-          // (e.g. `plans/ADR-201-webkit-smoke-ci.md`) are records too and
-          // must be reachable from the index like any other (ADR-083 §2).
-          /^ADR-\d+-.+\.md$/.test(entry.name)),
-    )
-    .map((entry) => `plans/${entry.name}`);
+      (record) =>
+        /^plans\/\d+[a-z]?-(?:adr|goap)-.+\.md$/.test(record) ||
+        // Legacy convention kept in place: `ADR-<n>-<slug>.md` root files
+        // (e.g. `plans/ADR-201-webkit-smoke-ci.md`) are records too and
+        // must be reachable from the index like any other (ADR-083 §2).
+        /^plans\/ADR-\d+-.+\.md$/.test(record) ||
+        // A misnamed GOAP record (its H1 says `# GOAP-<n>`) is a record even
+        // without the `0NN-goap-` filename marker — otherwise it sits
+        // unindexed forever, invisible to every audit (ADR-083 §2).
+        isGoapTitledRecord(join(scanRoot, record)),
+    );
 } catch {
   // Fixture trees need not ship a plans/ directory.
 }

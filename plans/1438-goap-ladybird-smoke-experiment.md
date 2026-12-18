@@ -1,7 +1,11 @@
-# GOAP-316: Opt-in Ladybird alpha reader smoke experiment
+# GOAP-1438: Opt-in Ladybird alpha reader smoke experiment
 
-**Status:** IN_PROGRESS
+**Status:** DONE (acceptance criteria below all met; issue #1524 closed)
 **Date:** 2026-11-28
+**Renumbered:** formerly filed as `316-ladybird-smoke-experiment.md` — that
+number collided with the GOAP-316 release-governance record and violated the
+ADR-083 §2 `0NN-goap-*` naming rule, leaving the record unindexed; moved to
+the next free number per ADR-083 "Future collisions".
 **Related:** issue #1524, issue #1483 (corpus policy), docs/ladybird-experiment.md
 
 ## Goal
