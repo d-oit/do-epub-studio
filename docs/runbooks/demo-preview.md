@@ -169,9 +169,8 @@ Then route the Render origin's `/api/*` to the Worker with ONE rewrite rule
 (Render Dashboard → the static site → Redirects/Rewrites, or
 `POST /v1/services/{serviceId}/routes` with a Render API key). The destination
 must repeat the `/api` prefix — Render substitutes the wildcard capture, so a
-bare `/*` destination would drop it — and must not sit behind the SPA-fallback
-redirect (`/* → /index.html`); both rules live at priority 0, with the rewrite
-applied first (verified live):
+bare `/*` destination would drop it — and it must be the first rule the site
+applies (verified live):
 
 | Field       | Value                                                              |
 | ----------- | ------------------------------------------------------------------ |
@@ -179,6 +178,28 @@ applied first (verified live):
 | Source      | `/api/*`                                                           |
 | Destination | `https://do-epub-studio-worker-demo.<subdomain>.workers.dev/api/*` |
 | Priority    | `0`                                                                |
+
+The SPA fallback MUST be a **rewrite**, never a redirect: a `redirect
+/* → /index.html` answers 301, the SPA boots at `/index.html`, the router sees
+an unknown route, and every deep link (`/login`, `/read/*`, `/admin/login`)
+renders the wrong surface (GOAP-314 remediation 2026-12-18 — this was the
+live-E2E "admin click timeout"). The second rule is therefore:
+
+| Field       | Value         |
+| ----------- | ------------- |
+| Type        | Rewrite       |
+| Source      | `/*`          |
+| Destination | `/index.html` |
+| Priority    | `1`           |
+
+Manage both rules atomically with `PUT /v1/services/{serviceId}/routes` (the
+body is a bare JSON array; rule priority follows list order). The demo UI also
+needs the build-time `VITE_DEMO_LOGIN_ENABLED=1` env var on the Render static
+site (the reader demo block is always shown, the admin block is flag-gated per
+ADR-233), and the preview demo admin account must be seeded/updated with
+`--enable-admin` (or its D1 enable path) so `disabled_at` is NULL — otherwise
+`POST /api/demo/admin-login` fail-closes with `DEMO_DISABLED` while the reader
+endpoint works.
 
 Verify before declaring success: `curl -s https://do-epub-studio.onrender.com/api/health`
 must return the health JSON envelope (never HTML — incident #1014), and the
