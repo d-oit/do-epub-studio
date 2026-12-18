@@ -35,3 +35,31 @@ and tested revision under #1652 and #1014 before closing this plan.
 - [ ] Confirm health and catalog JSON on the advertised origin in the same run.
 - [ ] Use **Try the demo** to reach the authorized reader and verify the same-origin file response and readable chapter text.
 - [ ] Record the runtime and result without session tokens or signed URLs. Keep mock and live results separate.
+
+## Live E2E evidence (dispatched lane)
+
+Dispatched `.github/workflows/e2e-live.yml` on `main` per issue #1652 (no
+prior successful run existed; the public demo origin stays isolated from
+production):
+
+- Run: https://github.com/d-oit/do-epub-studio/actions/runs/50264368795
+  (workflow_dispatch, default origin, head `6c5ab4db15c0a69cba45c0aef6ddb90333061139`, started 2026-12-18T09:15:18Z).
+- Outcome: **failed** — 4 passed, 1 flaky, 2 failed, 9 did not run (serial
+  mode aborts the remaining specs after the first failure).
+- Failed: `apps/tests/demo-live.spec.ts:36` "renders the feature bullets
+  without interaction" — strict-mode violation: `getByText('Responsive EPUB
+reading')` resolved to 2 elements (duplicated feature text in the served
+  DOM). `apps/tests/demo-live-viewports.spec.ts:103` "admin book list stays usable
+  at every viewport" — `locator.click` timeout (15s) at `/admin/login`.
+- Flaky: `apps/tests/demo-live-viewports.spec.ts:79` "reader toolbar and
+  content stay usable at every viewport" — first attempt timed out waiting
+  for `/read/demo` (URL stayed at `/login`, 20s); passed on retry.
+- Not exercised by this run (aborted before execution): demo reader sign-in
+  reaching `/read/…`, same-origin EPUB file response, readable chapter
+  content, and the remaining viewport matrices. The `/api/health` and
+  catalog JSON assertions did not report failures in this run's summary.
+- Index status: **stays IN PROGRESS** — the remaining-acceptance checklist
+  above is not met; the two failed specs are in-repo remediation, while the
+  API-route and isolated-runtime steps stay blocked by missing
+  Cloudflare/Render operator access (#1652, #1014). No session data or
+  signed URLs are quoted; the run report artifact retains full traces.
