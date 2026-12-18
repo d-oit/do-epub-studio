@@ -486,4 +486,72 @@ describe('check-adr-index.mjs (ADR-083)', () => {
       expect(result.status).toBe(0);
     });
   });
+
+  // A GOAP record whose filename violates the ADR-083 §2 `0NN-goap-*` rule
+  // (e.g. a verification note or side experiment still titled `# GOAP-<n>`)
+  // escapes filename-only tracking — the exact shape `316-ladybird-smoke-…`
+  // had: duplicated rows passed and the record sat unindexed forever.
+  describe('misnamed GOAP records (H1 self-identification)', () => {
+    it('rejects a duplicated GOAP record whose filename lacks the -goap- marker', () => {
+      const root = writeTree({
+        'plans/ADR-INDEX.md': `# ADR Index
+
+## Accepted
+
+| Number | Title | File | Status |
+| ------ | ---- | ---- | ------ |
+| 330 | Governance | \`plans/330-goap-governance.md\` | DONE |
+
+## Cross-referenced (archived GOAP execution records)
+
+| Number | Title | File | Notes |
+| ------ | ----- | ---- | ----- |
+| 330 | Phase note | \`plans/330-phase5-verification-note.md\` | DONE |
+| 330 | Phase note, re-listed | \`plans/330-phase5-verification-note.md\` | DONE |
+`,
+        'plans/330-goap-governance.md': '# GOAP-330\n', // plan-refs: ignore
+        'plans/330-phase5-verification-note.md': '# GOAP-330 Phase 5 — verification\n\nWork.\n', // plan-refs: ignore
+      });
+      const result = runRoot(root);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('Duplicate file path');
+      expect(result.stderr).toContain('plans/330-phase5-verification-note.md');
+    });
+
+    it('requires a self-identified GOAP record to be indexed even when misnamed', () => {
+      const root = writeTree({
+        'plans/ADR-INDEX.md': `# ADR Index
+
+## Accepted
+
+| Number | Title | File | Status |
+| ------ | ----- | ---- | ------ |
+| 330 | Governance | \`plans/330-goap-governance.md\` | DONE |
+`,
+        'plans/330-goap-governance.md': '# GOAP-330\n', // plan-refs: ignore
+        'plans/330-experiment-note.md': '# GOAP-330: side experiment\n\nWork.\n', // plan-refs: ignore
+      });
+      const result = runRoot(root);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('Unindexed record: plans/330-experiment-note.md');
+    });
+
+    it('does not treat ordinary non-GOAP docs as records', () => {
+      const root = writeTree({
+        'plans/ADR-INDEX.md': `# ADR Index
+
+## Accepted
+
+| Number | Title | File | Status |
+| ------ | ----- | ---- | ------ |
+| 330 | Governance | \`plans/330-goap-governance.md\` | DONE |
+`,
+        'plans/330-goap-governance.md': '# GOAP-330\n', // plan-refs: ignore
+        'plans/330-design-notes.md': '# Design notes\n\nProse.\n',
+      });
+      const result = runRoot(root);
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+    });
+  });
 });
