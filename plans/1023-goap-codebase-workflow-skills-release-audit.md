@@ -1,10 +1,10 @@
 # GOAP-1023: Seven-Domain Codebase, Workflow, Harness, Skills, Release, and Feature Audit
 
-**Status:** IN PROGRESS (Phase 0 audit, issue filing, and plan index reconciliation COMPLETE on 2026-11-29; implementation waves open under issues #1532–#1547)
+**Status:** CLOSED — all 16 audit issues are closed. The entries below identify the merged changes. See [GOAP-1437](1437-goap-recommendations.md) for subsequent checks.
 **Date:** 2026-11-29
 **Issues:** #1532, #1533, #1534, #1535, #1536, #1537, #1538, #1539, #1540, #1541, #1542, #1543, #1544, #1545, #1546, #1547
 **Decision:** [ADR-1023](1023-adr-codebase-workflow-skills-release-audit.md)
-**Related open issues:** #1014 (GOAP-314), #1483 (PR #1528), #1485, #1491 (PR #1529), #1494 (PR #1527), #1525 (PR #1530)
+**Related issues at baseline:** #1014 (GOAP-314), #1483 (PR #1528), #1485, #1491 (PR #1529), #1494 (PR #1527), #1525 (PR #1530)
 
 ## Goal
 
@@ -12,13 +12,13 @@ Establish an evidence-backed, non-overlapping remediation and feature roadmap ac
 
 ## Progress Summary
 
-| Phase          | Scope                                                                                                                                                   | Status                    | Evidence                                                                                                          |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Phase 0        | Seven-domain codebase audit, deduplication against open issues/PRs, file 16 GitHub issues, reconcile `plans/ADR-INDEX.md`                               | **DONE (2026-11-29)**     | Issues #1532–#1547 created; ADR-1023 + GOAP-1023 indexed; `check-adr-index.mjs` passes                            |
-| Wave 1 (P0)    | Security hardening, bounded EPUB regexes, local & CI gate deduplication, `apps/epubcheck-runner` in Turbo                                               | **DONE (2026-11-30)**     | #1536 (PR #1548), #1533 (PR #1549), #1532 (PR #1550), #1537 (PR #1551) merged                                     |
-| Wave 2 (P1)    | Observability/coverage, CI supply-chain hygiene, `.agents/skills/` optimization, `v0.3.0` release cut, deps/toolchain cleanup, standalone Worker deploy | **DONE (2026-12-01)**     | #1534 (PR #1553), #1538 (PR #1554), #1539 (PR #1555), #1541 (PR #1556), #1542 (PR #1558), #1540 (PR #1567) merged |
-| Wave 3 (P1/P2) | Born-accessible EPUB 3 authoring, Creator-to-Author round-trip editing, footnote/glossary popover, qualified cloud editorial provider                   | **IN PROGRESS (1 in PR)** | #1543 in PR; #1544, #1545, #1546 open                                                                             |
-| Wave 4 (P2)    | Drain 3 >500-LOC + 10 warn-zone LOC files, DRY worker helpers, remove `any` escapes, `plans/` collision hygiene                                         | **OPEN**                  | #1535, #1547                                                                                                      |
+| Phase          | Scope                                                                                                                                                   | Status                | Evidence                                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Phase 0        | Seven-domain codebase audit, deduplication against open issues/PRs, file 16 GitHub issues, reconcile `plans/ADR-INDEX.md`                               | **DONE (2026-11-29)** | Issues #1532–#1547 created; ADR-1023 + GOAP-1023 indexed; `check-adr-index.mjs` passes                            |
+| Wave 1 (P0)    | Security hardening, bounded EPUB regexes, local & CI gate deduplication, `apps/epubcheck-runner` in Turbo                                               | **DONE (2026-11-30)** | #1536 (PR #1548), #1533 (PR #1549), #1532 (PR #1550), #1537 (PR #1551) merged                                     |
+| Wave 2 (P1)    | Observability/coverage, CI supply-chain hygiene, `.agents/skills/` optimization, `v0.3.0` release cut, deps/toolchain cleanup, standalone Worker deploy | **DONE (2026-12-01)** | #1534 (PR #1553), #1538 (PR #1554), #1539 (PR #1555), #1541 (PR #1556), #1542 (PR #1558), #1540 (PR #1567) merged |
+| Wave 3 (P1/P2) | Born-accessible EPUB 3 authoring, Creator-to-Author round-trip editing, footnote/glossary popover, qualified cloud editorial provider                   | **CLOSED**            | #1574, #1584, #1596, #1605, #1606, #1643, #1648                                                                   |
+| Wave 4 (P2)    | Drain 3 >500-LOC + 10 warn-zone LOC files, DRY worker helpers, remove `any` escapes, `plans/` collision hygiene                                         | **CLOSED**            | #1583 and #1576. Duplicate path prevention tracked in #1651.                                                      |
 
 ## Baseline Findings (2026-11-29)
 
@@ -68,12 +68,12 @@ Establish an evidence-backed, non-overlapping remediation and feature roadmap ac
 
 ### Wave 3 — Product Features (Architecture-Grounded)
 
-| ID      | Issue                                                                                                                                                           | Domain              | Priority | Deps                               | Status                  |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | -------- | ---------------------------------- | ----------------------- |
-| FEAT-02 | [#1543](https://github.com/d-oit/do-epub-studio/issues/1543) Born-accessible EPUB 3 authoring (A11y 1.1 metadata, `page-list`/landmarks, and pre-publish audit) | Authoring / A11y    | P1       | None                               | [x] Implemented (in PR) |
-| FEAT-03 | [#1544](https://github.com/d-oit/do-epub-studio/issues/1544) Complete Creator-to-Author round-trip editing (EPUB-to-Draft importer and feedback apply bridge)   | Authoring / Creator | P2       | SEC-02 recommended                 | [ ] Open                |
-| FEAT-04 | [#1545](https://github.com/d-oit/do-epub-studio/issues/1545) In-reader sandbox-safe footnote popovers and creator glossary lookup                               | Reader / UX         | P2       | Coordinates with #1491             | [ ] Open                |
-| FEAT-05 | [#1546](https://github.com/d-oit/do-epub-studio/issues/1546) Qualify zero-retention cloud editorial provider to unblock 501 assistance dispatch                 | AI / Creator        | P2       | ADR-999 §3 corpus + GOAP-999 AI-03 | [ ] Open                |
+| ID      | Issue                                                                                                                                                           | Domain              | Priority | Deps                               | Status                           |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | -------- | ---------------------------------- | -------------------------------- |
+| FEAT-02 | [#1543](https://github.com/d-oit/do-epub-studio/issues/1543) Born-accessible EPUB 3 authoring (A11y 1.1 metadata, `page-list`/landmarks, and pre-publish audit) | Authoring / A11y    | P1       | None                               | [x] Closed (#1574)               |
+| FEAT-03 | [#1544](https://github.com/d-oit/do-epub-studio/issues/1544) Complete Creator-to-Author round-trip editing (EPUB-to-Draft importer and feedback apply bridge)   | Authoring / Creator | P2       | SEC-02 recommended                 | [x] Closed (#1584)               |
+| FEAT-04 | [#1545](https://github.com/d-oit/do-epub-studio/issues/1545) In-reader sandbox-safe footnote popovers and creator glossary lookup                               | Reader / UX         | P2       | Coordinates with #1491             | [x] Closed (#1596, #1605, #1606) |
+| FEAT-05 | [#1546](https://github.com/d-oit/do-epub-studio/issues/1546) Qualify zero-retention cloud editorial provider to unblock 501 assistance dispatch                 | AI / Creator        | P2       | ADR-999 §3 corpus + GOAP-999 AI-03 | [x] Closed (#1643, #1648)        |
 
 **Wave 3 Quality Gate:**
 
@@ -82,10 +82,10 @@ Establish an evidence-backed, non-overlapping remediation and feature roadmap ac
 
 ### Wave 4 — Structural Refactoring & Plan Governance
 
-| ID      | Issue                                                                                                                                                                              | Domain                     | Priority | Deps                                                   | Status   |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | -------- | ------------------------------------------------------ | -------- |
-| QUAL-02 | [#1535](https://github.com/d-oit/do-epub-studio/issues/1535) Drain 3 grandfathered >500-LOC files, 10 LOC warn-zone files, DRY worker helpers, and remove production `any` escapes | Refactor / Maintainability | P2       | After SEC-01/FEAT-05 edits to `creator.ts`/`access.ts` | [ ] Open |
-| GOV-01  | [#1547](https://github.com/d-oit/do-epub-studio/issues/1547) Clean up remaining `plans/` ADR numbering collisions, unindexed legacy files, and stale status drift                  | Docs / Governance          | P2       | None                                                   | [ ] Open |
+| ID      | Issue                                                                                                                                                                              | Domain                     | Priority | Deps                                                   | Status             |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | -------- | ------------------------------------------------------ | ------------------ |
+| QUAL-02 | [#1535](https://github.com/d-oit/do-epub-studio/issues/1535) Drain 3 grandfathered >500-LOC files, 10 LOC warn-zone files, DRY worker helpers, and remove production `any` escapes | Refactor / Maintainability | P2       | After SEC-01/FEAT-05 edits to `creator.ts`/`access.ts` | [x] Closed (#1583) |
+| GOV-01  | [#1547](https://github.com/d-oit/do-epub-studio/issues/1547) Clean up remaining `plans/` ADR numbering collisions, unindexed legacy files, and stale status drift                  | Docs / Governance          | P2       | None                                                   | [x] Closed (#1576) |
 
 **Wave 4 Quality Gate:**
 
@@ -94,5 +94,4 @@ Establish an evidence-backed, non-overlapping remediation and feature roadmap ac
 
 ## Execution Notes
 
-- Local working-tree note (2026-11-29, not in `HEAD`): before committing the in-progress offline reader changes on `apps/tests/offline-reader.spec.ts:56-61`, declare `@fontsource/instrument-serif` in `apps/tests/package.json` (or generate a testkit WOFF2 fixture) and replace `readFileSync(new URL(..., import.meta.url))` with a static/path-resolved load so `pnpm knip` and Codacy pass cleanly.
 - Follow `AGENTS.md` Tier 2 #12 (`learn` skill) after each non-trivial wave PR closes.

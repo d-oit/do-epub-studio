@@ -1,6 +1,6 @@
 # GOAP-1017: Close Open EPUB Conformance, Interchange, and Accessibility Issues
 
-**Status:** IN PROGRESS
+**Status:** IN PROGRESS — #1414 through #1419 are closed. [#1650](https://github.com/d-oit/do-epub-studio/issues/1650) tracks the missing screen-reader session for #1418.
 **Date:** 2026-10-31
 **Issues:** #1414, #1415, #1416, #1417, #1418, #1419
 **Decision:** [ADR-1017](1017-adr-epub-conformance-and-evidence.md)
@@ -9,7 +9,7 @@
 
 ## Goal
 
-Close every acceptance criterion in the six open issues with a reviewable pull request. Preserve the Worker trust boundary, reader compatibility, and existing annotation API/storage contracts. No EPUB bytes or quoted content are added to the synthetic fixture corpus.
+Close every acceptance criterion in the six original issues with a reviewable pull request. Preserve the Worker trust boundary, reader compatibility, and existing annotation API/storage contracts. No EPUB bytes or quoted content are added to the synthetic fixture corpus.
 
 ## Baseline
 
