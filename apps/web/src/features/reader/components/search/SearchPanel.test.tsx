@@ -176,6 +176,8 @@ describe('SearchPanel', () => {
       />,
     );
     expect(screen.getByRole('alert')).toHaveTextContent('Boom');
+    // The error replaces the zero-hit message — never both at once (#1656).
+    expect(screen.queryByText('reader.searchNoResults')).not.toBeInTheDocument();
   });
 
   it('calls onClose when close button is clicked', () => {
