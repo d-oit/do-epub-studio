@@ -63,6 +63,7 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
   'reader.searchPlaceholder': 'البحث في الكتاب…',
   'reader.clearSearch': 'مسح البحث',
   'reader.searchNoResults': 'لا نتائج',
+  'reader.searchUnavailable': 'البحث غير متاح لهذا الكتاب',
   'reader.searchMatches': '{n} نتيجة',
   'reader.searchResultLabel': 'نتيجة البحث {index}: {chapter}',
   'session.expiringWarning': 'ستنتهي جلستك قريباً. جاري الحفظ…',

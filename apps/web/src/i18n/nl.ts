@@ -65,6 +65,7 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   'reader.searchPlaceholder': 'Zoeken in boek…',
   'reader.clearSearch': 'Zoekopdracht wis',
   'reader.searchNoResults': 'Geen resultaten',
+  'reader.searchUnavailable': 'Zoeken is niet beschikbaar voor dit boek',
   'reader.searchMatches': '{n} resultaten',
   'reader.searchResultLabel': 'Zoekresultaat {index}: {chapter}',
   'session.expiringWarning': 'Je sessie verloopt bijna. Opslaan…',

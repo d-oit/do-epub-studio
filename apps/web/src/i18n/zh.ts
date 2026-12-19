@@ -57,6 +57,7 @@ export const zh: Record<TranslationKeys, TranslationValue> = {
   'reader.searchPlaceholder': '在书中搜索…',
   'reader.clearSearch': '清除搜索',
   'reader.searchNoResults': '无匹配结果',
+  'reader.searchUnavailable': '此书不支持搜索',
   'reader.searchMatches': '{n}个匹配',
   'reader.searchResultLabel': '搜索结果 {index}：{chapter}',
   'session.expiringWarning': '您的会话即将过期。正在保存…',

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import type { Book, NavItem } from '@intity/epub-js';
 import { createTraceId } from '@do-epub-studio/shared';
+import { useTranslation } from '../../../hooks/useTranslation';
 import { logClientEvent } from '../../../lib/client-logger';
 import { collectSpineSections } from '../../../lib/epub-sections';
 
@@ -31,6 +32,14 @@ export function useReaderSearch(book: Book | null, query: string) {
   const [error, setError] = useState<string | null>(null);
   const seqRef = useRef(0);
   const cancelledRef = useRef(false);
+  const { t } = useTranslation();
+  // The search effect must not restart on a locale change, so the effect
+  // reads the translator through a ref and keeps `[book, query]` as its
+  // only dependencies.
+  const translateRef = useRef(t);
+  useEffect(() => {
+    translateRef.current = t;
+  }, [t]);
 
   useEffect(() => {
     cancelledRef.current = false;
@@ -42,6 +51,13 @@ export function useReaderSearch(book: Book | null, query: string) {
   useEffect(() => {
     const trimmed = query.trim().slice(0, MAX_INPUT_LEN);
 
+    // Every dependency transition opens a new generation — including the
+    // reset paths below. They used to return without advancing seqRef, so
+    // an in-flight generation stayed current and published old matches
+    // (and its own busy/settled state) after a clear, a shortened query or
+    // a detached book (issue #1656).
+    const mySeq = ++seqRef.current;
+
     if (!book || trimmed.length < MIN_QUERY_LEN) {
       setResults([]);
       setIsSearching(false);
@@ -51,7 +67,6 @@ export function useReaderSearch(book: Book | null, query: string) {
 
     setIsSearching(true);
     setError(null);
-    const mySeq = ++seqRef.current;
     const timeoutId = setTimeout(() => {
       if (cancelledRef.current || mySeq !== seqRef.current) return;
       const startedAt = Date.now();
@@ -61,7 +76,15 @@ export function useReaderSearch(book: Book | null, query: string) {
       // shared normalizer.
       const items = collectSpineSections<SpineSection>(book);
       const toc = (book.navigation?.toc as NavItem[] | undefined) ?? [];
-      if (items.length === 0) return;
+      if (items.length === 0) {
+        // An empty spine is unavailable content, not a zero-hit search:
+        // settle visibly so the panel never keeps waiting on a request that
+        // cannot start, and a later valid book searches cleanly (issue #1656).
+        setResults([]);
+        setError(translateRef.current('reader.searchUnavailable'));
+        setIsSearching(false);
+        return;
+      }
       void (async (): Promise<void> => {
         try {
           const collected: Array<{ cfi: string; excerpt: string; href: string }> = [];

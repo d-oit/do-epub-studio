@@ -266,7 +266,10 @@ export function SearchPanel({ isOpen, book, onClose, onNavigate, t }: SearchPane
                 </ul>
               </>
             ) : (
-              !isSearching && (
+              // An error (e.g. an empty spine's "unavailable" state) replaces
+              // the zero-hit message — never render both at once (issue #1656).
+              !isSearching &&
+              !error && (
                 <div className="flex flex-col items-center justify-center py-12 text-foreground-muted">
                   <svg
                     className="w-12 h-12 mb-3 opacity-20"
