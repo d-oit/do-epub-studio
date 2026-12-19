@@ -161,9 +161,10 @@ export function buildErasureStatements(
     },
     {
       // D1 fallback rate-limiter buckets are keyed `<namespace>:<email>`.
+      // Escape LIKE metacharacters so `_` and `%` in an email match literally.
       table: 'rate_limit_buckets',
-      sql: 'DELETE FROM rate_limit_buckets WHERE lower(bucket_key) LIKE ?',
-      args: [`%:${lower}`],
+      sql: "DELETE FROM rate_limit_buckets WHERE lower(bucket_key) LIKE ? ESCAPE '\\'",
+      args: [`%:${lower.replace(/[\\%_]/g, (c) => `\\${c}`)}`],
     },
     // Cascades admin_sessions, passkey_credentials, webauthn_challenges,
     // mfa_login_tickets, book_creators and user-scoped reset tokens; sets

@@ -313,6 +313,15 @@ async function attemptSync(): Promise<void> {
       });
       await removeSyncQueueItem(item.id);
       processed.add(item.id);
+    } else if (result.error === 'consent_withheld') {
+      processed.add(item.id);
+      logClientEvent({
+        level: 'info',
+        traceId,
+        spanId,
+        event: 'sync.item.consent_withheld',
+        metadata: { itemId: item.id, type: item.type },
+      });
     } else if (result.error === 'session_expired') {
       logClientEvent({
         level: 'warn',

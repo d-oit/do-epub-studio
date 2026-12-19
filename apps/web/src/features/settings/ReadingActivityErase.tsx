@@ -11,13 +11,17 @@ type EraseState =
   | { status: 'done'; deleted: number }
   | { status: 'failed'; message: string };
 
+interface ReadingActivityEraseProps {
+  onErased?: () => void;
+}
+
 /**
  * Erase synced reading activity (server rows) together with its local copies.
  * Irreversible: the server rows are deleted for the signed-in reader, then the
  * device store and queued uploads are cleared so nothing re-uploads them. The
  * consent choice is withdrawn first; it can be granted again in Settings.
  */
-export function ReadingActivityErase() {
+export function ReadingActivityErase({ onErased }: ReadingActivityEraseProps) {
   const { t } = useTranslation();
   const sessionToken = useAuthStore((s) => s.sessionToken);
   const [state, setState] = useState<EraseState>({ status: 'idle' });
@@ -32,6 +36,7 @@ export function ReadingActivityErase() {
         body: JSON.stringify({ confirm: true }),
       });
       setReadingActivityConsent('denied');
+      onErased?.();
       closeDb();
       await deleteLocalReadingInsights();
       setState({ status: 'done', deleted: result.deleted });
