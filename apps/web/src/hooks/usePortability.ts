@@ -10,6 +10,7 @@ import {
 } from '../lib/portability/service';
 import { analyzeImport, planImport, type PortabilityPreview } from '../lib/portability/import';
 import { applyImportPlan } from '../lib/portability/apply';
+import { applyPortabilityPreferences } from '../lib/portability/preferences';
 import type { ReadinessBookState } from '../lib/portability/import';
 import { useTranslation } from './useTranslation';
 
@@ -25,6 +26,8 @@ export interface PortabilityDialogState {
   error: string | null;
   includeBookFiles: boolean;
   lastResult: string | null;
+  /** Explicit agreement to enable on-device AI when the archive requests it. */
+  aiImportConfirmed: boolean;
 }
 
 const initialState: PortabilityDialogState = {
@@ -39,6 +42,7 @@ const initialState: PortabilityDialogState = {
   error: null,
   includeBookFiles: false,
   lastResult: null,
+  aiImportConfirmed: false,
 };
 
 function downloadBlob(bytes: Uint8Array, filename: string, mimeType: string) {
@@ -84,6 +88,10 @@ export function usePortability() {
 
   const setIncludeBookFiles = useCallback((includeBookFiles: boolean) => {
     setState((prev) => ({ ...prev, includeBookFiles }));
+  }, []);
+
+  const setAiImportConfirmed = useCallback((aiImportConfirmed: boolean) => {
+    setState((prev) => ({ ...prev, aiImportConfirmed }));
   }, []);
 
   const exportArchive = useCallback(async () => {
@@ -145,7 +153,13 @@ export function usePortability() {
       }
       const controller = new AbortController();
       controllerRef.current = controller;
-      setState((prev) => ({ ...prev, isAnalyzing: true, error: null, preview: null }));
+      setState((prev) => ({
+        ...prev,
+        isAnalyzing: true,
+        error: null,
+        preview: null,
+        aiImportConfirmed: false,
+      }));
       try {
         const { json } = await parsePortabilityFile(file);
 
@@ -215,14 +229,24 @@ export function usePortability() {
       if (state.scope === 'account') {
         const prefsItem = state.preview.envelope.items.find((i) => i.type === 'preferences');
         if (prefsItem && prefsItem.type === 'preferences') {
-          const p = prefsItem.preferences;
-          usePreferencesStore.getState().setTheme(p.theme);
-          usePreferencesStore.getState().setFontFamily(p.fontFamily);
-          usePreferencesStore.getState().setFontSize(p.fontSize);
-          usePreferencesStore.getState().setPageWidth(p.pageWidth);
-          usePreferencesStore.getState().setDirection(p.direction);
-          usePreferencesStore.getState().setWritingMode(p.writingMode);
-          usePreferencesStore.getState().setAiEnabled(p.aiEnabled);
+          const prefs = usePreferencesStore.getState();
+          applyPortabilityPreferences(
+            prefsItem.preferences,
+            {
+              setTheme: prefs.setTheme,
+              setFontFamily: prefs.setFontFamily,
+              setFontSize: prefs.setFontSize,
+              setLineHeight: prefs.setLineHeight,
+              setPageWidth: prefs.setPageWidth,
+              setDirection: prefs.setDirection,
+              setWritingMode: prefs.setWritingMode,
+              setAiEnabled: prefs.setAiEnabled,
+            },
+            {
+              currentAiEnabled: prefs.reader.aiEnabled,
+              aiImportConfirmed: state.aiImportConfirmed,
+            },
+          );
         }
       }
 
@@ -239,7 +263,7 @@ export function usePortability() {
       if ((err as Error)?.name === 'AbortError') return;
       setState((prev) => ({ ...prev, isApplying: false, error: t('portability.applyFailed') }));
     }
-  }, [token, state.preview, state.scope, t]);
+  }, [token, state.preview, state.scope, state.aiImportConfirmed, t]);
 
   return {
     state,
@@ -249,5 +273,6 @@ export function usePortability() {
     exportArchive,
     importFile,
     confirmImport,
+    setAiImportConfirmed,
   };
 }

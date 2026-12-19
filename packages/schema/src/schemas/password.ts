@@ -77,6 +77,20 @@ export const StepUpSchema = z.object({
 
 export type StepUp = z.infer<typeof StepUpSchema>;
 
+/**
+ * Irreversible account erasure (GDPR Art. 17). The current password is
+ * re-confirmed and the literal confirmation phrase must be typed, so a
+ * mis-click or a stolen session alone cannot delete the account.
+ */
+export const ACCOUNT_DELETION_CONFIRMATION = 'delete my account';
+
+export const AccountDeletionSchema = z.object({
+  currentPassword: z.string().min(1).max(255),
+  confirmation: z.literal(ACCOUNT_DELETION_CONFIRMATION),
+});
+
+export type AccountDeletion = z.infer<typeof AccountDeletionSchema>;
+
 /** Set a password after verify (no current-password requirement). */
 export const SetPasswordSchema = z
   .object({

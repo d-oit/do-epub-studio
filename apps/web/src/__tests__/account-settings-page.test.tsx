@@ -1,6 +1,6 @@
 /* biome-ignore-all lint/correctness/useQwikValidLexicalScope: this project uses React, not Qwik */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, act } from '@testing-library/react';
+import { render, screen, waitFor, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { AccountSettingsPage } from '../features/admin/AccountSettingsPage';
@@ -18,7 +18,13 @@ vi.mock('../stores/auth', () => ({
       const state = { sessionToken: 'tok-123' };
       return selector(state);
     }),
-    { getState: () => ({ sessionToken: 'tok-123', refreshSession: vi.fn() }) },
+    {
+      getState: () => ({
+        sessionToken: 'tok-123',
+        refreshSession: vi.fn(),
+        logout: vi.fn(),
+      }),
+    },
   ),
 }));
 
@@ -284,5 +290,36 @@ describe('AccountSettingsPage', () => {
         (_content, element) => element?.textContent === `Created: ${created}`,
       ),
     ).toBeInTheDocument();
+  });
+
+  it('confirms account deletion with the password and typed phrase', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <MemoryRouter>
+        <AccountSettingsPage />
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'admin.account.deleteAccount' }));
+
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('admin.account.currentPassword'), 'secret123');
+    await user.type(
+      within(dialog).getByLabelText('admin.account.deleteConfirmationLabel'),
+      'delete my account',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'admin.account.deleteAccount' }));
+
+    await waitFor(() => {
+      expect(apiRequest).toHaveBeenCalledWith('/api/admin/account/delete', {
+        method: 'POST',
+        token: 'tok-123',
+        body: JSON.stringify({
+          currentPassword: 'secret123',
+          confirmation: 'delete my account',
+        }),
+      });
+    });
   });
 });

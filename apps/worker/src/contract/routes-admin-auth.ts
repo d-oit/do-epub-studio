@@ -1,4 +1,5 @@
 import {
+  AccountDeletionSchema,
   StepUpSchema,
   PasswordChangeSchema,
   MfaRegisterStartSchema,
@@ -92,6 +93,14 @@ export const adminAuthRoutes: ApiContractEntry[] = [
     auth: 'admin',
     statusCodes: [200],
     request: { body: PasswordChangeSchema },
+    response: ApiActionSuccessEnvelopeSchema,
+  },
+  {
+    path: '/api/admin/account/delete',
+    method: 'POST',
+    auth: 'admin-step-up',
+    statusCodes: [200],
+    request: { body: AccountDeletionSchema },
     response: ApiActionSuccessEnvelopeSchema,
   },
 ];

@@ -50,6 +50,29 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'login.heroBody':
     'EPUB をアップロードし、美しい組版で読み、すべての注釈を同期し続けます — オフラインでも。',
   'help.title': 'ヘルプと使い方',
+  'legal.title': '法的情報',
+  'legal.link.privacy': 'プライバシー',
+  'legal.link.imprint': '運営者情報',
+  'legal.link.terms': '利用規約',
+  'legal.backToLogin': 'サインインに戻る',
+  'legal.privacy.title': 'プライバシーポリシー',
+  'legal.privacy.intro': '本アプリは、アカウントと読書に必要な情報のみを取り扱います:',
+  'legal.privacy.account': 'アカウント情報: メールアドレスと管理者が付与したアクセス権限。',
+  'legal.privacy.reading':
+    '読書情報: 進捗、しおり、ハイライト、メモ、コメントはアカウントに保存され、端末間で引き継がれます。日々の読書活動(分とページ)は、設定で許可した場合にのみ送信されます。',
+  'legal.privacy.device':
+    '端末内データ: ダウンロードした書籍とキャッシュはブラウザ内に残り、消去またはサインアウトで削除されます。設定は変更するかサイトデータを消去するまで保持されます。',
+  'legal.privacy.telemetry':
+    '診断情報: 任意の匿名エラー報告は設定画面で許可した場合にのみ送信され、書籍の内容、メールアドレス、セッショントークンは決して含まれません。',
+  'legal.privacy.noSale': 'お客様のデータは販売されず、広告にも利用されません。',
+  'legal.privacy.rights':
+    '設定画面でデータの確認・エクスポートができ、ローカルデータはそこで削除できます。アカウントのデータは管理者または下記の運営者への依頼で削除されます。ご請求は法定期間内に対応します。',
+  'legal.imprint.title': '運営者情報',
+  'legal.imprint.operator':
+    '本サービスの責任ある運営者(法人名・所在地・登記情報に置き換えてください)。',
+  'legal.terms.title': '利用規約',
+  'legal.terms.body':
+    '読む・共有する権利のあるコンテンツにのみ本サービスをご利用いただき、サービスを妨害したり他の利用者のデータにアクセスしようとしないでください。本サービスは現状のまま提供され、運営者は変更・終了することがあります。適用法および運営者の条件が優先されます。',
   'help.intro':
     '{app} は EPUB の読み取りおよび編集用ワークスペースです。ログインして書籍を読むか、著者や管理者として書籍をアップロードして管理できます。',
   'help.demoTitle': 'デモをお試しください',
@@ -627,6 +650,16 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'admin.account.passwordChangeFailed':
     'パスワードを更新できませんでした。現在のパスワードを確認して、もう一度お試しください。',
   'admin.account.passwordChangeSuccess': 'パスワードが正常に更新されました。',
+  'admin.account.dangerZone': '危険な操作',
+  'admin.account.deleteDescription':
+    'アカウントとサーバーに保存されたすべてのデータを完全に削除します。この操作は元に戻せません。',
+  'admin.account.deleteAccount': 'アカウントを削除',
+  'admin.account.deleting': '削除中...',
+  'admin.account.deleteFailed':
+    'アカウントを削除できませんでした。パスワードを確認して再試行してください。',
+  'admin.account.deleteConfirmationLabel': '確認のため「delete my account」と入力してください',
+  'admin.account.deleteConfirmationHint':
+    'アカウント、アクセス権限、注釈、読書データが完全に消去されます。',
   'admin.sessions.title': 'アクティブなセッション',
   'admin.sessions.loadFailed': 'アクティブなセッションを読み込めませんでした。',
   'admin.sessions.empty': 'アクティブなセッションはありません。',
@@ -787,6 +820,21 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'settings.pageWidth.wide': '広い',
   'settings.pageWidth.full': 'フル',
   'settings.account': 'アカウント',
+  'settings.privacy.title': 'プライバシー',
+  'settings.privacy.telemetryHint':
+    '任意の診断データはエラーの発見と修正に役立ちます。許可しない限り何も送信されず、書籍の内容、メールアドレス、セッショントークンが含まれることはありません。',
+  'settings.privacy.telemetryConsent': '匿名の診断データを送信する',
+  'settings.privacy.readingActivityHint':
+    '読書活動(1日あたりの分とページ)は、許可した場合にのみアカウントに保存されます。ローカルの進捗はいずれの場合もこの端末に残ります。',
+  'settings.privacy.readingActivityConsent': '読書活動をアカウントに同期する',
+  'settings.privacy.eraseHint':
+    '同期された読書アクティビティを削除すると、サーバーとこの端末に保存されたアカウントの日別の分数とページ数が削除されます。元に戻せません。',
+  'settings.privacy.erase': '同期された読書アクティビティを削除',
+  'settings.privacy.erasing': '削除中…',
+  'settings.privacy.eraseDone': {
+    other: '保存された {count} 日分を削除しました。読書アクティビティの同期はオフになりました。',
+  },
+  'settings.privacy.eraseFailed': '削除に失敗しました。',
   'settings.adminBadge': '管理者アクセス有効',
   'settings.install.title': 'アプリをインストール',
   'settings.install.description':
@@ -1015,6 +1063,9 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'portability.unanchored': { other: '{count} unanchored' },
   'portability.bookSummary': '{new} new · {duplicate} dup · {conflict} conflict',
   'portability.nonMutating': 'This preview does not modify anything until you confirm.',
+  'portability.aiRestoreHint':
+    'このアーカイブは端末上のAIを有効にして書き出されました。ここで同意しない限りオフのままです。有効にしても何も実行されません。',
+  'portability.aiRestoreConsent': 'このアーカイブから端末上のAIを有効にする',
   'portability.cancel': 'Cancel',
   'portability.applying': 'Importing…',
   'portability.confirmImport': 'Confirm import',

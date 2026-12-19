@@ -49,6 +49,30 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
   'login.heroBody':
     'ارفع ملفات EPUB، واقرأ بعناية تيبوغرافية، واحتفظ بكل تعليق مزامَناً — حتى دون اتصال.',
   'help.title': 'المساعدة وطريقة الاستخدام',
+  'legal.title': 'الإشعارات القانونية',
+  'legal.link.privacy': 'الخصوصية',
+  'legal.link.imprint': 'بيانات المُشغِّل',
+  'legal.link.terms': 'الشروط',
+  'legal.backToLogin': 'العودة إلى تسجيل الدخول',
+  'legal.privacy.title': 'إشعار الخصوصية',
+  'legal.privacy.intro': 'يعالج هذا التطبيق فقط ما يحتاجه حسابك وقراءتك:',
+  'legal.privacy.account':
+    'بيانات الحساب: بريدك الإلكتروني وصلاحيات الوصول التي يمنحها لك المسؤول.',
+  'legal.privacy.reading':
+    'بيانات القراءة: التقدم والإشارات المرجعة والتظليل والملاحظات والتعليقات تُحفظ مع حسابك لتتبعك بين الأجهزة. نشاط القراءة اليومي (الدقائق والصفحات) يُرسل فقط إذا سمحت به في الإعدادات.',
+  'legal.privacy.device':
+    'البيانات المحلية: الكتب المنزّلة والذاكرة المؤقتة تبقى في متصفحك وتُحذف عند مسحها أو تسجيل الخروج؛ تبقى الإعدادات حتى تغيّرها أو تمسح بيانات الموقع.',
+  'legal.privacy.telemetry':
+    'التشخيص: تُرسل تقارير الأخطاء المجهولة الاختيارية فقط بعد إذنك في الإعدادات، ولا تتضمن أبدًا محتوى الكتب أو البريد الإلكتروني أو رموز الجلسة.',
+  'legal.privacy.noSale': 'لا تُباع بياناتك ولا تُستخدم للإعلانات.',
+  'legal.privacy.rights':
+    'يمكنك الاطلاع على بياناتك وتصديرها من الإعدادات وحذف البيانات المحلية هناك؛ تُحذف بيانات الحساب بواسطة مسؤول أو بناءً على طلب إلى المُشغِّل أدناه. تُعالج الطلبات خلال المدة القانونية.',
+  'legal.imprint.title': 'بيانات المُشغِّل',
+  'legal.imprint.operator':
+    'المُشغِّل المسؤول عن هذا النشر (استبدله بالكيان القانوني وعنوان وبيانات تسجيل المُشغِّل).',
+  'legal.terms.title': 'شروط الاستخدام',
+  'legal.terms.body':
+    'استخدم هذه الخدمة فقط مع محتوى مسموح لك بقراءته أو مشاركته، ولا تحاول تعطيلها أو الوصول إلى بيانات مستخدمين آخرين. تُقدَّم الخدمة كما هي، ويمكن للمُشغِّل تعديلها أو إيقافها. يسود القانون المعمول به وشروط المُشغِّل.',
   'help.intro':
     '{app} هو مساحة عمل لقراءة ملفات EPUB وتحريرها. سجّل الدخول لقراءة الكتب، أو كمؤلف أو مدير، ارفع كتبك وأدرها.',
   'help.demoTitle': 'جرّب النسخة التجريبية',
@@ -625,6 +649,15 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
   'admin.account.passwordChangeFailed':
     'تعذر تحديث كلمة المرور. تحقق من كلمة المرور الحالية وحاول مرة أخرى.',
   'admin.account.passwordChangeSuccess': 'تم تحديث كلمة المرور بنجاح.',
+  'admin.account.dangerZone': 'منطقة الخطر',
+  'admin.account.deleteDescription':
+    'يحذف حسابك وجميع البيانات المخزنة على الخادم نهائيًا. لا يمكن التراجع عن هذا الإجراء.',
+  'admin.account.deleteAccount': 'حذف الحساب',
+  'admin.account.deleting': 'جارٍ الحذف...',
+  'admin.account.deleteFailed': 'تعذّر حذف حسابك. تحقّق من كلمة المرور وحاول مجددًا.',
+  'admin.account.deleteConfirmationLabel': 'اكتب "delete my account" للتأكيد',
+  'admin.account.deleteConfirmationHint':
+    'سيؤدي هذا إلى محو حسابك وأذونات الوصول والملاحظات وبيانات القراءة نهائيًا.',
   'admin.sessions.title': 'الجلسات النشطة',
   'admin.sessions.loadFailed': 'تعذر تحميل جلساتك النشطة.',
   'admin.sessions.empty': 'لا توجد جلسات نشطة.',
@@ -800,6 +833,21 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
   'settings.pageWidth.wide': 'واسع',
   'settings.pageWidth.full': 'كامل',
   'settings.account': 'الحساب',
+  'settings.privacy.title': 'الخصوصية',
+  'settings.privacy.telemetryHint':
+    'تساعدنا بيانات التشخيص الاختيارية على اكتشاف الأخطاء وإصلاحها. لا يُرسل أي شيء دون موافقتك، ولا يتضمن أبدًا محتوى كتبك أو بريدك الإلكتروني أو رمز الجلسة.',
+  'settings.privacy.telemetryConsent': 'إرسال بيانات تشخيص مجهولة',
+  'settings.privacy.readingActivityHint':
+    'نشاط القراءة (الدقائق والصفحات يوميًا) يُحفظ مع حسابك فقط إذا سمحت بذلك. يبقى التقدم المحلي على هذا الجهاز في كل الحالات.',
+  'settings.privacy.readingActivityConsent': 'مزامنة نشاط القراءة مع حسابي',
+  'settings.privacy.eraseHint':
+    'حذف نشاط القراءة المتزامن يزيل الدقائق والصفحات اليومية المحفوظة لحسابك على الخادم وعلى هذا الجهاز. لا يمكن التراجع عن ذلك.',
+  'settings.privacy.erase': 'حذف نشاط القراءة المتزامن',
+  'settings.privacy.erasing': 'جارٍ الحذف…',
+  'settings.privacy.eraseDone': {
+    other: 'حُذفت {count} أيام محفوظة. مزامنة نشاط القراءة معطّلة الآن.',
+  },
+  'settings.privacy.eraseFailed': 'فشل الحذف.',
   'settings.adminBadge': 'تم تفعيل صلاحية المسؤول',
   'settings.install.title': 'تثبيت التطبيق',
   'settings.install.description': 'أضف {app} إلى شاشتك الرئيسية أو سطح مكتبك للقراءة دون اتصال.',
@@ -1025,6 +1073,9 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
   'portability.unanchored': { other: '{count} unanchored' },
   'portability.bookSummary': '{new} new · {duplicate} dup · {conflict} conflict',
   'portability.nonMutating': 'This preview does not modify anything until you confirm.',
+  'portability.aiRestoreHint':
+    'صُدِّر هذا الأرشيف مع تفعيل الذكاء الاصطناعي على الجهاز. يبقى معطلاً ما لم توافق هنا؛ والتفعيل لا يشغّل أي شيء.',
+  'portability.aiRestoreConsent': 'تفعيل الذكاء الاصطناعي على الجهاز من هذا الأرشيف',
   'portability.cancel': 'Cancel',
   'portability.applying': 'Importing…',
   'portability.confirmImport': 'Confirm import',

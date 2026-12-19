@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import type { Env } from '../../lib/env';
 import type { AuthContext } from '../../auth/middleware';
-import { queryAll, transaction } from '../../db/client';
+import { execute, queryAll, queryFirst, transaction } from '../../db/client';
 import { ReadingInsightSyncSchema } from '@do-epub-studio/schema';
 import { readerAuth } from '../../middleware/auth';
 import { assertBookAccess } from '../../lib/tenant-isolation';
@@ -125,6 +125,32 @@ insightsRouter.post(
     }
   },
 );
+
+// Erases this reader's synced reading activity (all books). Requires an
+// explicit body confirmation: it is irreversible server-side. Local copies are
+// cleared by the web client separately.
+insightsRouter.delete('/insights/sync', readerAuth, async (c) => {
+  const auth = c.get('auth');
+  let confirm: boolean;
+  try {
+    const body: { confirm?: unknown } | null = await c.req.json();
+    confirm = body?.confirm === true;
+  } catch {
+    confirm = false;
+  }
+  if (!confirm) {
+    throw new AppError('Confirmation required', 'CONFIRM_REQUIRED', 400);
+  }
+  const stored = await queryFirst<{ total: number }>(
+    c.env,
+    'SELECT COUNT(*) AS total FROM reading_insights WHERE lower(user_email) = lower(?)',
+    [auth.email],
+  );
+  await execute(c.env, 'DELETE FROM reading_insights WHERE lower(user_email) = lower(?)', [
+    auth.email,
+  ]);
+  return c.json({ ok: true, data: { deleted: stored?.total ?? 0 } });
+});
 
 function computeStreak(dates: string[]): number {
   if (dates.length === 0) return 0;

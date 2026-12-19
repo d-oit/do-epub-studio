@@ -50,6 +50,29 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
   'login.heroBody':
     'EPUB अपलोड करें, सुव्यवस्थित टाइपोग्राफ़ी के साथ पढ़ें और हर टिप्पणी को सिंक में रखें — ऑफ़लाइन भी।',
   'help.title': 'सहायता और उपयोग कैसे करें',
+  'legal.title': 'कानूनी सूचनाएँ',
+  'legal.link.privacy': 'गोपनीयता',
+  'legal.link.imprint': 'संचालक जानकारी',
+  'legal.link.terms': 'शर्तें',
+  'legal.backToLogin': 'साइन इन पर वापस जाएँ',
+  'legal.privacy.title': 'गोपनीयता सूचना',
+  'legal.privacy.intro': 'यह ऐप केवल वही संसाधित करता है जो आपके खाते और पठन के लिए आवश्यक है:',
+  'legal.privacy.account': 'खाता डेटा: आपका ईमेल पता और व्यवस्थापक द्वारा दिए गए पहुँच अधिकार।',
+  'legal.privacy.reading':
+    'पठन डेटा: प्रगति, बुकमार्क, हाइलाइट, नोट और टिप्पणियाँ आपके खाते के साथ सहेजी जाती हैं ताकि वे सभी डिवाइस पर उपलब्ध रहें। दैनिक पठन गतिविधि (मिनट और पृष्ठ) केवल तब भेजी जाती है जब आप सेटिंग्स में अनुमति दें।',
+  'legal.privacy.device':
+    'स्थानीय डेटा: डाउनलोड की गई पुस्तकें और कैश आपके ब्राउज़र में रहते हैं और साफ़ करने या साइन आउट करने पर हट जाते हैं; सेटिंग्स तब तक रहती हैं जब तक आप उन्हें बदलें या साइट डेटा साफ़ न करें।',
+  'legal.privacy.telemetry':
+    'निदान: वैकल्पिक अनाम त्रुटि रिपोर्ट केवल सेटिंग्स में आपकी अनुमति के बाद भेजी जाती हैं, और उनमें कभी पुस्तक सामग्री, ईमेल या सत्र टोकन शामिल नहीं होते।',
+  'legal.privacy.noSale': 'आपका डेटा कभी बेचा नहीं जाता और विज्ञापन के लिए उपयोग नहीं होता।',
+  'legal.privacy.rights':
+    'आप सेटिंग्स से अपना डेटा देख और निर्यात कर सकते हैं तथा वहाँ स्थानीय डेटा हटा सकते हैं; खाता डेटा किसी व्यवस्थापक द्वारा या नीचे दिए संचालक से अनुरोध पर हटाया जाता है। अनुरोध कानूनी अवधि में संभाले जाते हैं।',
+  'legal.imprint.title': 'संचालक जानकारी',
+  'legal.imprint.operator':
+    'इस परिनियोजन का उत्तरदायी संचालक (संचालक की कानूनी इकाई, पता और पंजीकरण विवरण से बदलें)।',
+  'legal.terms.title': 'उपयोग की शर्तें',
+  'legal.terms.body':
+    'इस सेवा का उपयोग केवल उस सामग्री के साथ करें जिसे पढ़ने या साझा करने का आपको अधिकार है, और इसे बाधित करने या अन्य उपयोगकर्ताओं के डेटा तक पहुँचने का प्रयास न करें। सेवा जैसी है वैसी प्रदान की जाती है; संचालक इसे बदल या बंद कर सकता है। लागू कानून और संचालक की शर्तें प्राथमिक हैं।',
   'help.intro':
     '{app} एक EPUB पढ़ने और संपादन का कार्यक्षेत्र है। किताबें पढ़ने के लिए साइन इन करें, या लेखक या प्रबंधक के रूप में अपनी किताबें अपलोड करें और प्रबंधित करें।',
   'help.demoTitle': 'डेमो आज़माएं',
@@ -622,6 +645,15 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
   'admin.account.passwordChangeFailed':
     'आपका पासवर्ड अपडेट नहीं हो सका। अपना वर्तमान पासवर्ड जांचें और पुनः प्रयास करें।',
   'admin.account.passwordChangeSuccess': 'पासवर्ड सफलतापूर्वक अपडेट हो गया।',
+  'admin.account.dangerZone': 'खतरे का क्षेत्र',
+  'admin.account.deleteDescription':
+    'अपना खाता और सर्वर पर संग्रहीत सभी डेटा स्थायी रूप से हटाएँ। इसे पूर्ववत नहीं किया जा सकता।',
+  'admin.account.deleteAccount': 'खाता हटाएँ',
+  'admin.account.deleting': 'हटाया जा रहा है...',
+  'admin.account.deleteFailed': 'आपका खाता हटाया नहीं जा सका। पासवर्ड जाँचें और पुनः प्रयास करें।',
+  'admin.account.deleteConfirmationLabel': 'पुष्टि के लिए "delete my account" टाइप करें',
+  'admin.account.deleteConfirmationHint':
+    'यह आपका खाता, एक्सेस अनुमतियाँ, नोट्स और पढ़ने का डेटा स्थायी रूप से मिटा देता है।',
   'admin.sessions.title': 'सक्रिय सत्र',
   'admin.sessions.loadFailed': 'आपके सक्रिय सत्र लोड नहीं हो सके।',
   'admin.sessions.empty': 'कोई सक्रिय सत्र नहीं।',
@@ -791,6 +823,21 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
   'settings.pageWidth.wide': 'चौड़ा',
   'settings.pageWidth.full': 'पूर्ण',
   'settings.account': 'खाता',
+  'settings.privacy.title': 'गोपनीयता',
+  'settings.privacy.telemetryHint':
+    'वैकल्पिक डायग्नोस्टिक डेटा हमें त्रुटियाँ खोजने और ठीक करने में मदद करता है। आपकी अनुमति के बिना कुछ नहीं भेजा जाता, और इसमें कभी भी पुस्तक सामग्री, ईमेल या सत्र टोकन शामिल नहीं होते।',
+  'settings.privacy.telemetryConsent': 'अनाम डायग्नोस्टिक डेटा भेजें',
+  'settings.privacy.readingActivityHint':
+    'पठन गतिविधि (प्रति दिन मिनट और पृष्ठ) केवल तब खाते के साथ सहेजी जाती है जब आप अनुमति दें। स्थानीय प्रगति हर स्थिति में इस डिवाइस पर रहती है।',
+  'settings.privacy.readingActivityConsent': 'पठन गतिविधि को मेरे खाते से सिंक करें',
+  'settings.privacy.eraseHint':
+    'सिंक की गई पठन गतिविधि हटाने से सर्वर और इस डिवाइस पर आपके खाते की दैनिक मिनट और पृष्ठ हट जाती हैं। इसे पूर्ववत नहीं किया जा सकता।',
+  'settings.privacy.erase': 'सिंक की गई पठन गतिविधि हटाएँ',
+  'settings.privacy.erasing': 'हटाया जा रहा है…',
+  'settings.privacy.eraseDone': {
+    other: '{count} सहेजे गए दिन हटाए गए। पठन गतिविधि सिंक अब बंद है।',
+  },
+  'settings.privacy.eraseFailed': 'हटाना विफल रहा।',
   'settings.adminBadge': 'व्यवस्थापक पहुंच सक्षम',
   'settings.install.title': 'ऐप इंस्टॉल करें',
   'settings.install.description': 'ऑफ़लाइन पढ़ने के लिए {app} को होम स्क्रीन या डेस्कटॉप पर जोड़ें।',
@@ -1014,6 +1061,9 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
   'portability.unanchored': { other: '{count} unanchored' },
   'portability.bookSummary': '{new} new · {duplicate} dup · {conflict} conflict',
   'portability.nonMutating': 'This preview does not modify anything until you confirm.',
+  'portability.aiRestoreHint':
+    'यह संग्रह डिवाइस पर AI सक्षम करके निर्यात किया गया था। जब तक आप यहाँ सहमत नहीं होते यह बंद रहता है; सक्षम करने से कुछ नहीं चलता।',
+  'portability.aiRestoreConsent': 'इस संग्रह से डिवाइस पर AI सक्षम करें',
   'portability.cancel': 'Cancel',
   'portability.applying': 'Importing…',
   'portability.confirmImport': 'Confirm import',

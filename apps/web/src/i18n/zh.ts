@@ -44,6 +44,28 @@ export const zh: Record<TranslationKeys, TranslationValue> = {
   'login.heroTitle': '一个安静而考究的所在，安放你的书房。',
   'login.heroBody': '上传 EPUB，以精心的排版阅读，并让每一条批注保持同步——即使离线也是如此。',
   'help.title': '帮助与使用方法',
+  'legal.title': '法律声明',
+  'legal.link.privacy': '隐私',
+  'legal.link.imprint': '运营者信息',
+  'legal.link.terms': '服务条款',
+  'legal.backToLogin': '返回登录',
+  'legal.privacy.title': '隐私声明',
+  'legal.privacy.intro': '本应用仅处理您的账户和阅读所必需的信息:',
+  'legal.privacy.account': '账户数据: 您的电子邮箱以及管理员授予的访问权限。',
+  'legal.privacy.reading':
+    '阅读数据: 进度、书签、高亮、笔记和评论随账户保存,以便在设备间同步。每日阅读活动(分钟和页数)仅在您在设置中允许后上传。',
+  'legal.privacy.device':
+    '本地数据: 下载的图书和缓存保留在浏览器中,清除或退出登录时删除;设置会一直保留,直到您更改或清除网站数据。',
+  'legal.privacy.telemetry':
+    '诊断: 可选的匿名错误报告仅在您在设置中允许后发送,绝不包含图书内容、电子邮箱或会话令牌。',
+  'legal.privacy.noSale': '您的数据绝不出售,也不用于广告。',
+  'legal.privacy.rights':
+    '您可以在设置中查看和导出数据,并在那里删除本地数据;账户数据由管理员删除,或通过下方运营者请求删除。请求将在法定期限内处理。',
+  'legal.imprint.title': '运营者信息',
+  'legal.imprint.operator': '本部署的负责运营者(请替换为运营者的法人名称、地址和登记信息)。',
+  'legal.terms.title': '服务条款',
+  'legal.terms.body':
+    '请仅使用您有权阅读或分享的内容使用本服务,请勿干扰服务或访问其他用户的数据。服务按现状提供; 运营者可更改或停止服务。适用法律及运营者的条款优先。',
   'help.intro':
     '{app} 是 EPUB 阅读与编辑工作区。登录即可阅读图书，或作为作者或管理员上传和管理图书。',
   'help.demoTitle': '试用演示',
@@ -599,6 +621,13 @@ export const zh: Record<TranslationKeys, TranslationValue> = {
   'admin.account.newPasswordConfirm': '确认新密码',
   'admin.account.passwordChangeFailed': '无法更新您的密码。请检查当前密码后重试。',
   'admin.account.passwordChangeSuccess': '密码更新成功。',
+  'admin.account.dangerZone': '危险操作',
+  'admin.account.deleteDescription': '永久删除您的账户及服务器上存储的所有数据。此操作无法撤销。',
+  'admin.account.deleteAccount': '删除账户',
+  'admin.account.deleting': '删除中...',
+  'admin.account.deleteFailed': '无法删除您的账户。请检查密码后重试。',
+  'admin.account.deleteConfirmationLabel': '输入 "delete my account" 以确认',
+  'admin.account.deleteConfirmationHint': '这将永久清除您的账户、访问权限、批注和阅读数据。',
   'admin.sessions.title': '活动会话',
   'admin.sessions.loadFailed': '无法加载您的活动会话。',
   'admin.sessions.empty': '没有活动会话。',
@@ -750,6 +779,21 @@ export const zh: Record<TranslationKeys, TranslationValue> = {
   'settings.pageWidth.wide': '宽',
   'settings.pageWidth.full': '全宽',
   'settings.account': '账户',
+  'settings.privacy.title': '隐私',
+  'settings.privacy.telemetryHint':
+    '可选的诊断数据有助于我们发现并修复错误。未经您允许不会发送任何内容，且绝不包含您的图书内容、邮箱或会话令牌。',
+  'settings.privacy.telemetryConsent': '发送匿名诊断数据',
+  'settings.privacy.readingActivityHint':
+    '阅读活动(每天的分钟和页数)仅在您允许时才随账户保存。本地进度无论如何都保留在此设备上。',
+  'settings.privacy.readingActivityConsent': '将阅读活动同步到我的账户',
+  'settings.privacy.eraseHint':
+    '删除已同步的阅读活动会移除服务器和此设备上为您账户保存的每日分钟数和页数。此操作无法撤销。',
+  'settings.privacy.erase': '删除已同步的阅读活动',
+  'settings.privacy.erasing': '正在删除…',
+  'settings.privacy.eraseDone': {
+    other: '已删除 {count} 天记录。阅读活动同步现已关闭。',
+  },
+  'settings.privacy.eraseFailed': '删除失败。',
   'settings.adminBadge': '已启用管理员访问',
   'settings.install.title': '安装应用',
   'settings.install.description': '将{app}添加到主屏幕或桌面，即可离线阅读。',
@@ -970,6 +1014,9 @@ export const zh: Record<TranslationKeys, TranslationValue> = {
   'portability.unanchored': { other: '{count} unanchored' },
   'portability.bookSummary': '{new} new · {duplicate} dup · {conflict} conflict',
   'portability.nonMutating': 'This preview does not modify anything until you confirm.',
+  'portability.aiRestoreHint':
+    '此归档导出时已启用设备端 AI。除非您在此同意，否则保持关闭；启用并不会运行任何内容。',
+  'portability.aiRestoreConsent': '从此归档启用设备端 AI',
   'portability.cancel': 'Cancel',
   'portability.applying': 'Importing…',
   'portability.confirmImport': 'Confirm import',

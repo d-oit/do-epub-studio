@@ -1,5 +1,5 @@
 import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from '../../hooks/useTranslation';
 import { apiRequest } from '../../lib/api';
 import { useAuthStore } from '../../stores/auth';
@@ -236,6 +236,21 @@ export function LoginPage() {
                   </a>
                 </div>
               )}
+
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-foreground-muted">
+                {/* eslint-disable-next-line i18next/no-literal-string -- route path */}
+                <Link to="/legal" className="underline underline-offset-2 hover:text-foreground">
+                  {t('legal.link.privacy')}
+                </Link>
+                {/* eslint-disable-next-line i18next/no-literal-string -- route path */}
+                <Link to="/legal" className="underline underline-offset-2 hover:text-foreground">
+                  {t('legal.link.imprint')}
+                </Link>
+                {/* eslint-disable-next-line i18next/no-literal-string -- route path */}
+                <Link to="/legal" className="underline underline-offset-2 hover:text-foreground">
+                  {t('legal.link.terms')}
+                </Link>
+              </div>
             </section>
 
             <div className="mt-8 lg:hidden" data-testid="login-about">

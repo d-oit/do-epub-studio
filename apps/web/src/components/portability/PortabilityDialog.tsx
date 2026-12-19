@@ -3,6 +3,7 @@ import { Modal, Button } from '@do-epub-studio/ui';
 import { ConflictPreviewDialog } from './ConflictPreviewDialog';
 import { useTranslation } from '../../hooks/useTranslation';
 import { usePortability } from '../../hooks/usePortability';
+import { usePreferencesStore } from '../../stores/preferences';
 interface PortabilityDialogProps {
   isOpen: boolean;
   scope: 'book' | 'account';
@@ -26,8 +27,16 @@ export function PortabilityDialog({
   onClose,
 }: PortabilityDialogProps) {
   const { t } = useTranslation();
-  const { state, open, close, setIncludeBookFiles, exportArchive, importFile, confirmImport } =
-    usePortability();
+  const {
+    state,
+    open,
+    close,
+    setIncludeBookFiles,
+    exportArchive,
+    importFile,
+    confirmImport,
+    setAiImportConfirmed,
+  } = usePortability();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -128,6 +137,9 @@ export function PortabilityDialog({
         error={state.error}
         onClose={() => close()}
         onConfirm={() => void confirmImport()}
+        aiImportConfirmed={state.aiImportConfirmed}
+        onAiImportConfirmedChange={setAiImportConfirmed}
+        currentAiEnabled={usePreferencesStore.getState().reader.aiEnabled}
       />
     </>
   );

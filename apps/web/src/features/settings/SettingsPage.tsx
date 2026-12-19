@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { InstallPwaSection } from '../../components/InstallPwaSection';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -15,6 +16,17 @@ import { StorageQuota } from '../../components/StorageQuota';
 import { LocaleSwitcher } from '../../components/LocaleSwitcher';
 import { useAuthStore } from '../../stores/auth';
 import { PortabilityDialog } from '../../components/portability/PortabilityDialog';
+import {
+  getTelemetryConsent,
+  setTelemetryConsent,
+  type TelemetryConsent,
+} from '../../lib/telemetry-consent';
+import {
+  getReadingActivityConsent,
+  setReadingActivityConsent,
+  type ReadingActivityConsent,
+} from '../../lib/reading-activity-consent';
+import { ReadingActivityErase } from './ReadingActivityErase';
 function SettingRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <fieldset className="min-w-0 border-b border-border py-4 last:border-0">
@@ -76,6 +88,21 @@ export function SettingsPage() {
     setWritingMode,
   } = usePreferencesStore();
   const { isAdmin } = useAuthStore();
+  const [telemetryConsent, setTelemetryConsentState] = useState<TelemetryConsent | null>(
+    getTelemetryConsent,
+  );
+
+  const chooseTelemetryConsent = (choice: TelemetryConsent) => {
+    setTelemetryConsent(choice);
+    setTelemetryConsentState(choice);
+  };
+  const [readingActivityConsent, setReadingActivityConsentState] =
+    useState<ReadingActivityConsent | null>(getReadingActivityConsent);
+
+  const chooseReadingActivityConsent = (choice: ReadingActivityConsent) => {
+    setReadingActivityConsent(choice);
+    setReadingActivityConsentState(choice);
+  };
 
   const themes: readonly Theme[] = ['light', 'dark', 'sepia', 'system'];
   const fontFamilies: readonly FontFamily[] = ['serif', 'sans-serif', 'monospace'];
@@ -168,6 +195,72 @@ export function SettingsPage() {
               getLabel={(v) => t(`reader.settings.writingMode.${v}`)}
             />
           </SettingRow>
+        </section>
+
+        {/* Privacy: telemetry consent (default off, GDPR legal basis) */}
+        <section className="bg-background-secondary rounded-xl border border-border p-4 sm:p-6 shadow-sm min-w-0">
+          <h2 className="text-lg font-semibold text-foreground mb-2">
+            {t('settings.privacy.title')}
+          </h2>
+          <p className="text-sm text-foreground-muted mb-4">
+            {t('settings.privacy.telemetryHint')}
+          </p>
+          <label className="flex items-start gap-3 text-sm text-foreground">
+            <input
+              type="checkbox"
+              className="mt-0.5 min-h-6 min-w-6"
+              checked={telemetryConsent === 'granted'}
+              onChange={(e) => {
+                chooseTelemetryConsent(e.target.checked ? 'granted' : 'denied');
+              }}
+            />
+            <span>{t('settings.privacy.telemetryConsent')}</span>
+          </label>
+          <p className="mt-4 text-sm text-foreground-muted">
+            {t('settings.privacy.readingActivityHint')}
+          </p>
+          <label className="mt-2 flex items-start gap-3 text-sm text-foreground">
+            <input
+              type="checkbox"
+              className="mt-0.5 min-h-6 min-w-6"
+              checked={readingActivityConsent === 'granted'}
+              onChange={(e) => {
+                chooseReadingActivityConsent(e.target.checked ? 'granted' : 'denied');
+              }}
+            />
+            <span>{t('settings.privacy.readingActivityConsent')}</span>
+          </label>
+          <ReadingActivityErase />
+        </section>
+
+        {/* Legal: privacy notice, imprint, terms */}
+        <section
+          aria-labelledby="settings-legal"
+          className="bg-background-secondary rounded-xl border border-border p-4 sm:p-6 shadow-sm min-w-0"
+        >
+          <h2 id="settings-legal" className="text-lg font-semibold text-foreground mb-4">
+            {t('legal.title')}
+          </h2>
+          <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+            <li>
+              {/* eslint-disable-next-line i18next/no-literal-string -- route path */}
+              <Link to="/legal" className="text-accent underline underline-offset-2">
+                {t('legal.link.privacy')}
+              </Link>
+            </li>
+            <li>
+              {/* eslint-disable-next-line i18next/no-literal-string -- route path */}
+              <Link to="/legal" className="text-accent underline underline-offset-2">
+                {t('legal.link.imprint')}
+              </Link>
+            </li>
+            <li>
+              {/* eslint-disable-next-line i18next/no-literal-string -- route path */}
+              <Link to="/legal" className="text-accent underline underline-offset-2">
+                {t('legal.link.terms')}
+              </Link>
+            </li>
+          </ul>
         </section>
 
         {/* Storage management */}

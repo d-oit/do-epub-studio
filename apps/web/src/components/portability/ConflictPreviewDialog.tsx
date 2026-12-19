@@ -8,6 +8,11 @@ interface ConflictPreviewDialogProps {
   error: string | null;
   onClose: () => void;
   onConfirm: () => void;
+  /** The device's on-device AI choice before this import. */
+  currentAiEnabled?: boolean;
+  /** Separate opt-in agreement for enabling on-device AI from the archive. */
+  aiImportConfirmed?: boolean;
+  onAiImportConfirmedChange?: (confirmed: boolean) => void;
 }
 
 /**
@@ -22,9 +27,19 @@ export function ConflictPreviewDialog({
   error,
   onClose,
   onConfirm,
+  currentAiEnabled = false,
+  aiImportConfirmed = false,
+  onAiImportConfirmedChange,
 }: ConflictPreviewDialogProps) {
   const { t } = useTranslation();
   if (!isOpen) return null;
+  const archivePreferences = preview?.envelope.items.find((i) => i.type === 'preferences');
+  // Only an archive that would switch AI ON on an opted-out device needs the
+  // separate confirmation; restoring other preferences never changes a gate.
+  const wouldEnableAi =
+    archivePreferences?.type === 'preferences' &&
+    archivePreferences.preferences.aiEnabled &&
+    !currentAiEnabled;
   const summary = preview?.summary;
   const totalReanchor = preview
     ? preview.publications.reduce(
@@ -105,6 +120,21 @@ export function ConflictPreviewDialog({
               </li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {wouldEnableAi && (
+        <div className="mt-4 rounded-lg border border-border bg-background-secondary p-3 text-sm">
+          <p className="text-foreground">{t('portability.aiRestoreHint')}</p>
+          <label className="mt-2 flex items-start gap-3 text-foreground">
+            <input
+              type="checkbox"
+              className="mt-0.5 min-h-6 min-w-6"
+              checked={aiImportConfirmed}
+              onChange={(e) => onAiImportConfirmedChange?.(e.target.checked)}
+            />
+            <span>{t('portability.aiRestoreConsent')}</span>
+          </label>
         </div>
       )}
 

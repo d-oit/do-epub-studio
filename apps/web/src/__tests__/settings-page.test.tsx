@@ -1,9 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { usePreferencesStore } from '../stores/preferences';
 import { useAuthStore } from '../stores/auth';
+import {
+  READING_ACTIVITY_CONSENT_STORAGE_KEY,
+  getReadingActivityConsent,
+} from '../lib/reading-activity-consent';
+import { TELEMETRY_CONSENT_STORAGE_KEY } from '../lib/telemetry-consent';
 
 vi.mock('../hooks/useTranslation', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -16,6 +22,14 @@ vi.mock('../components/StorageQuota', () => ({
 vi.mock('../components/LocaleSwitcher', () => ({
   LocaleSwitcher: () => <div data-testid="locale-switcher" />,
 }));
+
+function renderSettings() {
+  return render(
+    <MemoryRouter>
+      <SettingsPage />
+    </MemoryRouter>,
+  );
+}
 
 function resetStores() {
   usePreferencesStore.setState({
@@ -42,12 +56,12 @@ describe('SettingsPage', () => {
   });
 
   it('renders settings title', () => {
-    render(<SettingsPage />);
+    renderSettings();
     expect(screen.getByText('settings.title')).toBeInTheDocument();
   });
 
   it('renders theme options', () => {
-    render(<SettingsPage />);
+    renderSettings();
     expect(screen.getByText('reader.settings.theme.light')).toBeInTheDocument();
     expect(screen.getByText('reader.settings.theme.dark')).toBeInTheDocument();
     expect(screen.getByText('reader.settings.theme.sepia')).toBeInTheDocument();
@@ -55,7 +69,7 @@ describe('SettingsPage', () => {
   });
 
   it('renders font size options', () => {
-    render(<SettingsPage />);
+    renderSettings();
     expect(screen.getByText('reader.settings.fontSize.small')).toBeInTheDocument();
     expect(screen.getByText('reader.settings.fontSize.medium')).toBeInTheDocument();
     expect(screen.getByText('reader.settings.fontSize.large')).toBeInTheDocument();
@@ -63,24 +77,24 @@ describe('SettingsPage', () => {
   });
 
   it('renders font family options', () => {
-    render(<SettingsPage />);
+    renderSettings();
     expect(screen.getByText('reader.settings.fontFamily.serif')).toBeInTheDocument();
     expect(screen.getByText('reader.settings.fontFamily.sans-serif')).toBeInTheDocument();
     expect(screen.getByText('reader.settings.fontFamily.monospace')).toBeInTheDocument();
   });
 
   it('renders locale switcher', () => {
-    render(<SettingsPage />);
+    renderSettings();
     expect(screen.getByTestId('locale-switcher')).toBeInTheDocument();
   });
 
   it('renders storage quota component', () => {
-    render(<SettingsPage />);
+    renderSettings();
     expect(screen.getByTestId('storage-quota')).toBeInTheDocument();
   });
 
   it('theme button has aria-pressed for selected state', () => {
-    render(<SettingsPage />);
+    renderSettings();
     const systemBtn = screen.getByText('reader.settings.theme.system');
     expect(systemBtn).toHaveAttribute('aria-pressed', 'true');
     const lightBtn = screen.getByText('reader.settings.theme.light');
@@ -89,7 +103,7 @@ describe('SettingsPage', () => {
 
   it('clicking theme button changes selection', async () => {
     const user = userEvent.setup();
-    render(<SettingsPage />);
+    renderSettings();
     await user.click(screen.getByText('reader.settings.theme.dark'));
     expect(screen.getByText('reader.settings.theme.dark')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('reader.settings.theme.light')).toHaveAttribute(
@@ -99,7 +113,7 @@ describe('SettingsPage', () => {
   });
 
   it('renders all three main sections', () => {
-    render(<SettingsPage />);
+    renderSettings();
     expect(screen.getByText('settings.readerPreferences')).toBeInTheDocument();
     expect(screen.getByText('settings.readerPreferencesHint')).toBeInTheDocument();
     expect(screen.getByTestId('storage-quota')).toBeInTheDocument();
@@ -107,40 +121,65 @@ describe('SettingsPage', () => {
   });
 
   it('renders theme switcher and locale switcher', () => {
-    render(<SettingsPage />);
+    renderSettings();
     expect(screen.getByText('reader.settings.theme.light')).toBeInTheDocument();
     expect(screen.getByTestId('locale-switcher')).toBeInTheDocument();
   });
 
   it('renders admin badge when isAdmin is true', () => {
     useAuthStore.setState({ isAdmin: true });
-    render(<SettingsPage />);
+    renderSettings();
     expect(screen.getByText('settings.adminBadge')).toBeInTheDocument();
   });
 
   it('does not render admin badge when isAdmin is false', () => {
     useAuthStore.setState({ isAdmin: false });
-    render(<SettingsPage />);
+    renderSettings();
     expect(screen.queryByText('settings.adminBadge')).not.toBeInTheDocument();
   });
 
   it('renders line height options', () => {
-    render(<SettingsPage />);
+    renderSettings();
     expect(screen.getByText('settings.lineHeight')).toBeInTheDocument();
   });
 
   it('renders page width options', () => {
-    render(<SettingsPage />);
+    renderSettings();
     expect(screen.getByText('settings.pageWidth')).toBeInTheDocument();
   });
 
   it('renders direction options', () => {
-    render(<SettingsPage />);
+    renderSettings();
     expect(screen.getByText('reader.settings.direction')).toBeInTheDocument();
   });
 
   it('renders writing mode options', () => {
-    render(<SettingsPage />);
+    renderSettings();
     expect(screen.getByText('reader.settings.writingMode')).toBeInTheDocument();
+  });
+
+  it('reading activity sync is off by default and toggling it stores the choice', async () => {
+    localStorage.removeItem(READING_ACTIVITY_CONSENT_STORAGE_KEY);
+    renderSettings();
+
+    const checkbox = screen.getByLabelText('settings.privacy.readingActivityConsent');
+    expect(checkbox).not.toBeChecked();
+
+    await userEvent.click(checkbox);
+    expect(getReadingActivityConsent()).toBe('granted');
+    expect(checkbox).toBeChecked();
+
+    await userEvent.click(checkbox);
+    expect(getReadingActivityConsent()).toBe('denied');
+  });
+
+  it('reading activity and diagnostics consent are independent', () => {
+    localStorage.removeItem(READING_ACTIVITY_CONSENT_STORAGE_KEY);
+    localStorage.setItem(TELEMETRY_CONSENT_STORAGE_KEY, 'granted');
+    renderSettings();
+
+    expect(screen.getByLabelText('settings.privacy.telemetryConsent')).toBeChecked();
+    expect(screen.getByLabelText('settings.privacy.readingActivityConsent')).not.toBeChecked();
+    localStorage.removeItem(TELEMETRY_CONSENT_STORAGE_KEY);
   });
 });

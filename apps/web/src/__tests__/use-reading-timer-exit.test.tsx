@@ -1,10 +1,14 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { ReadingInsightEntry } from '../lib/offline/db';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { useReadingTimer } from '../features/reader/hooks/useReadingTimer';
 import { useFlushInsightsOnExit } from '../features/reader/hooks/useInsightFlushes';
 import { apiRequest } from '../lib/api';
 import { saveReadingInsight, markReadingInsightSynced } from '../lib/offline/db';
+import {
+  READING_ACTIVITY_CONSENT_STORAGE_KEY,
+  setReadingActivityConsent,
+} from '../lib/reading-activity-consent';
 
 // In-memory db mock: the storage write is fully controlled per test so the
 // deferred-save sequencing between the exit flush and the server sync can be
@@ -91,6 +95,13 @@ describe('reader insight exit sequencing', () => {
     vi.clearAllMocks();
     insightStore.clear();
     mockAuthState.sessionToken = 'tok-123';
+    // Uploading reading activity requires an explicit opt-in; these tests
+    // exercise the sync sequencing, not the consent gate itself.
+    setReadingActivityConsent('granted');
+  });
+
+  afterEach(() => {
+    localStorage.removeItem(READING_ACTIVITY_CONSENT_STORAGE_KEY);
   });
 
   it('a deferred save proves server sync reads the final committed row', async () => {
@@ -140,6 +151,22 @@ describe('reader insight exit sequencing', () => {
 
     expect(insightStore.size).toBe(0);
     expect(apiRequest).not.toHaveBeenCalled();
+  });
+
+  it('without consent keeps the reading day local and uploads nothing', async () => {
+    setReadingActivityConsent('denied');
+    const { result, unmount } = renderHook(() => useReaderExit('book-1'));
+
+    act(() => {
+      result.current.markLoaded();
+      result.current.markPageRead();
+    });
+
+    unmount();
+    await waitFor(() => expect(insightStore.size).toBe(1));
+    expect(insightStore.values().next().value?.activePages).toBe(1);
+    expect(apiRequest).not.toHaveBeenCalled();
+    expect(markReadingInsightSynced).not.toHaveBeenCalled();
   });
 
   it('unmount persists the session delta exactly once', async () => {
