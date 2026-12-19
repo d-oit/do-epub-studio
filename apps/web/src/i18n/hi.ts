@@ -64,6 +64,7 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
   'reader.searchPlaceholder': 'पुस्तक में खोजें…',
   'reader.clearSearch': 'खोज साफ़ करें',
   'reader.searchNoResults': 'कोई मेल नहीं',
+  'reader.searchUnavailable': 'इस पुस्तक के लिए खोज उपलब्ध नहीं है',
   'reader.searchMatches': '{n} मेल',
   'reader.searchResultLabel': 'खोज परिणाम {index}: {chapter}',
   'session.expiringWarning': 'आपका सत्र जल्द ही समाप्त हो जाएगा। सहेजा जा रहा है…',

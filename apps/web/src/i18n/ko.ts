@@ -64,6 +64,7 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'reader.searchPlaceholder': '도서 내 검색…',
   'reader.clearSearch': '검색어 지우기',
   'reader.searchNoResults': '일치하는 결과 없음',
+  'reader.searchUnavailable': '이 책에서는 검색을 사용할 수 없습니다',
   'reader.searchMatches': '{n}개 일치',
   'reader.searchResultLabel': '검색 결과 {index}: {chapter}',
   'session.expiringWarning': '세션이 곧 만료됩니다. 저장 중…',

@@ -69,6 +69,7 @@ export const en = {
   'reader.searchPlaceholder': 'Search in book…',
   'reader.clearSearch': 'Clear search',
   'reader.searchNoResults': 'No matches',
+  'reader.searchUnavailable': 'Search is unavailable for this book',
   'reader.searchMatches': '{n} matches',
   'reader.searchResultLabel': 'Search result {index}: {chapter}',
   'session.expiringWarning': 'Your session is about to expire. Saving…',

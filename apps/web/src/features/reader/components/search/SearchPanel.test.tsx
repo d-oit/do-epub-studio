@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { SearchPanel } from './SearchPanel';
 import * as useReaderSearchHook from '../../hooks/useReaderSearch';
@@ -370,5 +370,96 @@ describe('SearchPanel', () => {
       expect(resultButtons.length).toBeLessThanOrEqual(totalResults);
       expect(resultButtons.length).toBeGreaterThan(0);
     });
+  });
+});
+
+// Issue #1656 acceptance: with the real search state machine behind the
+// panel, a stale generation's hits must never render or navigate while a
+// replacement query is pending.
+describe('SearchPanel stale-generation integration (issue #1656)', () => {
+  const mockOnClose = vi.fn();
+  const mockOnNavigate = vi.fn();
+  const mockT = vi.fn((key: string) => key);
+  const mockUseReaderSearch = useReaderSearchHook.useReaderSearch as unknown as ReturnType<
+    typeof vi.fn
+  >;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('stale results never render or navigate while the replacement query is pending', async () => {
+    const realModule = await vi.importActual<typeof useReaderSearchHook>(
+      '../../hooks/useReaderSearch',
+    );
+    mockUseReaderSearch.mockImplementation(realModule.useReaderSearch);
+
+    const resolvers: Array<() => void> = [];
+    const section = {
+      load: vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            resolvers.push(resolve);
+          }),
+      ),
+      find: (q: string) => [{ cfi: `hit-${q}`, excerpt: `passage ${q}` }],
+      unload: vi.fn(),
+      href: 'chapter1.xhtml',
+    };
+    const deferredBook = {
+      sections: new Map([[section.href, section]]),
+      load: vi.fn(),
+      navigation: { toc: [{ label: 'Chapter 1', href: 'chapter1.xhtml' }] },
+    } as unknown as Book;
+
+    render(
+      <SearchPanel
+        isOpen
+        book={deferredBook}
+        onClose={mockOnClose}
+        onNavigate={mockOnNavigate}
+        t={mockT}
+      />,
+    );
+
+    const input = screen.getByRole('searchbox');
+
+    vi.useFakeTimers();
+    // Generation A: debounce fires, its worker awaits the deferred load.
+    fireEvent.change(input, { target: { value: 'alice' } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(section.load).toHaveBeenCalledTimes(1);
+
+    // Replace the query: B opens a new generation, A becomes stale.
+    fireEvent.change(input, { target: { value: 'bob' } });
+    await act(async () => {
+      for (const resolve of resolvers.splice(0)) resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // A settled without publishing: no result buttons exist to navigate.
+    expect(screen.queryByRole('button', { name: /searchResultLabel/ })).toBeNull();
+    expect(mockOnNavigate).not.toHaveBeenCalled();
+    expect(section.unload).toHaveBeenCalled();
+
+    // B's debounce fires and awaits a fresh load; releasing it publishes
+    // only B's own hit.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    await act(async () => {
+      for (const resolve of resolvers.splice(0)) resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    vi.useRealTimers();
+
+    const bobButton = await screen.findByRole('button', { name: /searchResultLabel/ });
+    fireEvent.click(bobButton);
+    expect(mockOnNavigate).toHaveBeenCalledTimes(1);
+    expect(mockOnNavigate).toHaveBeenCalledWith('hit-bob');
   });
 });

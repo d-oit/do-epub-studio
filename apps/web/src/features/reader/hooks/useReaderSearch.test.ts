@@ -390,3 +390,210 @@ describe('mixed-script reader search (issue #1491)', () => {
     expect(parts.map((p) => p.text).join('')).toBe(excerpt);
   });
 });
+
+// Issue #1656: reset paths (clear, shorten, detach) used to return without
+// advancing the search generation, and an empty spine returned from inside
+// the debounce callback without settling — leaving isSearching stuck true
+// and letting an in-flight section load publish stale CFIs after a reset.
+describe('generation invalidation on reset paths (issue #1656)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  /** A one-section book whose `load` is held until every release fires. */
+  function makeDeferredBook() {
+    const resolvers: Array<() => void> = [];
+    const section: MockSection = {
+      load: vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            resolvers.push(resolve);
+          }),
+      ),
+      find: (q: string) => [{ cfi: `hit-${q}`, excerpt: `excerpt for ${q}` }],
+      unload: vi.fn(),
+      href: 'chapter1.xhtml',
+    };
+    const book = {
+      sections: new Map([[section.href, section]]),
+      load: vi.fn(),
+      navigation: { toc: [{ label: 'Chapter 1', href: 'chapter1.xhtml' }] },
+    } as unknown as Book;
+    return {
+      book,
+      section,
+      releaseAll: () => {
+        for (const resolve of resolvers.splice(0)) resolve();
+      },
+    };
+  }
+
+  it('settles an empty spine after the debounce and searches a valid book later', async () => {
+    vi.useFakeTimers();
+    const emptyBook = {
+      sections: new Map(),
+      load: vi.fn(),
+      navigation: { toc: [] },
+    } as unknown as Book;
+    const { result, rerender } = renderHook(
+      ({ book, q }: { book: Book | null; q: string }) => useReaderSearch(book, q),
+      { initialProps: { book: emptyBook, q: 'alice' } },
+    );
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+
+    // Settled — not stuck busy. Unavailable content is an error state,
+    // distinguishable from a successful zero-hit search.
+    expect(result.current.isSearching).toBe(false);
+    expect(result.current.results).toEqual([]);
+    expect(result.current.error).toBe('Search is unavailable for this book');
+
+    // A later valid book searches cleanly and clears the error.
+    const validBook = makeMockBook({
+      findResult: (q) => (q === 'alice' ? [{ cfi: 'cfi1', excerpt: 'alice here' }] : []),
+    });
+    await act(async () => {
+      rerender({ book: validBook, q: 'alice' });
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    vi.useRealTimers();
+    await waitFor(() => expect(result.current.results.length).toBe(1), { timeout: 5000 });
+    expect(result.current.error).toBeNull();
+    expect(result.current.isSearching).toBe(false);
+  });
+
+  it('discards an in-flight section load when the query is cleared', async () => {
+    vi.useFakeTimers();
+    const { book, section, releaseAll } = makeDeferredBook();
+    const { result, rerender } = renderHook(
+      ({ book, q }: { book: Book | null; q: string }) => useReaderSearch(book, q),
+      { initialProps: { book, q: 'alice' } },
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(result.current.isSearching).toBe(true);
+
+    // Clear the query while the section load is still pending.
+    await act(async () => {
+      rerender({ book, q: '' });
+      await Promise.resolve();
+    });
+    expect(result.current.results).toEqual([]);
+    expect(result.current.isSearching).toBe(false);
+    expect(result.current.error).toBeNull();
+
+    // The stale generation must publish nothing after its load resolves.
+    await act(async () => {
+      releaseAll();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.results).toEqual([]);
+    expect(result.current.isSearching).toBe(false);
+    expect(section.unload).toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('discards an in-flight section load when the book detaches', async () => {
+    vi.useFakeTimers();
+    const { book, releaseAll } = makeDeferredBook();
+    // Annotated so renderHook's Props include `null` — inference from the
+    // bare `book` variable alone narrows rerender() to `Book`.
+    const initialProps: { book: Book | null; q: string } = { book, q: 'alice' };
+    const { result, rerender } = renderHook(
+      ({ book, q }: { book: Book | null; q: string }) => useReaderSearch(book, q),
+      { initialProps },
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+
+    await act(async () => {
+      rerender({ book: null, q: 'alice' });
+      await Promise.resolve();
+    });
+    expect(result.current.results).toEqual([]);
+    expect(result.current.isSearching).toBe(false);
+
+    await act(async () => {
+      releaseAll();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.results).toEqual([]);
+    expect(result.current.error).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('a reset generation cannot end the next search or overwrite its hits', async () => {
+    vi.useFakeTimers();
+    const { book, releaseAll } = makeDeferredBook();
+    const { result, rerender } = renderHook(
+      ({ book, q }: { book: Book | null; q: string }) => useReaderSearch(book, q),
+      { initialProps: { book, q: 'alice' } },
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(result.current.isSearching).toBe(true);
+
+    // Reset through the cleared-query path, then start B.
+    await act(async () => {
+      rerender({ book, q: '' });
+      await Promise.resolve();
+    });
+    await act(async () => {
+      rerender({ book, q: 'bob' });
+      await Promise.resolve();
+    });
+    expect(result.current.isSearching).toBe(true);
+
+    // A settles while B's debounce is still pending: A must not end B's
+    // busy state, and A's results must not appear.
+    await act(async () => {
+      releaseAll();
+      await Promise.resolve();
+    });
+    expect(result.current.isSearching).toBe(true);
+    expect(result.current.results).toEqual([]);
+
+    // B's debounce fires and its worker awaits a fresh section load.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    await act(async () => {
+      releaseAll();
+      await Promise.resolve();
+    });
+    vi.useRealTimers();
+    await waitFor(() => expect(result.current.isSearching).toBe(false), { timeout: 5000 });
+    expect(result.current.results.map((r) => r.cfi)).toEqual(['hit-bob']);
+  });
+
+  it('unmount mid-flight publishes nothing and still unloads the section', async () => {
+    vi.useFakeTimers();
+    const { book, section, releaseAll } = makeDeferredBook();
+    const { unmount } = renderHook(
+      ({ book, q }: { book: Book | null; q: string }) => useReaderSearch(book, q),
+      { initialProps: { book, q: 'alice' } },
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+
+    unmount();
+    await act(async () => {
+      releaseAll();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(section.unload).toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+});

@@ -14,7 +14,7 @@
 
 ## Reader and library
 
-- [ ] [#1656](https://github.com/d-oit/do-epub-studio/issues/1656) — Invalidate pending section loads on reset and settle an empty spine. Use deferred loads to prove stale hits cannot return or end the next search.
+- [x] [#1656](https://github.com/d-oit/do-epub-studio/issues/1656) — Invalidate pending section loads on reset and settle an empty spine. Use deferred loads to prove stale hits cannot return or end the next search. (Fixed and merged: every dependency transition advances the generation; the empty spine settles as a localized "unavailable" error; five permanent hook tests and a panel integration test pin the behavior — see the issue.)
 - [ ] [#1657](https://github.com/d-oit/do-epub-studio/issues/1657) — Reproduce wrapped result overlap at narrow widths. Test keyboard and pointer navigation to a known chapter passage in a generated EPUB, including the final result.
 - [ ] [#1662](https://github.com/d-oit/do-epub-studio/issues/1662) — After #1656 and #1657, continue past hit 50 in reading order. Test reverse load order, a single chapter with 51 matches and a query change between pages.
 - [ ] [#1658](https://github.com/d-oit/do-epub-studio/issues/1658) — Independently surface recent unfinished books before pagination. Check an older read among 50 newer titles, account isolation, grant expiry and stable page boundaries.
@@ -33,11 +33,11 @@ in parallel with either fix. Run the index regression against the cleaned index.
 Each row links to its acceptance checklist. Record the tested revision and
 result in the issue before updating this plan and the index together.
 
-- [ ] [#1649](https://github.com/d-oit/do-epub-studio/issues/1649) — Dependabot readiness. Require successful checks on the reviewed head. Simulate stale results and owner blocks, verify label cleanup and preserve manual merge.
-- [ ] [#1647](https://github.com/d-oit/do-epub-studio/issues/1647) — Harness selection. Compare automatic paths with explicit paths in a temporary Git repository. Include cross-profile renames and failed status probes.
+- [x] [#1649](https://github.com/d-oit/do-epub-studio/issues/1649) — Dependabot readiness. (Merged via PR #1655; fixture-driven suite covers stale results and owner blocks.) Require successful checks on the reviewed head. Simulate stale results and owner blocks, verify label cleanup and preserve manual merge.
+- [x] [#1647](https://github.com/d-oit/do-epub-studio/issues/1647) — Harness selection. (Merged via PR #1655; NUL-delimited parsing plus hard failure on status-probe errors.) Compare automatic paths with explicit paths in a temporary Git repository. Include cross-profile renames and failed status probes.
 - [ ] [#1650](https://github.com/d-oit/do-epub-studio/issues/1650) — Record an NVDA or VoiceOver journey in the [manual record](../docs/accessibility-manual-test-record.md). Reconcile [GOAP-1017](1017-goap-open-github-issues-1414-1419.md) against the observed results.
-- [ ] [#1652](https://github.com/d-oit/do-epub-studio/issues/1652) — Attach a live Render run to [GOAP-314](314-goap-render-demo-login.md) covering API responses, login and readable EPUB content.
-- [ ] [#1651](https://github.com/d-oit/do-epub-studio/issues/1651) — Reject repeated GOAP paths in the index. Test identical and conflicting rows while allowing distinct ADR and GOAP files to share a number.
+- [x] [#1652](https://github.com/d-oit/do-epub-studio/issues/1652) — Attach a live Render run (closed with the dispatched-run receipt; remediation evidence in GOAP-314) to [GOAP-314](314-goap-render-demo-login.md) covering API responses, login and readable EPUB content.
+- [x] [#1651](https://github.com/d-oit/do-epub-studio/issues/1651) — Reject repeated GOAP paths (merged via PR #1655, plus the H1 fallback for misnamed records) in the index. Test identical and conflicting rows while allowing distinct ADR and GOAP files to share a number.
 - [ ] [#1653](https://github.com/d-oit/do-epub-studio/issues/1653) — Extract formatting, sync outcomes and annotation navigation in separate changes. Recheck the LOC warnings and preserve the behavior below.
 
 ## Merged recommendations

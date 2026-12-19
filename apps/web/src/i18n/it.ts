@@ -65,6 +65,7 @@ export const it: Record<TranslationKeys, TranslationValue> = {
   'reader.searchPlaceholder': 'Cerca nel libro…',
   'reader.clearSearch': 'Cancella ricerca',
   'reader.searchNoResults': 'Nessun risultato',
+  'reader.searchUnavailable': 'Ricerca non disponibile per questo libro',
   'reader.searchMatches': '{n} risultati',
   'reader.searchResultLabel': 'Risultato della ricerca {index}: {chapter}',
   'session.expiringWarning': 'La tua sessione sta per scadere. Salvataggio…',

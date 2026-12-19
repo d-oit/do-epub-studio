@@ -64,6 +64,7 @@ export const ru: Record<TranslationKeys, TranslationValue> = {
   'reader.searchPlaceholder': 'Поиск по книге…',
   'reader.clearSearch': 'Очистить поиск',
   'reader.searchNoResults': 'Нет совпадений',
+  'reader.searchUnavailable': 'Поиск недоступен для этой книги',
   'reader.searchMatches': '{n} совпадений',
   'reader.searchResultLabel': 'Результат поиска {index}: {chapter}',
   'session.expiringWarning': 'Ваша сессия скоро истечёт. Сохранение…',
