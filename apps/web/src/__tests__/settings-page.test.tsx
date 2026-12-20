@@ -8,6 +8,7 @@ import { useAuthStore } from '../stores/auth';
 import {
   READING_ACTIVITY_CONSENT_STORAGE_KEY,
   getReadingActivityConsent,
+  setReadingActivityConsent,
 } from '../lib/reading-activity-consent';
 import { TELEMETRY_CONSENT_STORAGE_KEY } from '../lib/telemetry-consent';
 
@@ -22,6 +23,15 @@ vi.mock('../components/StorageQuota', () => ({
 vi.mock('../components/LocaleSwitcher', () => ({
   LocaleSwitcher: () => <div data-testid="locale-switcher" />,
 }));
+
+const mockDeleteLocalReadingInsights = vi.fn().mockResolvedValue(undefined);
+vi.mock('../lib/offline/db', () => ({
+  closeDb: vi.fn(),
+  deleteLocalReadingInsights: () => mockDeleteLocalReadingInsights(),
+}));
+
+const { apiRequest } = vi.hoisted(() => ({ apiRequest: vi.fn() }));
+vi.mock('../lib/api', () => ({ apiRequest }));
 
 function renderSettings() {
   return render(
@@ -171,6 +181,38 @@ describe('SettingsPage', () => {
 
     await userEvent.click(checkbox);
     expect(getReadingActivityConsent()).toBe('denied');
+  });
+
+  it('withdraws consent before the server erase and keeps local data on failure', async () => {
+    useAuthStore.setState({ sessionToken: 'tok-erase' });
+    setReadingActivityConsent('granted');
+    // The server request sees the consent already withdrawn; it then fails.
+    apiRequest.mockImplementation(() => {
+      expect(getReadingActivityConsent()).toBe('denied');
+      return Promise.reject(new Error('server unavailable'));
+    });
+    renderSettings();
+
+    expect(screen.getByLabelText('settings.privacy.readingActivityConsent')).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'settings.privacy.erase' }));
+
+    expect(apiRequest).toHaveBeenCalledTimes(1);
+    expect(getReadingActivityConsent()).toBe('denied');
+    expect(screen.getByLabelText('settings.privacy.readingActivityConsent')).not.toBeChecked();
+    expect(mockDeleteLocalReadingInsights).not.toHaveBeenCalled();
+  });
+
+  it('clears local insights and reports success after a successful erase', async () => {
+    useAuthStore.setState({ sessionToken: 'tok-erase' });
+    apiRequest.mockResolvedValue({ deleted: 2 });
+    renderSettings();
+
+    await userEvent.click(screen.getByRole('button', { name: 'settings.privacy.erase' }));
+
+    expect(mockDeleteLocalReadingInsights).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('settings.privacy.eraseDone')).toBeInTheDocument();
+    expect(getReadingActivityConsent()).toBe('denied');
+    expect(screen.getByLabelText('settings.privacy.readingActivityConsent')).not.toBeChecked();
   });
 
   it('reading activity and diagnostics consent are independent', () => {
