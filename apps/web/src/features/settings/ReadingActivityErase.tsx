@@ -17,9 +17,11 @@ interface ReadingActivityEraseProps {
 
 /**
  * Erase synced reading activity (server rows) together with its local copies.
- * Irreversible: the server rows are deleted for the signed-in reader, then the
- * device store and queued uploads are cleared so nothing re-uploads them. The
- * consent choice is withdrawn first; it can be granted again in Settings.
+ * Irreversible: the consent choice is withdrawn first (so nothing uploads
+ * while the erase runs and the UI reflects it even if the request fails), then
+ * the server rows are deleted for the signed-in reader, then the device store
+ * and queued uploads are cleared so nothing re-uploads them. Consent can be
+ * granted again in Settings.
  */
 export function ReadingActivityErase({ onErased }: ReadingActivityEraseProps) {
   const { t } = useTranslation();
@@ -29,14 +31,14 @@ export function ReadingActivityErase({ onErased }: ReadingActivityEraseProps) {
   const erase = async () => {
     if (!sessionToken || state.status === 'busy') return;
     setState({ status: 'busy' });
+    setReadingActivityConsent('denied');
+    onErased?.();
     try {
       const result = await apiRequest<{ deleted: number }>('/api/books/insights/sync', {
         method: 'DELETE',
         token: sessionToken,
         body: JSON.stringify({ confirm: true }),
       });
-      setReadingActivityConsent('denied');
-      onErased?.();
       closeDb();
       await deleteLocalReadingInsights();
       setState({ status: 'done', deleted: result.deleted });
