@@ -21,6 +21,20 @@ const mockUseReaderSearch = useReaderSearchHook.useReaderSearch as unknown as Re
   typeof vi.fn
 >;
 
+/** Full hook return shape so panel destructuring never sees undefined. */
+function mockSearchState(overrides: Record<string, unknown> = {}) {
+  return {
+    results: [],
+    isSearching: false,
+    error: null,
+    hasMore: false,
+    incomplete: false,
+    pageOffset: 0,
+    loadMore: vi.fn(),
+    ...overrides,
+  };
+}
+
 describe('SearchPanel', () => {
   const mockOnClose = vi.fn();
   const mockOnNavigate = vi.fn();
@@ -36,7 +50,7 @@ describe('SearchPanel', () => {
   });
 
   it('renders input + zero results on empty query', () => {
-    mockUseReaderSearch.mockReturnValue({ results: [], isSearching: false, error: null });
+    mockUseReaderSearch.mockReturnValue(mockSearchState({ results: [] }));
 
     render(
       <SearchPanel
@@ -61,7 +75,7 @@ describe('SearchPanel', () => {
         chapterTitle: 'Chapter 1',
       },
     ];
-    mockUseReaderSearch.mockReturnValue({ results: mockResults, isSearching: false, error: null });
+    mockUseReaderSearch.mockReturnValue(mockSearchState({ results: mockResults }));
 
     render(
       <SearchPanel
@@ -90,7 +104,7 @@ describe('SearchPanel', () => {
         chapterTitle: 'Chapter 1',
       },
     ];
-    mockUseReaderSearch.mockReturnValue({ results: mockResults, isSearching: false, error: null });
+    mockUseReaderSearch.mockReturnValue(mockSearchState({ results: mockResults }));
 
     render(
       <SearchPanel
@@ -126,7 +140,7 @@ describe('SearchPanel', () => {
         chapterTitle: 'Chapter 2',
       },
     ];
-    mockUseReaderSearch.mockReturnValue({ results: mockResults, isSearching: false, error: null });
+    mockUseReaderSearch.mockReturnValue(mockSearchState({ results: mockResults }));
 
     render(
       <SearchPanel
@@ -146,7 +160,7 @@ describe('SearchPanel', () => {
   });
 
   it('shows no results message when query has no matches', () => {
-    mockUseReaderSearch.mockReturnValue({ results: [], isSearching: false, error: null });
+    mockUseReaderSearch.mockReturnValue(mockSearchState({ results: [] }));
 
     render(
       <SearchPanel
@@ -165,7 +179,7 @@ describe('SearchPanel', () => {
   });
 
   it('shows error message when error is set', () => {
-    mockUseReaderSearch.mockReturnValue({ results: [], isSearching: false, error: 'Boom' });
+    mockUseReaderSearch.mockReturnValue(mockSearchState({ results: [], error: 'Boom' }));
     render(
       <SearchPanel
         isOpen
@@ -181,7 +195,7 @@ describe('SearchPanel', () => {
   });
 
   it('calls onClose when close button is clicked', () => {
-    mockUseReaderSearch.mockReturnValue({ results: [], isSearching: false, error: null });
+    mockUseReaderSearch.mockReturnValue(mockSearchState({ results: [] }));
     render(
       <SearchPanel
         isOpen
@@ -196,7 +210,7 @@ describe('SearchPanel', () => {
   });
 
   it('calls onClose on Escape key press when open', () => {
-    mockUseReaderSearch.mockReturnValue({ results: [], isSearching: false, error: null });
+    mockUseReaderSearch.mockReturnValue(mockSearchState({ results: [] }));
     render(
       <SearchPanel
         isOpen
@@ -211,7 +225,7 @@ describe('SearchPanel', () => {
   });
 
   it('renders clear button with title attribute when query is present and restores focus on clear', () => {
-    mockUseReaderSearch.mockReturnValue({ results: [], isSearching: false, error: null });
+    mockUseReaderSearch.mockReturnValue(mockSearchState({ results: [] }));
 
     render(
       <SearchPanel
@@ -238,7 +252,7 @@ describe('SearchPanel', () => {
   });
 
   it('clears query when Escape is pressed on search input with text without closing panel', () => {
-    mockUseReaderSearch.mockReturnValue({ results: [], isSearching: false, error: null });
+    mockUseReaderSearch.mockReturnValue(mockSearchState({ results: [] }));
 
     render(
       <SearchPanel
@@ -259,7 +273,7 @@ describe('SearchPanel', () => {
   });
 
   it('does not render when isOpen is false', () => {
-    mockUseReaderSearch.mockReturnValue({ results: [], isSearching: false, error: null });
+    mockUseReaderSearch.mockReturnValue(mockSearchState({ results: [] }));
     render(
       <SearchPanel
         isOpen={false}
@@ -272,25 +286,24 @@ describe('SearchPanel', () => {
     expect(screen.queryByRole('search')).not.toBeInTheDocument();
   });
 
-  describe('virtualization', () => {
+  describe('result list flow (issue #1657)', () => {
     function typeQuery(container: HTMLElement) {
       const input = container.querySelector('input[type="search"]') as HTMLInputElement;
       fireEvent.change(input, { target: { value: 'test' } });
     }
 
-    it('renders only visible results with buffer', () => {
-      const totalResults = 100;
-      const mockResults = Array.from({ length: totalResults }, (_, i) => ({
+    function makeResults(total: number) {
+      return Array.from({ length: total }, (_, i) => ({
         cfi: `cfi${i}`,
         cfiRange: `cfi${i}`,
         excerpt: `result ${i} excerpt`,
         chapterTitle: `Chapter ${i}`,
       }));
-      mockUseReaderSearch.mockReturnValue({
-        results: mockResults,
-        isSearching: false,
-        error: null,
-      });
+    }
+
+    it('renders every result of the bounded page in normal list flow', () => {
+      const mockResults = makeResults(50);
+      mockUseReaderSearch.mockReturnValue(mockSearchState({ results: mockResults }));
 
       const { container } = render(
         <SearchPanel
@@ -304,26 +317,18 @@ describe('SearchPanel', () => {
 
       typeQuery(container);
 
-      const resultButtons = container.querySelectorAll('button[type="button"][class*="text-left"]');
-      expect(resultButtons.length).toBeLessThan(totalResults);
-      expect(resultButtons.length).toBeGreaterThan(0);
+      // No absolute positioning: every hit of the page is in the DOM.
+      const items = container.querySelectorAll('ul li');
+      expect(items).toHaveLength(50);
+      const styled = container.querySelectorAll('li[style*="absolute"]');
+      expect(styled).toHaveLength(0);
     });
 
-    it('maintains scroll position when navigating results', () => {
-      const totalResults = 50;
-      const mockResults = Array.from({ length: totalResults }, (_, i) => ({
-        cfi: `cfi${i}`,
-        cfiRange: `cfi${i}`,
-        excerpt: `result ${i} excerpt`,
-        chapterTitle: `Chapter ${i}`,
-      }));
-      mockUseReaderSearch.mockReturnValue({
-        results: mockResults,
-        isSearching: false,
-        error: null,
-      });
+    it('resets scroll on a new search even when the result count is unchanged', () => {
+      const mockResults = makeResults(10);
+      mockUseReaderSearch.mockReturnValue(mockSearchState({ results: mockResults }));
 
-      const { container } = render(
+      const { container, rerender } = render(
         <SearchPanel
           isOpen
           book={mockBook}
@@ -334,29 +339,62 @@ describe('SearchPanel', () => {
       );
 
       typeQuery(container);
+      const scroller = container.querySelector('.overflow-y-auto') as HTMLDivElement;
+      expect(scroller).toBeInTheDocument();
+      scroller.scrollTop = 500;
 
-      const scrollContainer = container.querySelector('.overflow-y-auto');
-      expect(scrollContainer).toBeInTheDocument();
+      // A replacement query with an equal-sized result set must scroll back
+      // to the first hit.
+      const input = container.querySelector('input[type="search"]') as HTMLInputElement;
+      fireEvent.change(input, { target: { value: 'other' } });
+      rerender(
+        <SearchPanel
+          isOpen
+          book={mockBook}
+          onClose={mockOnClose}
+          onNavigate={mockOnNavigate}
+          t={mockT}
+        />,
+      );
+      expect(scroller.scrollTop).toBe(0);
+    });
+  });
 
-      const resultButtons = container.querySelectorAll('button[type="button"][class*="text-left"]');
-      expect(resultButtons.length).toBeGreaterThan(0);
+  describe('continuation paging (issue #1662)', () => {
+    function makeResults(total: number, prefix = 'cfi') {
+      return Array.from({ length: total }, (_, i) => ({
+        cfi: `${prefix}${i}`,
+        cfiRange: `${prefix}${i}`,
+        excerpt: `result ${i} excerpt`,
+        chapterTitle: `Chapter ${i}`,
+      }));
+    }
+
+    it('shows the first-page wording and a load-more action when more is unknown', () => {
+      mockUseReaderSearch.mockReturnValue(
+        mockSearchState({ results: makeResults(50), hasMore: true }),
+      );
+      render(
+        <SearchPanel
+          isOpen
+          book={mockBook}
+          onClose={mockOnClose}
+          onNavigate={mockOnNavigate}
+          t={mockT}
+        />,
+      );
+      const input = screen.getByRole('searchbox');
+      fireEvent.change(input, { target: { value: 'test' } });
+
+      expect(screen.getByText('reader.searchMatchesFirstPage')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'reader.searchLoadMore' })).toBeInTheDocument();
     });
 
-    it('renders result container with correct total height', () => {
-      const totalResults = 10;
-      const mockResults = Array.from({ length: totalResults }, (_, i) => ({
-        cfi: `cfi${i}`,
-        cfiRange: `cfi${i}`,
-        excerpt: `result ${i} excerpt`,
-        chapterTitle: `Chapter ${i}`,
-      }));
-      mockUseReaderSearch.mockReturnValue({
-        results: mockResults,
-        isSearching: false,
-        error: null,
-      });
-
-      const { container } = render(
+    it('shows an exact total and no load-more action when the spine is exhausted', () => {
+      mockUseReaderSearch.mockReturnValue(
+        mockSearchState({ results: makeResults(50), hasMore: false }),
+      );
+      render(
         <SearchPanel
           isOpen
           book={mockBook}
@@ -365,12 +403,78 @@ describe('SearchPanel', () => {
           t={mockT}
         />,
       );
+      const input = screen.getByRole('searchbox');
+      fireEvent.change(input, { target: { value: 'test' } });
 
-      typeQuery(container);
+      expect(screen.getByText('reader.searchMatches')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'reader.searchLoadMore' }),
+      ).not.toBeInTheDocument();
+    });
 
-      const resultButtons = container.querySelectorAll('button[type="button"][class*="text-left"]');
-      expect(resultButtons.length).toBeLessThanOrEqual(totalResults);
-      expect(resultButtons.length).toBeGreaterThan(0);
+    it('numbers later pages with the page offset and shows the range wording', () => {
+      mockUseReaderSearch.mockReturnValue(
+        mockSearchState({ results: makeResults(2, 'p2-'), hasMore: true, pageOffset: 50 }),
+      );
+      render(
+        <SearchPanel
+          isOpen
+          book={mockBook}
+          onClose={mockOnClose}
+          onNavigate={mockOnNavigate}
+          t={mockT}
+        />,
+      );
+      const input = screen.getByRole('searchbox');
+      fireEvent.change(input, { target: { value: 'test' } });
+
+      expect(screen.getByText('reader.searchMatchesRange')).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Search result 51: Chapter 0' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Search result 52: Chapter 1' }),
+      ).toBeInTheDocument();
+    });
+
+    it('invokes loadMore from the continuation action', () => {
+      const loadMore = vi.fn();
+      mockUseReaderSearch.mockReturnValue(
+        mockSearchState({ results: makeResults(50), hasMore: true, loadMore }),
+      );
+      render(
+        <SearchPanel
+          isOpen
+          book={mockBook}
+          onClose={mockOnClose}
+          onNavigate={mockOnNavigate}
+          t={mockT}
+        />,
+      );
+      const input = screen.getByRole('searchbox');
+      fireEvent.change(input, { target: { value: 'test' } });
+
+      fireEvent.click(screen.getByRole('button', { name: 'reader.searchLoadMore' }));
+      expect(loadMore).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the incomplete note when sections were skipped', () => {
+      mockUseReaderSearch.mockReturnValue(
+        mockSearchState({ results: makeResults(3), incomplete: true }),
+      );
+      render(
+        <SearchPanel
+          isOpen
+          book={mockBook}
+          onClose={mockOnClose}
+          onNavigate={mockOnNavigate}
+          t={mockT}
+        />,
+      );
+      const input = screen.getByRole('searchbox');
+      fireEvent.change(input, { target: { value: 'test' } });
+
+      expect(screen.getByText('reader.searchIncomplete')).toBeInTheDocument();
     });
   });
 });
