@@ -5,9 +5,13 @@ import { formatDateTime as formatDateTimeForLocale } from '../../lib/i18n-format
 import { apiRequest } from '../../lib/api';
 import { useAuthStore } from '../../stores/auth';
 import { signOutAdmin } from './admin-sign-out';
-import { Button, Input } from '../../components/ui';
+import { Button, Input, Modal } from '../../components/ui';
 import { Breadcrumb } from '../../components/navigation';
 import { MfaSection } from './MfaSection';
+import { useAdminStepUp } from './step-up';
+
+/** Must match `ACCOUNT_DELETION_CONFIRMATION` in the shared schema package. */
+const DELETION_CONFIRMATION = 'delete my account';
 
 interface AdminSession {
   id: string;
@@ -55,6 +59,14 @@ export function AccountSettingsPage() {
   const [isLoggingOutAll, setIsLoggingOutAll] = useState(false);
   const [logoutAllError, setLogoutAllError] = useState<string | null>(null);
   const [logoutAllInfo, setLogoutAllInfo] = useState<string | null>(null);
+
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteConfirmation, setDeleteConfirmation] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const stepUp = useAdminStepUp();
 
   const token = sessionToken ?? undefined;
 
@@ -111,6 +123,29 @@ export function AccountSettingsPage() {
       setLogoutAllError(t('admin.sessions.logoutAllFailed'));
     } finally {
       setIsLoggingOutAll(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      await stepUp.execute((stepUpToken) =>
+        apiRequest('/api/admin/account/delete', {
+          method: 'POST',
+          token: stepUpToken,
+          body: JSON.stringify({
+            currentPassword: deletePassword,
+            confirmation: deleteConfirmation,
+          }),
+        }),
+      );
+      useAuthStore.getState().logout('manual');
+      void navigate(ADMIN_ROUTES.adminLogin);
+    } catch {
+      setDeleteError(t('admin.account.deleteFailed'));
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -296,7 +331,95 @@ export function AccountSettingsPage() {
 
         {/* Security / MFA (ADR-234 items 5+6) */}
         <MfaSection />
+
+        {/* Danger zone: irreversible erasure (GDPR Art. 17) */}
+        <section className="rounded-sm border border-accent-error/40 bg-surface p-6 shadow-page">
+          <h2 className="mb-2 font-display text-lg leading-snug text-foreground">
+            {t('admin.account.dangerZone')}
+          </h2>
+          <p className="mb-4 text-sm text-foreground-muted">
+            {t('admin.account.deleteDescription')}
+          </p>
+          <Button
+            variant="danger"
+            onClick={() => {
+              setDeletePassword('');
+              setDeleteConfirmation('');
+              setDeleteError(null);
+              setIsDeleteOpen(true);
+            }}
+          >
+            {t('admin.account.deleteAccount')}
+          </Button>
+        </section>
       </div>
+
+      <Modal
+        isOpen={isDeleteOpen}
+        onClose={() => {
+          setIsDeleteOpen(false);
+        }}
+        title={t('admin.account.deleteAccount')}
+        description={t('admin.account.deleteDescription')}
+        footer={
+          <div className="flex justify-end space-x-3">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setIsDeleteOpen(false);
+              }}
+              disabled={isDeleting}
+            >
+              {t('admin.stepUp.cancel')}
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                void handleDeleteAccount();
+              }}
+              isLoading={isDeleting}
+              loadingLabel={t('admin.account.deleting')}
+              disabled={deleteConfirmation !== DELETION_CONFIRMATION}
+            >
+              {t('admin.account.deleteAccount')}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          {deleteError && (
+            <p role="alert" className="text-sm text-accent-error">
+              {deleteError}
+            </p>
+          )}
+          <Input
+            id="delete-password"
+            type="password"
+            label={t('admin.account.currentPassword')}
+            value={deletePassword}
+            onChange={(e) => {
+              setDeletePassword(e.target.value);
+            }}
+            autoComplete="current-password"
+            required
+          />
+          <Input
+            id="delete-confirmation"
+            type="text"
+            label={t('admin.account.deleteConfirmationLabel')}
+            value={deleteConfirmation}
+            onChange={(e) => {
+              setDeleteConfirmation(e.target.value);
+            }}
+            required
+          />
+          <p className="text-xs text-foreground-muted">
+            {t('admin.account.deleteConfirmationHint')}
+          </p>
+        </div>
+      </Modal>
+
+      {stepUp.modal}
 
       <div className="mt-8">
         <Button

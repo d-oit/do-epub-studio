@@ -196,6 +196,14 @@ export const readerRoutes: ApiContractEntry[] = [
     response: ApiActionSuccessEnvelopeSchema,
   },
   {
+    path: '/api/books/insights/sync',
+    method: 'DELETE',
+    auth: 'reader',
+    statusCodes: [200, 400],
+    request: { body: z.object({ confirm: z.literal(true) }) },
+    response: ApiActionSuccessEnvelopeSchema,
+  },
+  {
     path: '/api/books/:bookId/annotation-interchange',
     method: 'GET',
     auth: 'reader',

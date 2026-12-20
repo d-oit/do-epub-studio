@@ -15,6 +15,7 @@ import {
   type SyncResult,
 } from './progress-conflict';
 import { logClientEvent } from '../client-logger';
+import { getReadingActivityConsent } from '../reading-activity-consent';
 
 export interface ReadingInsightSyncPayload {
   bookId: string;
@@ -24,6 +25,10 @@ export interface ReadingInsightSyncPayload {
 
 export async function syncReadingInsight(item: SyncQueueItem): Promise<void> {
   const payload = item.payload as ReadingInsightSyncPayload;
+  // Same consent gate as the exit-path upload: a queued retry must not
+  // outlive a refusal (withdrawal). The caller checks consent before
+  // invoking this and keeps the item queued when it is not granted.
+  if (getReadingActivityConsent() !== 'granted') return;
   const token = requireSessionToken();
   // The insights route is authenticated (`readerAuth`), so the replay must
   // carry the session token and must inspect the response: a raw `api.post`
@@ -98,6 +103,9 @@ export async function syncItem(
     } else if (item.type === 'annotation') {
       annotationResult = await syncAnnotation(item);
     } else if (item.type === 'reading-insight') {
+      if (getReadingActivityConsent() !== 'granted') {
+        return { success: false, error: 'consent_withheld' };
+      }
       await syncReadingInsight(item);
     } else if (item.type === 'feedback') {
       await syncFeedback(item);

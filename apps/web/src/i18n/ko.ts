@@ -50,6 +50,28 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'login.heroBody':
     'EPUB을 업로드하고, 정성스러운 활자로 읽으며, 모든 주석을 동기화하세요 — 오프라인에서도.',
   'help.title': '도움말 및 사용 방법',
+  'legal.title': '법적 고지',
+  'legal.link.privacy': '개인정보',
+  'legal.link.imprint': '운영자 정보',
+  'legal.link.terms': '이용약관',
+  'legal.backToLogin': '로그인으로 돌아가기',
+  'legal.privacy.title': '개인정보 처리방침',
+  'legal.privacy.intro': '이 앱은 계정과 독서에 필요한 정보만 처리합니다:',
+  'legal.privacy.account': '계정 데이터: 이메일 주소와 관리자가 부여한 접근 권한.',
+  'legal.privacy.reading':
+    '독서 데이터: 진행률, 북마크, 하이라이트, 메모, 댓글은 계정에 저장되어 기기 간에 이어집니다. 일별 독서 활동(분과 페이지)은 설정에서 허용한 경우에만 전송됩니다.',
+  'legal.privacy.device':
+    '기기 내 데이터: 다운로드한 책과 캐시는 브라우저에 남아 있으며 삭제하거나 로그아웃하면 제거됩니다. 설정은 변경하거나 사이트 데이터를 지울 때까지 유지됩니다.',
+  'legal.privacy.telemetry':
+    '진단: 선택적 익명 오류 보고는 설정에서 허용한 경우에만 전송되며, 책 내용, 이메일, 세션 토큰은 절대 포함되지 않습니다.',
+  'legal.privacy.noSale': '귀하의 데이터는 판매되지 않으며 광고에 사용되지 않습니다.',
+  'legal.privacy.rights':
+    '설정에서 데이터를 확인·내보낼 수 있고 로컬 데이터는 거기서 삭제할 수 있습니다. 계정 데이터는 관리자 또는 아래 운영자에게 요청하면 삭제됩니다. 요청은 법정 기간 내에 처리됩니다.',
+  'legal.imprint.title': '운영자 정보',
+  'legal.imprint.operator': '이 서비스의 책임 운영자 (법인명, 주소, 등록 정보로 교체하세요).',
+  'legal.terms.title': '이용약관',
+  'legal.terms.body':
+    '읽거나 공유할 권리가 있는 콘텐츠에만 이 서비스를 사용하고, 서비스를 방해하거나 다른 사용자의 데이터에 접근하려 하지 마세요. 서비스는 있는 그대로 제공되며 운영자는 이를 변경하거나 중단할 수 있습니다. 관련 법률과 운영자의 약관이 우선합니다.',
   'help.intro':
     '{app}은 EPUB 리딩 및 편집 작업 공간입니다. 로그인하여 책을 읽거나, 저자나 관리자로서 책을 업로드하고 관리할 수 있습니다.',
   'help.demoTitle': '데모 사용해 보기',
@@ -620,6 +642,15 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'admin.account.passwordChangeFailed':
     '비밀번호를 업데이트할 수 없습니다. 현재 비밀번호를 확인하고 다시 시도하세요.',
   'admin.account.passwordChangeSuccess': '비밀번호가 성공적으로 업데이트되었습니다.',
+  'admin.account.dangerZone': '위험 구역',
+  'admin.account.deleteDescription':
+    '계정과 서버에 저장된 모든 데이터를 영구적으로 삭제합니다. 이 작업은 되돌릴 수 없습니다.',
+  'admin.account.deleteAccount': '계정 삭제',
+  'admin.account.deleting': '삭제 중...',
+  'admin.account.deleteFailed': '계정을 삭제하지 못했습니다. 비밀번호를 확인하고 다시 시도하세요.',
+  'admin.account.deleteConfirmationLabel': '확인을 위해 "delete my account"를 입력하세요',
+  'admin.account.deleteConfirmationHint':
+    '계정, 접근 권한, 노트, 읽기 데이터가 영구적으로 지워집니다.',
   'admin.sessions.title': '활성 세션',
   'admin.sessions.loadFailed': '활성 세션을 불러올 수 없습니다.',
   'admin.sessions.empty': '활성 세션이 없습니다.',
@@ -777,6 +808,21 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'settings.pageWidth.wide': '넓음',
   'settings.pageWidth.full': '전체',
   'settings.account': '계정',
+  'settings.privacy.title': '개인정보',
+  'settings.privacy.telemetryHint':
+    '선택적 진단 데이터는 오류를 찾고 수정하는 데 도움이 됩니다. 허용하지 않으면 아무것도 전송되지 않으며, 도서 내용, 이메일, 세션 토큰은 절대 포함되지 않습니다.',
+  'settings.privacy.telemetryConsent': '익명 진단 데이터 전송',
+  'settings.privacy.readingActivityHint':
+    '독서 활동(하루 분과 페이지)은 허용한 경우에만 계정에 저장됩니다. 로컬 진행률은 어느 경우든 이 기기에 남습니다.',
+  'settings.privacy.readingActivityConsent': '독서 활동을 계정과 동기화',
+  'settings.privacy.eraseHint':
+    '동기화된 독서 활동을 삭제하면 서버와 이 기기에 저장된 계정의 일별 분과 페이지 수가 삭제됩니다. 되돌릴 수 없습니다.',
+  'settings.privacy.erase': '동기화된 독서 활동 삭제',
+  'settings.privacy.erasing': '삭제 중…',
+  'settings.privacy.eraseDone': {
+    other: '저장된 {count}일을 삭제했습니다. 이제 독서 활동 동기화가 꺼져 있습니다.',
+  },
+  'settings.privacy.eraseFailed': '삭제하지 못했습니다.',
   'settings.adminBadge': '관리자 접근 활성화됨',
   'settings.install.title': '앱 설치',
   'settings.install.description':
@@ -1003,6 +1049,9 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'portability.unanchored': { other: '{count} unanchored' },
   'portability.bookSummary': '{new} new · {duplicate} dup · {conflict} conflict',
   'portability.nonMutating': 'This preview does not modify anything until you confirm.',
+  'portability.aiRestoreHint':
+    '이 보관 파일은 기기 내 AI가 켜진 상태로 내보내졌습니다. 여기서 동의하지 않으면 꺼진 상태로 유지됩니다. 켜도 아무것도 실행되지 않습니다.',
+  'portability.aiRestoreConsent': '이 보관 파일에서 기기 내 AI 켜기',
   'portability.cancel': 'Cancel',
   'portability.applying': 'Importing…',
   'portability.confirmImport': 'Confirm import',

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-16T19:40:22.935Z",
+  "generatedAt": "2026-12-19T17:21:12.522Z",
   "routes": [
     {
       "path": "/api/admin/account/mfa/passkey/:id",
@@ -138,6 +138,47 @@
       "requestSchemaShape": {
         "query": null,
         "body": null
+      },
+      "responseSchemaShape": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    {
+      "path": "/api/books/insights/sync",
+      "method": "DELETE",
+      "auth": "reader",
+      "statusCodes": [
+        200,
+        400
+      ],
+      "responseKind": "json",
+      "requestSchemaShape": {
+        "query": null,
+        "body": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "confirm": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": [
+            "confirm"
+          ],
+          "additionalProperties": false
+        }
       },
       "responseSchemaShape": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3787,6 +3828,52 @@
           },
           "required": [
             "token"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "responseSchemaShape": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    {
+      "path": "/api/admin/account/delete",
+      "method": "POST",
+      "auth": "admin-step-up",
+      "statusCodes": [
+        200
+      ],
+      "responseKind": "json",
+      "requestSchemaShape": {
+        "query": null,
+        "body": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "currentPassword": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "confirmation": {
+              "type": "string",
+              "const": "delete my account"
+            }
+          },
+          "required": [
+            "currentPassword",
+            "confirmation"
           ],
           "additionalProperties": false
         }

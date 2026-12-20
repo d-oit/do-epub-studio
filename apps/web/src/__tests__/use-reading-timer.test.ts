@@ -86,10 +86,13 @@ import { useReadingTimer } from '../features/reader/hooks/useReadingTimer';
 import { apiRequest } from '../lib/api';
 import { getReadingInsightsForBook } from '../lib/offline';
 import { computeInsightSummary, ReadingTimer } from '../lib/offline/reading-insights';
+import { setReadingActivityConsent } from '../lib/reading-activity-consent';
 describe('useReadingTimer', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockAuthState.sessionToken = 'tok-123';
+    // Reading activity is opt-in; these tests exercise the granted path.
+    setReadingActivityConsent('granted');
   });
 
   it('returns expected API shape', () => {
@@ -185,6 +188,25 @@ describe('useReadingTimer', () => {
 
   it('syncToServer returns early when no bookId', async () => {
     const { result } = renderHook(() => useReadingTimer(null));
+    await act(async () => {
+      await result.current.syncToServer();
+    });
+    expect(apiRequest).not.toHaveBeenCalled();
+  });
+
+  it('syncToServer does not upload without reading-activity consent', async () => {
+    setReadingActivityConsent('denied');
+    vi.mocked(getReadingInsightsForBook).mockResolvedValue([
+      {
+        bookId: 'book-1',
+        date: '2026-06-24',
+        activeMinutes: 5,
+        activePages: 2,
+        lastUpdated: 1,
+        dirty: true,
+      },
+    ]);
+    const { result } = renderHook(() => useReadingTimer('book-1'));
     await act(async () => {
       await result.current.syncToServer();
     });

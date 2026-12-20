@@ -1,4 +1,5 @@
 import { scrubLogEntry } from '@do-epub-studio/shared';
+import { getTelemetryConsent } from './telemetry-consent';
 
 export interface ClientLogEntry {
   level: 'debug' | 'info' | 'warn' | 'error';
@@ -38,8 +39,11 @@ let _dropCount = 0;
 
 function flushBuffer(): void {
   if (_buffer.length === 0) return;
+  // Consent gate: nothing is sent until the reader opts in (default off).
+  // Local console output is unaffected; the buffer is dropped like it is
+  // when no endpoint is configured.
   const endpoint = typeof import.meta !== 'undefined' && import.meta.env?.VITE_TELEMETRY_ENDPOINT;
-  if (!endpoint) {
+  if (!endpoint || getTelemetryConsent() !== 'granted') {
     _buffer.length = 0;
     return;
   }

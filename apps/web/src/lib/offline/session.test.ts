@@ -4,6 +4,7 @@ import { requireSessionToken } from './session';
 import { syncProgress } from './progress-conflict';
 import { syncReadingInsight } from './sync-item';
 import type { SyncQueueItem } from './db';
+import { setReadingActivityConsent } from '../reading-activity-consent';
 
 describe('requireSessionToken', () => {
   beforeEach(() => {
@@ -39,6 +40,8 @@ describe('offline replay authentication', () => {
     vi.clearAllMocks();
     vi.stubGlobal('fetch', fetchMock);
     useAuthStore.setState({ sessionToken: 'replay-token' });
+    // Reading-insight replay is gated on the separate reading-activity opt-in.
+    setReadingActivityConsent('granted');
   });
 
   function lastRequest(): { url: string; init: RequestInit } {
@@ -100,6 +103,14 @@ describe('offline replay authentication', () => {
     fetchMock.mockResolvedValue(new Response('', { status: 401 }));
 
     await expect(syncReadingInsight(insightItem('item-3', 'm3'))).rejects.toThrow(/status 401/);
+  });
+
+  it('refuses to replay a reading insight after consent is withdrawn', async () => {
+    setReadingActivityConsent('denied');
+
+    await syncReadingInsight(insightItem('item-6', 'm6'));
+
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('refuses to replay without a session', async () => {

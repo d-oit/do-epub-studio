@@ -4,6 +4,7 @@ import {
   makeEnv,
   makePassThroughContext,
   mockQueryAll,
+  mockQueryFirst,
   mockExecute,
   mockRequireAuth,
 } from './fixtures';
@@ -86,5 +87,48 @@ describe('insightsRouter', () => {
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- Hono Response.json() returns unknown
     const body = (await res.json()) as { ok: boolean };
     expect(body.ok).toBe(true);
+  });
+
+  it('DELETE /api/books/insights/sync erases only this reader rows on confirmation', async () => {
+    mockRequireAuth.mockResolvedValue(mockAuthContext);
+    vi.mocked(mockQueryFirst).mockResolvedValue({ total: 3 });
+    mockExecute.mockResolvedValue({ rows: [] });
+
+    const res = await app.fetch(
+      new Request('http://localhost/api/books/insights/sync', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer valid' },
+        body: JSON.stringify({ confirm: true }),
+      }),
+      env,
+      makePassThroughContext(),
+    );
+
+    expect(res.status).toBe(200);
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- Hono Response.json() returns unknown
+    const body = (await res.json()) as { ok: boolean; data: { deleted: number } };
+    expect(body).toEqual({ ok: true, data: { deleted: 3 } });
+    const eraseCall = mockExecute.mock.calls.find((call) =>
+      String(call[1]).includes('DELETE FROM reading_insights'),
+    );
+    expect(eraseCall).toBeDefined();
+    expect(eraseCall?.[2]).toEqual([mockAuthContext.email]);
+  });
+
+  it('DELETE /api/books/insights/sync refuses without explicit confirmation', async () => {
+    mockRequireAuth.mockResolvedValue(mockAuthContext);
+
+    const res = await app.fetch(
+      new Request('http://localhost/api/books/insights/sync', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer valid' },
+        body: JSON.stringify({ confirm: false }),
+      }),
+      env,
+      makePassThroughContext(),
+    );
+
+    expect(res.status).toBe(400);
+    expect(mockExecute).not.toHaveBeenCalled();
   });
 });

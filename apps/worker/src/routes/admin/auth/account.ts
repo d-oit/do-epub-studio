@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator';
-import { PasswordChangeSchema, StepUpSchema } from '@do-epub-studio/schema';
+import { AccountDeletionSchema, PasswordChangeSchema, StepUpSchema } from '@do-epub-studio/schema';
 import {
   hashToken as hashAdminToken,
   revokeAllAdminSessionsForUser,
@@ -15,6 +15,8 @@ import {
 } from '../../../auth/account';
 import { logAudit } from '../../../audit';
 import { apiError } from '../../../lib/api-error';
+import { requireStepUp } from '../../../middleware/step-up';
+import { eraseAccount } from '../../../auth/account-erasure';
 import { adminAuth } from '../../../middleware/auth';
 import type { AuthApp } from './types';
 
@@ -125,6 +127,37 @@ export function registerAccount(router: AuthApp): void {
 
     return c.json({ ok: true });
   });
+
+  // GDPR Art. 17 "right to erasure": irreversible self-service deletion.
+  // Composed with requireStepUp (ADR-234 sensitive action) and a password +
+  // typed confirmation, then the whole account is purged transactionally.
+  router.post(
+    '/account/delete',
+    adminAuth,
+    requireStepUp,
+    zValidator('json', AccountDeletionSchema),
+    async (c) => {
+      const { currentPassword } = c.req.valid('json');
+      const admin = c.get('adminUser');
+
+      const account = await getAccountByEmail(c.env, admin.email);
+      if (!account || accountIsLocked(account)) {
+        return apiError(c, 403, 'ACCOUNT_LOCKED', 'Account unavailable');
+      }
+
+      const validCurrent = await verifyAccountPassword(c.env, admin.id, currentPassword);
+      if (!validCurrent) {
+        return apiError(c, 401, 'INVALID_CREDENTIALS', 'Current password is incorrect');
+      }
+
+      const result = await eraseAccount(c.env, { userId: admin.id, email: account.email });
+      if (!result.ok) {
+        return apiError(c, result.status, result.code, result.message);
+      }
+
+      return c.json({ ok: true, data: { deleted: result.deleted } });
+    },
+  );
 
   router.post('/account/step-up', adminAuth, zValidator('json', StepUpSchema), async (c) => {
     const { currentPassword } = c.req.valid('json');

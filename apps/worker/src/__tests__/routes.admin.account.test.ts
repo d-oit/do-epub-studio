@@ -12,6 +12,10 @@ import {
   mockListAdminSessionsForUser,
   mockRaiseAdminAssurance,
   mockHashAdminToken,
+  mockQueryFirst,
+  mockStepUpAssured,
+  mockTransaction,
+  mockLogAudit,
   parseBody,
 } from './fixtures';
 import { app } from '../app';
@@ -197,6 +201,93 @@ describe('Admin Account Lifecycle + Session Hardening (ADR-231/234)', () => {
 
     expect(res.status).toBe(401);
     expect(mockRaiseAdminAssurance).not.toHaveBeenCalled();
+  });
+
+  describe('POST /api/admin/account/delete', () => {
+    const account = {
+      id: 'admin-1',
+      email: 'admin@example.com',
+      global_role: 'admin',
+      password_hash: 'x',
+      disabled_at: null,
+      compromised_at: null,
+      email_verified_at: null,
+    };
+
+    const requestDelete = (body: unknown) =>
+      app.fetch(
+        new Request('http://localhost/api/admin/account/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer session-token' },
+          body: JSON.stringify(body),
+        }),
+        env,
+        makePassThroughContext(),
+      );
+
+    it('erases the account after step-up, password and confirmation', async () => {
+      mockStepUpAssured();
+      mockQueryFirst
+        .mockResolvedValueOnce({ ...account, created_by_demo: 0 })
+        .mockResolvedValueOnce({ cnt: 1 });
+      mockGetAccountByEmail.mockResolvedValue(account);
+      mockTransaction.mockResolvedValue([{ meta: { changes: 1 } }]);
+
+      const res = await requestDelete({
+        currentPassword: 'secretPass1',
+        confirmation: 'delete my account',
+      });
+
+      expect(res.status).toBe(200);
+      const body = defined(await parseBody(res));
+      expect(body.ok).toBe(true);
+      expect(mockVerifyAccountPassword).toHaveBeenCalledWith(
+        expect.anything(),
+        'admin-1',
+        'secretPass1',
+      );
+      expect(mockTransaction).toHaveBeenCalled();
+      expect(mockLogAudit).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ entityType: 'user', action: 'erased' }),
+        undefined,
+      );
+    });
+
+    it('rejects without an elevated session (428)', async () => {
+      mockQueryFirst.mockResolvedValueOnce({ assurance_level: 'password' });
+
+      const res = await requestDelete({
+        currentPassword: 'secretPass1',
+        confirmation: 'delete my account',
+      });
+
+      expect(res.status).toBe(428);
+      expect(mockTransaction).not.toHaveBeenCalled();
+    });
+
+    it('rejects a wrong password without erasing', async () => {
+      mockStepUpAssured();
+      mockGetAccountByEmail.mockResolvedValue(account);
+      mockVerifyAccountPassword.mockResolvedValue(false);
+
+      const res = await requestDelete({
+        currentPassword: 'wrong',
+        confirmation: 'delete my account',
+      });
+
+      expect(res.status).toBe(401);
+      expect(mockTransaction).not.toHaveBeenCalled();
+    });
+
+    it('rejects a missing or wrong confirmation phrase (400)', async () => {
+      mockStepUpAssured();
+
+      const res = await requestDelete({ currentPassword: 'secretPass1', confirmation: 'delete' });
+
+      expect(res.status).toBe(400);
+      expect(mockTransaction).not.toHaveBeenCalled();
+    });
   });
 
   it('rejects unauthenticated requests to account endpoints', async () => {

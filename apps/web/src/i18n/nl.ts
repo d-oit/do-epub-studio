@@ -51,6 +51,30 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   'login.heroBody':
     "Upload EPUB's, lees met typografische zorg en houd elke annotatie gesynchroniseerd — ook offline.",
   'help.title': 'Help en zo werkt het',
+  'legal.title': 'Juridische kennisgeving',
+  'legal.link.privacy': 'Privacy',
+  'legal.link.imprint': 'Colofon',
+  'legal.link.terms': 'Voorwaarden',
+  'legal.backToLogin': 'Terug naar inloggen',
+  'legal.privacy.title': 'Privacyverklaring',
+  'legal.privacy.intro': 'Deze app verwerkt alleen wat je account en het lezen nodig hebben:',
+  'legal.privacy.account':
+    'Accountgegevens: je e-mailadres en de toegangsrechten die een beheerder je geeft.',
+  'legal.privacy.reading':
+    "Leesgegevens: voortgang, bladwijzers, markeringen, notities en reacties worden bij je account opgeslagen zodat ze op al je apparaten beschikbaar zijn. Dagelijkse leesactiviteit (minuten en pagina's) wordt alleen verstuurd als je dat in Instellingen toestaat.",
+  'legal.privacy.device':
+    'Lokale gegevens: gedownloade boeken en caches blijven in je browser en worden verwijderd als je ze wist of uitlogt; instellingen blijven bewaard tot je ze wijzigt of sitegegevens wist.',
+  'legal.privacy.telemetry':
+    'Diagnostiek: optionele anonieme foutrapporten worden pas na jouw toestemming in Instellingen verzonden, en bevatten nooit boekinhoud, e-mail of sessietokens.',
+  'legal.privacy.noSale': 'Je gegevens worden nooit verkocht en niet voor advertenties gebruikt.',
+  'legal.privacy.rights':
+    'Je kunt je gegevens inzien en exporteren via Instellingen en daar lokale gegevens verwijderen; accountgegevens worden verwijderd door een beheerder of op verzoek bij de beheerder hieronder. Verzoeken worden binnen de wettelijke termijn behandeld.',
+  'legal.imprint.title': 'Colofon',
+  'legal.imprint.operator':
+    'Verantwoordelijke beheerder van deze installatie (vervang door de juridische entiteit, het adres en de registratiegegevens van de beheerder).',
+  'legal.terms.title': 'Gebruiksvoorwaarden',
+  'legal.terms.body':
+    'Gebruik deze dienst alleen met inhoud die je mag lezen of delen, en probeer hem niet te verstoren of toegang te krijgen tot gegevens van andere gebruikers. De dienst wordt geleverd zoals hij is; de beheerder kan hem wijzigen of stopzetten. Toepasselijk recht en de voorwaarden van de beheerder gaan voor.',
   'help.intro':
     '{app} is een werkruimte voor het lezen van EPUB en redactioneel werk. Log in om boeken te lezen, of upload en beheer je boeken als auteur of manager.',
   'help.demoTitle': 'Probeer de demo',
@@ -633,6 +657,16 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   'admin.account.passwordChangeFailed':
     'Je wachtwoord kon niet worden bijgewerkt. Controleer je huidige wachtwoord en probeer het opnieuw.',
   'admin.account.passwordChangeSuccess': 'Wachtwoord succesvol bijgewerkt.',
+  'admin.account.dangerZone': 'Gevarenzone',
+  'admin.account.deleteDescription':
+    'Verwijdert je account en alle op de server opgeslagen gegevens definitief. Dit kan niet ongedaan worden gemaakt.',
+  'admin.account.deleteAccount': 'Account verwijderen',
+  'admin.account.deleting': 'Verwijderen...',
+  'admin.account.deleteFailed':
+    'Je account kon niet worden verwijderd. Controleer je wachtwoord en probeer het opnieuw.',
+  'admin.account.deleteConfirmationLabel': 'Typ "delete my account" om te bevestigen',
+  'admin.account.deleteConfirmationHint':
+    'Dit wist je account, toegangsrechten, notities en leesgegevens definitief.',
   'admin.sessions.title': 'Actieve sessies',
   'admin.sessions.loadFailed': 'Je actieve sessies konden niet worden geladen.',
   'admin.sessions.empty': 'Geen actieve sessies.',
@@ -787,6 +821,21 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   'settings.pageWidth.wide': 'Breed',
   'settings.pageWidth.full': 'Volledig',
   'settings.account': 'Account',
+  'settings.privacy.title': 'Privacy',
+  'settings.privacy.telemetryHint':
+    'Optionele diagnostische gegevens helpen ons fouten te vinden en op te lossen. Er wordt niets verstuurd zonder jouw toestemming, en nooit de inhoud van je boeken, je e-mailadres of je sessietoken.',
+  'settings.privacy.telemetryConsent': 'Anonieme diagnostische gegevens versturen',
+  'settings.privacy.readingActivityHint':
+    "Leesactiviteit (minuten en pagina's per dag) wordt alleen bij je account opgeslagen als je dat toestaat. Lokale voortgang blijft hoe dan ook op dit apparaat.",
+  'settings.privacy.readingActivityConsent': 'Leesactiviteit met mijn account synchroniseren',
+  'settings.privacy.eraseHint':
+    'Het verwijderen van gesynchroniseerde leesactiviteit wist de dagelijkse minuten en pagina’s van uw account op de server en op dit apparaat. Dit kan niet ongedaan worden gemaakt.',
+  'settings.privacy.erase': 'Gesynchroniseerde leesactiviteit verwijderen',
+  'settings.privacy.erasing': 'Verwijderen…',
+  'settings.privacy.eraseDone': {
+    other: '{count} opgeslagen dagen verwijderd. Synchronisatie van leesactiviteit staat nu uit.',
+  },
+  'settings.privacy.eraseFailed': 'Verwijderen mislukt.',
   'settings.adminBadge': 'Beheerderstoegang ingeschakeld',
   'settings.install.title': 'App installeren',
   'settings.install.description':
@@ -1017,6 +1066,9 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   'portability.unanchored': { other: '{count} unanchored' },
   'portability.bookSummary': '{new} new · {duplicate} dup · {conflict} conflict',
   'portability.nonMutating': 'This preview does not modify anything until you confirm.',
+  'portability.aiRestoreHint':
+    'Dit archief is geëxporteerd met on-device-AI ingeschakeld. Het blijft uit tenzij u hier instemt; inschakelen voert niets uit.',
+  'portability.aiRestoreConsent': 'On-device-AI uit dit archief inschakelen',
   'portability.cancel': 'Cancel',
   'portability.applying': 'Importing…',
   'portability.confirmImport': 'Confirm import',

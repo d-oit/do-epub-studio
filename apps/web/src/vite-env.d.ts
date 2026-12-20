@@ -12,6 +12,8 @@ interface ImportMetaEnv {
   /** Optional deployment-local LanguageTool base URL (ADR-274) for spelling/grammar review. */
   readonly VITE_LANGUAGETOOL_URL?: string;
   readonly VITE_HELP_URL?: string;
+  /** Contact address shown in the privacy notice and imprint. */
+  readonly VITE_LEGAL_CONTACT_EMAIL?: string;
 }
 interface ImportMeta {
   readonly env: ImportMetaEnv;

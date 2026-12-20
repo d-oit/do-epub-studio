@@ -51,6 +51,31 @@ export const it: Record<TranslationKeys, TranslationValue> = {
   'login.heroBody':
     'Carica EPUB, leggi con cura tipografica e tieni ogni annotazione sincronizzata, anche offline.',
   'help.title': 'Aiuto e come usare',
+  'legal.title': 'Note legali',
+  'legal.link.privacy': 'Privacy',
+  'legal.link.imprint': 'Note legali',
+  'legal.link.terms': 'Termini',
+  'legal.backToLogin': 'Torna all’accesso',
+  'legal.privacy.title': 'Informativa privacy',
+  'legal.privacy.intro':
+    'Questa app tratta solo ciò che richiedono il tuo account e la tua lettura:',
+  'legal.privacy.account':
+    'Dati dell’account: il tuo indirizzo e-mail e i permessi di accesso concessi da un amministratore.',
+  'legal.privacy.reading':
+    "Dati di lettura: avanzamento, segnalibri, evidenziazioni, note e commenti sono salvati con il tuo account per seguirti tra i dispositivi. L'attività di lettura giornaliera (minuti e pagine) viene inviata solo se lo consenti nelle Impostazioni.",
+  'legal.privacy.device':
+    'Dati locali: libri scaricati e cache restano nel browser e sono rimossi quando li cancelli o esci; le preferenze restano finché non le modifichi o cancelli i dati del sito.',
+  'legal.privacy.telemetry':
+    'Diagnostica: segnalazioni di errore anonime facoltative sono inviate solo dopo la tua autorizzazione nelle Impostazioni, e non includono mai contenuti dei libri, e-mail o token di sessione.',
+  'legal.privacy.noSale': 'I tuoi dati non vengono mai venduti né usati per pubblicità.',
+  'legal.privacy.rights':
+    "Puoi consultare ed esportare i tuoi dati dalle Impostazioni e cancellarvi i dati locali; i dati dell'account sono cancellati da un amministratore o su richiesta al gestore qui sotto. Le richieste sono evase nei termini di legge.",
+  'legal.imprint.title': 'Note legali',
+  'legal.imprint.operator':
+    'Gestore responsabile di questa installazione (sostituire con l’ente giuridico, l’indirizzo e i dati di registrazione del gestore).',
+  'legal.terms.title': 'Termini d’uso',
+  'legal.terms.body':
+    'Usa questo servizio solo con contenuti che sei autorizzato a leggere o condividere, e non tentare di interromperlo né di accedere ai dati di altri utenti. Il servizio è fornito così com’è; il gestore può modificarlo o sospenderlo. Prevalgono la legge applicabile e i termini del gestore.',
   'help.intro':
     '{app} è uno spazio di lavoro per la lettura e la redazione di EPUB. Accedi per leggere libri oppure, come autore o gestore, carica e gestisci i tuoi libri.',
   'help.demoTitle': 'Prova la demo',
@@ -634,6 +659,16 @@ export const it: Record<TranslationKeys, TranslationValue> = {
   'admin.account.passwordChangeFailed':
     'Impossibile aggiornare la password. Controlla la password attuale e riprova.',
   'admin.account.passwordChangeSuccess': 'Password aggiornata con successo.',
+  'admin.account.dangerZone': 'Zona pericolosa',
+  'admin.account.deleteDescription':
+    'Elimina definitivamente il tuo account e tutti i dati memorizzati sul server. L’operazione è irreversibile.',
+  'admin.account.deleteAccount': 'Elimina account',
+  'admin.account.deleting': 'Eliminazione...',
+  'admin.account.deleteFailed':
+    'Impossibile eliminare il tuo account. Controlla la password e riprova.',
+  'admin.account.deleteConfirmationLabel': 'Digita "delete my account" per confermare',
+  'admin.account.deleteConfirmationHint':
+    'Questo cancella definitivamente il tuo account, le autorizzazioni di accesso, le note e i dati di lettura.',
   'admin.sessions.title': 'Sessioni attive',
   'admin.sessions.loadFailed': 'Impossibile caricare le sessioni attive.',
   'admin.sessions.empty': 'Nessuna sessione attiva.',
@@ -788,6 +823,22 @@ export const it: Record<TranslationKeys, TranslationValue> = {
   'settings.pageWidth.wide': 'Largo',
   'settings.pageWidth.full': 'Pieno',
   'settings.account': 'Account',
+  'settings.privacy.title': 'Privacy',
+  'settings.privacy.telemetryHint':
+    'Dati diagnostici facoltativi ci aiutano a trovare e correggere gli errori. Nulla viene inviato senza il tuo consenso, e mai il contenuto dei tuoi libri, la tua email o il token di sessione.',
+  'settings.privacy.telemetryConsent': 'Invia dati diagnostici anonimi',
+  'settings.privacy.readingActivityHint':
+    "L'attività di lettura (minuti e pagine al giorno) è salvata con il tuo account solo se lo consenti. L'avanzamento locale resta comunque su questo dispositivo.",
+  'settings.privacy.readingActivityConsent': "Sincronizza l'attività di lettura con il mio account",
+  'settings.privacy.eraseHint':
+    "Eliminare l'attività di lettura sincronizzata rimuove i minuti e le pagine giornalieri salvati per il tuo account sul server e su questo dispositivo. L'operazione è irreversibile.",
+  'settings.privacy.erase': "Elimina l'attività di lettura sincronizzata",
+  'settings.privacy.erasing': 'Eliminazione…',
+  'settings.privacy.eraseDone': {
+    other:
+      'Eliminati {count} giorni salvati. La sincronizzazione dell’attività di lettura è ora disattivata.',
+  },
+  'settings.privacy.eraseFailed': 'Eliminazione non riuscita.',
   'settings.adminBadge': 'Accesso amministratore abilitato',
   'settings.install.title': "Installa l'app",
   'settings.install.description':
@@ -1021,6 +1072,9 @@ export const it: Record<TranslationKeys, TranslationValue> = {
   'portability.unanchored': { other: '{count} unanchored' },
   'portability.bookSummary': '{new} new · {duplicate} dup · {conflict} conflict',
   'portability.nonMutating': 'This preview does not modify anything until you confirm.',
+  'portability.aiRestoreHint':
+    "Questo archivio è stato esportato con l'IA sul dispositivo attiva. Resta disattivata finché non lo accetti qui; attivarla non esegue nulla.",
+  'portability.aiRestoreConsent': "Attiva l'IA sul dispositivo da questo archivio",
   'portability.cancel': 'Cancel',
   'portability.applying': 'Importing…',
   'portability.confirmImport': 'Confirm import',

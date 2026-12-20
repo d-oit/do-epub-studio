@@ -51,6 +51,9 @@ const CatalogPage = React.lazy(() =>
 const HelpPage = React.lazy(() =>
   import('./features/help/HelpPage').then((m) => ({ default: m.HelpPage })),
 );
+const LegalPage = React.lazy(() =>
+  import('./features/legal/LegalPage').then((m) => ({ default: m.LegalPage })),
+);
 const MyLibraryPage = React.lazy(() =>
   import('./features/library/MyLibraryPage').then((m) => ({ default: m.MyLibraryPage })),
 );
@@ -246,6 +249,14 @@ export function App() {
           element={
             <Suspense fallback={<AuthSkeleton />}>
               <HelpPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/legal"
+          element={
+            <Suspense fallback={<AuthSkeleton />}>
+              <LegalPage />
             </Suspense>
           }
         />

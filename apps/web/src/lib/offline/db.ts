@@ -198,6 +198,26 @@ export async function removeSyncQueueItem(id: string): Promise<void> {
   await db.delete('syncQueue', id);
 }
 
+/** Drop every locally stored reading-activity day and its queued uploads. */
+export async function deleteLocalReadingInsights(): Promise<void> {
+  const db = await getDB();
+  const all = (await db.getAll('syncQueue')) as Record<string, unknown>[];
+  const readingInsightIds: string[] = [];
+  for (const stored of all) {
+    const entry = await decryptEntry<SyncQueueItem>(stored, SYNC_QUEUE_PLAINTEXT);
+    if (entry?.type === 'reading-insight' && entry.id) {
+      readingInsightIds.push(entry.id);
+    }
+  }
+  const tx = db.transaction(['readingInsights', 'syncQueue'], 'readwrite');
+  await tx.objectStore('readingInsights').clear();
+  const queue = tx.objectStore('syncQueue');
+  for (const id of readingInsightIds) {
+    await queue.delete(id);
+  }
+  await tx.done;
+}
+
 export async function updateSyncQueueItem(item: SyncQueueItem): Promise<void> {
   const expectedToken = captureSessionToken();
   const db = await getDB();

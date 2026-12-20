@@ -51,6 +51,31 @@ export const fr: Record<TranslationKeys, TranslationValue> = {
   'login.heroBody':
     'Importez des EPUB, lisez avec soin typographique et gardez chaque annotation synchronisée — même hors ligne.',
   'help.title': "Aide & mode d'emploi",
+  'legal.title': 'Mentions légales',
+  'legal.link.privacy': 'Confidentialité',
+  'legal.link.imprint': 'Éditeur',
+  'legal.link.terms': "Conditions d'utilisation",
+  'legal.backToLogin': 'Retour à la connexion',
+  'legal.privacy.title': 'Politique de confidentialité',
+  'legal.privacy.intro':
+    'Cette application ne traite que ce que votre compte et votre lecture exigent :',
+  'legal.privacy.account':
+    "Données de compte : votre adresse e-mail et les droits d'accès accordés par un administrateur.",
+  'legal.privacy.reading':
+    "Données de lecture : progression, signets, surlignages, notes et commentaires sont stockés avec votre compte pour vous suivre entre appareils. L'activité de lecture quotidienne (minutes et pages) n'est transmise que si vous l'autorisez dans les paramètres.",
+  'legal.privacy.device':
+    "Données locales : livres téléchargés et caches restent dans votre navigateur et sont supprimés lorsque vous les effacez ou vous déconnectez ; les préférences sont conservées jusqu'à modification ou effacement des données du site.",
+  'legal.privacy.telemetry':
+    "Diagnostics : des rapports d'erreur anonymes facultatifs ne sont envoyés qu'après votre autorisation dans les paramètres, et ne contiennent jamais le contenu des livres, votre e-mail ou vos jetons de session.",
+  'legal.privacy.noSale': 'Vos données ne sont jamais vendues et ne servent pas à la publicité.',
+  'legal.privacy.rights':
+    "Vous pouvez consulter et exporter vos données depuis les paramètres et y supprimer les données locales ; les données du compte sont supprimées par un administrateur ou sur demande à l'éditeur ci-dessous. Les demandes sont traitées dans le délai légal.",
+  'legal.imprint.title': 'Éditeur',
+  'legal.imprint.operator':
+    "Exploitant responsable de ce déploiement (à remplacer par l'entité juridique, l'adresse et les mentions d'immatriculation de l'exploitant).",
+  'legal.terms.title': "Conditions d'utilisation",
+  'legal.terms.body':
+    "N'utilisez ce service qu'avec des contenus que vous êtes autorisé à lire ou partager, et ne cherchez pas à le perturber ni à accéder aux données d'autres utilisateurs. Le service est fourni en l'état ; l'exploitant peut le modifier ou l'arrêter. Le droit applicable et les conditions de l'exploitant prévalent.",
   'help.intro':
     "{app} est un espace de travail de lecture et d'édition EPUB. Connectez-vous pour lire des livres ou, en tant qu'auteur ou gestionnaire, importez et gérez vos livres.",
   'help.demoTitle': 'Essayer la démo',
@@ -744,6 +769,16 @@ export const fr: Record<TranslationKeys, TranslationValue> = {
   'admin.account.passwordChangeFailed':
     'Impossible de mettre à jour votre mot de passe. Vérifiez votre mot de passe actuel et réessayez.',
   'admin.account.passwordChangeSuccess': 'Mot de passe mis à jour avec succès.',
+  'admin.account.dangerZone': 'Zone dangereuse',
+  'admin.account.deleteDescription':
+    'Supprime définitivement votre compte et toutes les données stockées sur le serveur. Cette action est irréversible.',
+  'admin.account.deleteAccount': 'Supprimer le compte',
+  'admin.account.deleting': 'Suppression...',
+  'admin.account.deleteFailed':
+    'Impossible de supprimer votre compte. Vérifiez votre mot de passe et réessayez.',
+  'admin.account.deleteConfirmationLabel': 'Saisissez « delete my account » pour confirmer',
+  'admin.account.deleteConfirmationHint':
+    'Cela efface définitivement votre compte, vos autorisations d’accès, vos notes et vos données de lecture.',
   'admin.sessions.title': 'Sessions actives',
   'admin.sessions.loadFailed': 'Impossible de charger vos sessions actives.',
   'admin.sessions.empty': 'Aucune session active.',
@@ -900,6 +935,22 @@ export const fr: Record<TranslationKeys, TranslationValue> = {
   'settings.pageWidth.wide': 'Large',
   'settings.pageWidth.full': 'Plein',
   'settings.account': 'Compte',
+  'settings.privacy.title': 'Confidentialité',
+  'settings.privacy.telemetryHint':
+    'Des données de diagnostic facultatives nous aident à trouver et corriger les erreurs. Rien n’est envoyé sans votre accord, et jamais le contenu de vos livres, votre e-mail ou votre jeton de session.',
+  'settings.privacy.telemetryConsent': 'Envoyer des données de diagnostic anonymes',
+  'settings.privacy.readingActivityHint':
+    "L'activité de lecture (minutes et pages par jour) n'est stockée avec votre compte que si vous l'autorisez. La progression locale reste sur cet appareil dans tous les cas.",
+  'settings.privacy.readingActivityConsent': "Synchroniser l'activité de lecture avec mon compte",
+  'settings.privacy.eraseHint':
+    "Supprimer l'activité de lecture synchronisée efface les minutes et pages quotidiennes enregistrées pour votre compte sur le serveur et sur cet appareil. Cette action est irréversible.",
+  'settings.privacy.erase': "Supprimer l'activité de lecture synchronisée",
+  'settings.privacy.erasing': 'Suppression…',
+  'settings.privacy.eraseDone': {
+    other:
+      "Jours enregistrés supprimés : {count}. La synchronisation de l'activité de lecture est désactivée.",
+  },
+  'settings.privacy.eraseFailed': 'Échec de la suppression.',
   'settings.adminBadge': 'Accès administrateur activé',
   'settings.install.title': "Installer l'appli",
   'settings.install.description':
@@ -1133,6 +1184,9 @@ export const fr: Record<TranslationKeys, TranslationValue> = {
   'portability.unanchored': { other: '{count} unanchored' },
   'portability.bookSummary': '{new} new · {duplicate} dup · {conflict} conflict',
   'portability.nonMutating': 'This preview does not modify anything until you confirm.',
+  'portability.aiRestoreHint':
+    "Cette archive a été exportée avec l'IA sur l'appareil activée. Elle reste désactivée sauf si vous l'acceptez ici ; l'activer n'exécute rien.",
+  'portability.aiRestoreConsent': "Activer l'IA sur l'appareil depuis cette archive",
   'portability.cancel': 'Cancel',
   'portability.applying': 'Importing…',
   'portability.confirmImport': 'Confirm import',

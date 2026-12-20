@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { logClientEvent, createPerformanceMark, measurePerformance } from '../lib/client-logger';
+import { TELEMETRY_CONSENT_STORAGE_KEY } from '../lib/telemetry-consent';
 
 describe('logClientEvent', () => {
   beforeEach(() => {
@@ -12,6 +13,46 @@ describe('logClientEvent', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
+    localStorage.removeItem(TELEMETRY_CONSENT_STORAGE_KEY);
+  });
+
+  it('sends nothing to the endpoint without consent (default off)', async () => {
+    vi.stubEnv('VITE_TELEMETRY_ENDPOINT', 'https://example.com/telemetry');
+    const sendBeaconSpy = vi.fn().mockReturnValue(true);
+    Object.defineProperty(navigator, 'sendBeacon', {
+      value: sendBeaconSpy,
+      writable: true,
+      configurable: true,
+    });
+
+    vi.useFakeTimers();
+    try {
+      logClientEvent({ level: 'warn', traceId: 'trace-1', event: 'no-consent' });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(sendBeaconSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sends nothing after consent is explicitly denied', async () => {
+    vi.stubEnv('VITE_TELEMETRY_ENDPOINT', 'https://example.com/telemetry');
+    localStorage.setItem(TELEMETRY_CONSENT_STORAGE_KEY, 'denied');
+    const sendBeaconSpy = vi.fn().mockReturnValue(true);
+    Object.defineProperty(navigator, 'sendBeacon', {
+      value: sendBeaconSpy,
+      writable: true,
+      configurable: true,
+    });
+
+    vi.useFakeTimers();
+    try {
+      logClientEvent({ level: 'warn', traceId: 'trace-1', event: 'denied' });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(sendBeaconSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('logs warn events', () => {
@@ -47,6 +88,7 @@ describe('logClientEvent', () => {
     // sends rather than silently clearing the buffer.
     // vi.stubEnv sets process.env which Vitest's import.meta.env proxy reads.
     vi.stubEnv('VITE_TELEMETRY_ENDPOINT', 'https://example.com/telemetry');
+    localStorage.setItem(TELEMETRY_CONSENT_STORAGE_KEY, 'granted');
 
     // Mock sendBeacon on the real navigator
     const sendBeaconSpy = vi.fn().mockReturnValue(true);
@@ -80,6 +122,7 @@ describe('logClientEvent', () => {
 
   it('sanitizes secrets before every sink while keeping correlation ids (A7)', async () => {
     vi.stubEnv('VITE_TELEMETRY_ENDPOINT', 'https://example.com/telemetry');
+    localStorage.setItem(TELEMETRY_CONSENT_STORAGE_KEY, 'granted');
     const sendBeaconSpy = vi.fn().mockReturnValue(true);
     Object.defineProperty(navigator, 'sendBeacon', {
       value: sendBeaconSpy,

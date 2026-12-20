@@ -55,6 +55,30 @@ export const en = {
   'login.heroBody':
     'Upload EPUBs, read with typographic care, and keep every annotation in sync — even offline.',
   'help.title': 'Help & How to Use',
+  'legal.title': 'Legal notices',
+  'legal.link.privacy': 'Privacy',
+  'legal.link.imprint': 'Imprint',
+  'legal.link.terms': 'Terms',
+  'legal.backToLogin': 'Back to sign in',
+  'legal.privacy.title': 'Privacy notice',
+  'legal.privacy.intro': 'This app processes only what your account and reading need:',
+  'legal.privacy.account':
+    'Account data: your email address and the access grants an administrator gives you.',
+  'legal.privacy.reading':
+    'Reading data: progress, bookmarks, highlights, notes and comments are stored with your account so they follow you across devices. Daily reading activity (minutes and pages) is uploaded only if you allow it in Settings.',
+  'legal.privacy.device':
+    'On-device data: downloaded books and caches stay in your browser and are removed when you clear them or sign out; settings are kept until you change them or clear site data.',
+  'legal.privacy.telemetry':
+    'Diagnostics: optional anonymous error reports are sent only after you allow it in Settings, and never include book content, email or session tokens.',
+  'legal.privacy.noSale': 'Your data is never sold and is not used for advertising.',
+  'legal.privacy.rights':
+    'You can access and export your data from Settings and delete local data there; account data is deleted by an administrator or on request to the operator below. Requests are answered within the legally required period.',
+  'legal.imprint.title': 'Imprint',
+  'legal.imprint.operator':
+    'Responsible operator of this deployment (replace with the legal entity, address and register details of the operator).',
+  'legal.terms.title': 'Terms of use',
+  'legal.terms.body':
+    'Use this service only with content you are allowed to read or share, and do not attempt to disrupt it or access other users’ data. The service is provided as is; the operator may change or discontinue it. Applicable law and the operator’s terms prevail.',
   'help.intro':
     '{app} is an EPUB reading and editorial workspace. Sign in to read books, or as an author or manager, upload and manage your books.',
   'help.demoTitle': 'Try the demo',
@@ -783,6 +807,15 @@ export const en = {
   'admin.account.passwordChangeFailed':
     'Could not update your password. Check your current password and try again.',
   'admin.account.passwordChangeSuccess': 'Password updated successfully.',
+  'admin.account.dangerZone': 'Danger Zone',
+  'admin.account.deleteDescription':
+    'Permanently delete your account and all data stored on the server. This cannot be undone.',
+  'admin.account.deleteAccount': 'Delete Account',
+  'admin.account.deleting': 'Deleting...',
+  'admin.account.deleteFailed': 'Could not delete your account. Check your password and try again.',
+  'admin.account.deleteConfirmationLabel': 'Type "delete my account" to confirm',
+  'admin.account.deleteConfirmationHint':
+    'This permanently erases your account, access grants, notes, and reading data.',
   'admin.sessions.title': 'Active Sessions',
   'admin.sessions.loadFailed': 'Could not load your active sessions.',
   'admin.sessions.empty': 'No active sessions.',
@@ -933,6 +966,21 @@ export const en = {
   'settings.pageWidth.wide': 'Wide',
   'settings.pageWidth.full': 'Full',
   'settings.account': 'Account',
+  'settings.privacy.title': 'Privacy',
+  'settings.privacy.telemetryHint':
+    'Optional diagnostic data helps us find and fix errors. Nothing is sent unless you allow it, and it never includes your book content, email, or session token.',
+  'settings.privacy.telemetryConsent': 'Send anonymous diagnostic data',
+  'settings.privacy.readingActivityHint':
+    'Reading activity (minutes and pages per day) is stored with your account only if you allow it. Local progress stays on this device either way.',
+  'settings.privacy.readingActivityConsent': 'Sync reading activity to my account',
+  'settings.privacy.eraseHint':
+    'Deleting synced reading activity removes the daily minutes and pages stored for your account on the server and on this device. This cannot be undone.',
+  'settings.privacy.erase': 'Delete synced reading activity',
+  'settings.privacy.erasing': 'Deleting…',
+  'settings.privacy.eraseDone': {
+    other: 'Deleted {count} stored days. Reading activity sync is now off.',
+  },
+  'settings.privacy.eraseFailed': 'Deletion failed.',
   'settings.adminBadge': 'Admin access enabled',
   'settings.install.title': 'Install the app',
   'settings.install.description': 'Add {app} to your home screen or desktop for offline reading.',
@@ -1159,6 +1207,9 @@ export const en = {
   'portability.unanchored': { other: '{count} unanchored' },
   'portability.bookSummary': '{new} new · {duplicate} dup · {conflict} conflict',
   'portability.nonMutating': 'This preview does not modify anything until you confirm.',
+  'portability.aiRestoreHint':
+    'This archive was exported with on-device AI enabled. It stays off unless you agree here; enabling it does not run anything.',
+  'portability.aiRestoreConsent': 'Enable on-device AI from this archive',
   'portability.cancel': 'Cancel',
   'portability.applying': 'Importing…',
   'portability.confirmImport': 'Confirm import',

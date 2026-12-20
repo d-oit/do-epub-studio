@@ -1,4 +1,5 @@
 import { apiRequest } from '../api';
+import { getReadingActivityConsent } from '../reading-activity-consent';
 import { markReadingInsightSynced } from './db';
 
 /**
@@ -32,6 +33,9 @@ export async function uploadInsightBuckets(
   pending: { date: string; activeMinutes: number; activePages: number; lastUpdated: number }[],
   sessionToken: string,
 ): Promise<void> {
+  // Consent gate: without an explicit opt-in nothing is uploaded and the
+  // local entries stay pending (they are not marked synced).
+  if (getReadingActivityConsent() !== 'granted') return;
   for (const batch of chunkInsightBatches(pending, INSIGHT_SYNC_BATCH_SIZE)) {
     await apiRequest(`/api/books/${bookId}/insights/sync`, {
       method: 'POST',
