@@ -230,7 +230,9 @@ export function SettingsPage() {
             />
             <span>{t('settings.privacy.readingActivityConsent')}</span>
           </label>
-          <ReadingActivityErase onErased={() => setReadingActivityConsentState('denied')} />
+          <ReadingActivityErase
+            onConsentWithdrawn={() => setReadingActivityConsentState('denied')}
+          />
         </section>
 
         {/* Legal: privacy notice, imprint, terms */}

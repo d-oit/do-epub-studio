@@ -202,6 +202,19 @@ describe('SettingsPage', () => {
     expect(mockDeleteLocalReadingInsights).not.toHaveBeenCalled();
   });
 
+  it('clears local insights and reports success after a successful erase', async () => {
+    useAuthStore.setState({ sessionToken: 'tok-erase' });
+    apiRequest.mockResolvedValue({ deleted: 2 });
+    renderSettings();
+
+    await userEvent.click(screen.getByRole('button', { name: 'settings.privacy.erase' }));
+
+    expect(mockDeleteLocalReadingInsights).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('settings.privacy.eraseDone')).toBeInTheDocument();
+    expect(getReadingActivityConsent()).toBe('denied');
+    expect(screen.getByLabelText('settings.privacy.readingActivityConsent')).not.toBeChecked();
+  });
+
   it('reading activity and diagnostics consent are independent', () => {
     localStorage.removeItem(READING_ACTIVITY_CONSENT_STORAGE_KEY);
     localStorage.setItem(TELEMETRY_CONSENT_STORAGE_KEY, 'granted');

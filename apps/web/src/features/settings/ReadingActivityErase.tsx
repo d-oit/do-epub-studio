@@ -12,7 +12,8 @@ type EraseState =
   | { status: 'failed'; message: string };
 
 interface ReadingActivityEraseProps {
-  onErased?: () => void;
+  /** Called as soon as consent is withdrawn, so the UI checkbox reflects it. */
+  onConsentWithdrawn?: () => void;
 }
 
 /**
@@ -23,7 +24,7 @@ interface ReadingActivityEraseProps {
  * and queued uploads are cleared so nothing re-uploads them. Consent can be
  * granted again in Settings.
  */
-export function ReadingActivityErase({ onErased }: ReadingActivityEraseProps) {
+export function ReadingActivityErase({ onConsentWithdrawn }: ReadingActivityEraseProps) {
   const { t } = useTranslation();
   const sessionToken = useAuthStore((s) => s.sessionToken);
   const [state, setState] = useState<EraseState>({ status: 'idle' });
@@ -32,7 +33,7 @@ export function ReadingActivityErase({ onErased }: ReadingActivityEraseProps) {
     if (!sessionToken || state.status === 'busy') return;
     setState({ status: 'busy' });
     setReadingActivityConsent('denied');
-    onErased?.();
+    onConsentWithdrawn?.();
     try {
       const result = await apiRequest<{ deleted: number }>('/api/books/insights/sync', {
         method: 'DELETE',
