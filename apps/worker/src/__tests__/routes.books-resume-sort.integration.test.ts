@@ -177,6 +177,20 @@ beforeAll(() => {
     createdAt: '2026-01-03 00:00:00',
     progress: { percent: 70, updatedAt: '2026-03-02 12:00:00' },
   });
+  // Two unfinished books sharing BOTH the progress timestamp and the creation
+  // timestamp, so only the final `b.id DESC` key can order them. Inserted in
+  // ascending id order: a regression dropping the id key falls back to
+  // insertion order and fails the tiebreak assertion below.
+  insertBook({
+    id: 'id-tie-a',
+    createdAt: '2026-01-10 00:00:00',
+    progress: { percent: 30, updatedAt: '2026-03-02 12:00:00' },
+  });
+  insertBook({
+    id: 'id-tie-b',
+    createdAt: '2026-01-10 00:00:00',
+    progress: { percent: 60, updatedAt: '2026-03-02 12:00:00' },
+  });
   // An unfinished book updated earlier than the tie trio.
   insertBook({
     id: 'old-stale-progress',
@@ -242,7 +256,7 @@ describe('GET /api/books resume sort (issue #1658)', () => {
     expect(items[0]?.id).toBe('new-54');
     expect(items.some((item) => item.id === 'old-in-progress')).toBe(false);
     // Excluded rows never appear and never count.
-    expect(body.data?.total).toBe(60);
+    expect(body.data?.total).toBe(62);
     expect(items.some((item) => ['revoked', 'expired', 'archived'].includes(item.id))).toBe(false);
   });
 
@@ -252,9 +266,12 @@ describe('GET /api/books resume sort (issue #1658)', () => {
     expect(status).toBe(200);
     const ids = (body.data?.items ?? []).map((item) => item.id);
     // Exact full order: the unfinished group leads by latest progress update
-    // (the tie trio shares one timestamp and falls through to creation time),
+    // (the id-tie pair shares both timestamps and falls through to book id,
+    // the tie trio shares one timestamp and falls through to creation time),
     // then every other book keeps its default creation-time order.
     expect(ids).toEqual([
+      'id-tie-b',
+      'id-tie-a',
       'tie-b',
       'tie-a',
       'old-in-progress',
@@ -278,6 +295,13 @@ describe('GET /api/books resume sort (issue #1658)', () => {
     // book ranks first, so the creation-time tiebreak is visible here.
     expect(ids.indexOf('tie-b')).toBeLessThan(ids.indexOf('tie-a'));
     expect(ids.indexOf('tie-a')).toBeLessThan(ids.indexOf('old-in-progress'));
+    // id-tie-a and id-tie-b share updated_at AND created_at, so only the
+    // final `b.id DESC` key can order them; they were inserted in ascending
+    // id order, so a dropped id key (insertion-order fallback) fails here.
+    expect(ids.indexOf('id-tie-b')).toBeLessThan(ids.indexOf('id-tie-a'));
+    // The id-tie pair shares the trio's updated_at but was created later, so
+    // creation time still ranks it ahead of the trio.
+    expect(ids.indexOf('id-tie-a')).toBeLessThan(ids.indexOf('tie-b'));
   });
 
   it('pages over unchanged data with no gaps or duplicate ids', async () => {
@@ -291,8 +315,8 @@ describe('GET /api/books resume sort (issue #1658)', () => {
       offset += items.length;
       if (!body.data?.hasMore) break;
     }
-    expect(seen).toHaveLength(60);
-    expect(new Set(seen).size).toBe(60);
+    expect(seen).toHaveLength(62);
+    expect(new Set(seen).size).toBe(62);
     // Every grant-eligible book appears exactly once across the pages.
     expect(seen.sort()).toEqual(
       [
@@ -300,6 +324,8 @@ describe('GET /api/books resume sort (issue #1658)', () => {
         'old-in-progress',
         'tie-a',
         'tie-b',
+        'id-tie-a',
+        'id-tie-b',
         'old-stale-progress',
         'old-completed',
         'other-reader-progress',
@@ -333,8 +359,8 @@ describe('GET /api/books resume sort (issue #1658)', () => {
       const ids = (body.data?.items ?? []).map((item) => item.id);
       // The newly unfinished book jumps ahead of every other unfinished book.
       expect(ids[0]).toBe('old-completed');
-      expect(ids).toHaveLength(60);
-      expect(new Set(ids).size).toBe(60);
+      expect(ids).toHaveLength(62);
+      expect(new Set(ids).size).toBe(62);
     } finally {
       db.prepare(
         `UPDATE reading_progress SET progress_percent = 100, updated_at = '2026-03-01 09:00:00'
