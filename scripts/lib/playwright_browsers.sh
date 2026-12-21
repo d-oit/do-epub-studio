@@ -15,17 +15,30 @@
 # when QUALITY_GATE_NO_SMOKE=1 (CI covers smoke via the dedicated e2e jobs).
 #
 # Sourced by scripts/quality_gate.sh; tested by
-# scripts/tests/playwright-browsers.bats with a stubbed `pnpm` boundary.
+# scripts/tests/playwright-browsers.bats with stubbed `pnpm`/`npm` boundaries.
 
-# ensure_playwright_browsers <browser>...
+# ensure_playwright_browsers <pm> <browser>...
 # Returns 0 when the workspace CLI reports every browser ready, 1 otherwise.
-# Diagnostics (including the CLI's own output) go to stderr.
+# Diagnostics (including the CLI's own output) go to stderr. The package
+# manager is threaded through from the gate's PM detection so the npm
+# fallback lane (pnpm absent) resolves browsers through `npm exec` instead of
+# failing on a hardcoded pnpm.
 ensure_playwright_browsers() {
+    local pm="$1"
+    shift
     local browsers=("$@")
     local output
-    if ! output=$(pnpm exec playwright install "${browsers[@]}" 2>&1); then
+    local -a install_cmd
+    if [[ "$pm" == "npm" ]]; then
+        # npm exec needs `--` so `install` reaches the Playwright CLI instead
+        # of being parsed as an npm subcommand.
+        install_cmd=(npm exec -- playwright install)
+    else
+        install_cmd=("$pm" exec playwright install)
+    fi
+    if ! output=$("${install_cmd[@]}" "${browsers[@]}" 2>&1); then
         printf '✗ Playwright browsers not ready: %s\n' "${browsers[*]}" >&2
-        printf '  Run `pnpm exec playwright install %s` once with network access, then re-run the gate.\n' "${browsers[*]}" >&2
+        printf '  Run `%s %s` once with network access, then re-run the gate.\n' "${install_cmd[*]}" "${browsers[*]}" >&2
         printf '%s\n' "$output" >&2
         return 1
     fi
@@ -44,7 +57,7 @@ run_local_smoke_phase() {
     shift
     local browsers=("$@")
     printf '  ⟳ Verifying Playwright browsers (%s) via the workspace CLI...\n' "${browsers[*]}"
-    if ! ensure_playwright_browsers "${browsers[@]}"; then
+    if ! ensure_playwright_browsers "$pm" "${browsers[@]}"; then
         return 1
     fi
     printf '  ✓ Playwright browsers ready\n'
