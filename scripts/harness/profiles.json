@@ -211,7 +211,7 @@
       "id": "integration-e2e",
       "label": "Integration / E2E",
       "description": "End-to-end suite, cross-app integration and smoke coverage.",
-      "paths": ["apps/tests/**", ".github/workflows/*e2e*"],
+      "paths": ["apps/tests/**", ".github/workflows/*e2e*", "playwright.config.ts"],
       "sensors": ["typecheck", "test-unit"],
       "gateChecks": ["smoke"],
       "skills": [

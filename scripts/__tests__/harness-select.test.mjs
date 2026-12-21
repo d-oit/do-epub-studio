@@ -176,6 +176,40 @@ describe('sensor profile selection', () => {
     expect(plan.selection.profiles.map((p) => p.id)).toContain('authoring-export');
     expect(plan.selection.skills.some((s) => s.id === 'dogfood')).toBe(true);
   });
+
+  it('root Playwright config alone selects integration-e2e with the smoke command once (issue #1659)', () => {
+    const plan = planFor(['playwright.config.ts']);
+    expect(plan.selection.profiles.map((p) => p.id)).toEqual(['integration-e2e']);
+    const skillIds = plan.selection.skills.map((s) => s.id);
+    expect(skillIds).toContain('playwright-e2e');
+    const sensorIds = plan.selection.sensors.map((s) => s.id);
+    expect(sensorIds).toContain('typecheck');
+    expect(sensorIds).toContain('test-unit');
+    const checkIds = plan.selection.gateChecks.map((g) => g.id);
+    expect(checkIds).toContain('smoke');
+    const smokeCommands = plan.commands.filter(
+      (c) => JSON.stringify(c) === JSON.stringify(['pnpm', 'test:e2e:smoke']),
+    );
+    expect(smokeCommands).toHaveLength(1);
+    expect(plan.unmatched).toEqual([]);
+  });
+
+  it('a spec plus the root config still resolves one integration-e2e plan (issue #1659)', () => {
+    const plan = planFor(['apps/tests/in-book-search.spec.ts', 'playwright.config.ts']);
+    expect(plan.selection.profiles.map((p) => p.id)).toEqual(['integration-e2e']);
+    const smokeCommands = plan.commands.filter(
+      (c) => JSON.stringify(c) === JSON.stringify(['pnpm', 'test:e2e:smoke']),
+    );
+    expect(smokeCommands).toHaveLength(1);
+    expect(plan.unmatched).toEqual([]);
+  });
+
+  it('docs-only changes never select integration-e2e (issue #1659 negative control)', () => {
+    const plan = planFor(['agents-docs/LEARNINGS.md', 'docs/runbooks/deploy.md']);
+    expect(plan.selection.profiles.map((p) => p.id)).not.toContain('integration-e2e');
+    const skillIds = plan.selection.skills.map((s) => s.id);
+    expect(skillIds).not.toContain('playwright-e2e');
+  });
 });
 
 describe('unmatched path diagnostics', () => {
@@ -609,6 +643,75 @@ describe('local skill reference validation (issue #1618)', () => {
     writeFileSync(
       resolve(tmp, '.agents/skills/sample/SKILL.md'),
       'Example only:\n\n```\nSee `.agents/skills/does-not-exist` in another repo.\n```\n',
+    );
+    const r = spawnSync('node', [checkerPath, '--root', tmp], {
+      encoding: 'utf8',
+      timeout: 30_000,
+    });
+    expect(r.status).toBe(0);
+    rmSync(tmp, { recursive: true, force: true });
+  });
+
+  it('flags the obsolete inline skills-catalog table even inside a fenced template (issue #1661)', () => {
+    const tmp = resolve(__dirname, '.tmp-skill-refs-table');
+    mkdirSync(resolve(tmp, '.agents/skills/agents-md'), { recursive: true });
+    writeFileSync(
+      resolve(tmp, '.agents/skills/agents-md/SKILL.md'),
+      [
+        '## Skills Reference Table',
+        '',
+        '```markdown',
+        '## Skills Reference',
+        '',
+        '| Category | Skills |',
+        '|----------|--------|',
+        '| Frontend | reader-ui-ux, epub-rendering |',
+        '| Quality | code-quality, anti-ai-slop |',
+        '```',
+        '',
+      ].join('\n'),
+    );
+    const r = spawnSync('node', [checkerPath, '--root', tmp], {
+      encoding: 'utf8',
+      timeout: 30_000,
+    });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('.agents/skills/agents-md/SKILL.md');
+    expect(r.stderr).toContain('epub-rendering');
+    expect(r.stderr).toContain('anti-ai-slop');
+    rmSync(tmp, { recursive: true, force: true });
+  });
+
+  it('allows the generated-catalog pointer, unrelated tables and resolvable skill names (issue #1661)', () => {
+    const tmp = resolve(__dirname, '.tmp-skill-refs-pointer');
+    mkdirSync(resolve(tmp, '.agents/skills/sample'), { recursive: true });
+    mkdirSync(resolve(tmp, '.agents/skills/goap-agent'), { recursive: true });
+    writeFileSync(resolve(tmp, '.agents/skills/goap-agent/SKILL.md'), '# GOAP\n');
+    writeFileSync(
+      resolve(tmp, '.agents/skills/sample/SKILL.md'),
+      [
+        '## Skills Reference',
+        '',
+        'The skill catalog is generated — never hand-edit it.',
+        '',
+        '- **Catalog:** `agents-docs/AVAILABLE_SKILLS.md`',
+        '- **Discover:** `ls .agents/skills/`',
+        '',
+        '## Rationalizations',
+        '',
+        '| Rationalization | Reality |',
+        '|-----------------|---------|',
+        '| "Tables are fine." | The catalog is generated. |',
+        '',
+        '| Category | Example | Detection |',
+        '|----------|---------|-----------|',
+        '| API Removed | `oldFunc()` removed | Import errors |',
+        '',
+        '| Category | Skills |',
+        '|----------|--------|',
+        '| Planning | goap-agent |',
+        '',
+      ].join('\n'),
     );
     const r = spawnSync('node', [checkerPath, '--root', tmp], {
       encoding: 'utf8',

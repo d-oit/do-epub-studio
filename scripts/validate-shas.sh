@@ -180,6 +180,8 @@ ALLOWED_SHAS=(
     "github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3"
     # Appended 2026-12-14 — verified upstream v18.19.1 annotated tag (ADR-247)
     "chromaui/action@eebcb78905f6b78acdca530daa021bce5502cb90"
+    # Appended 2026-12-21 — verified upstream annotated tag v19.0.1 resolves to this commit (ADR-247).
+    "chromaui/action@9aca33c55a08693ae01e4242ffb6b4c9dea27cbd"
 )
 
 # Function to check if an action@sha is allowed

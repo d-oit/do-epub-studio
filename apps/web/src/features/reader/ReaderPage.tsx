@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback, lazy, Suspense } from 'react';
+import { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from '../../hooks/useTranslation';
@@ -155,17 +155,10 @@ export function ReaderPage() {
     onError: (message) => setError(message),
   });
 
-  // Ref to the navigation callback so it can be passed to useReaderEpub
-  // (declared below) without a temporal-dead-zone error. The callback is
-  // updated on every render to read the latest renditionRef.
-  const handleNavigateToAnnotationRef = useRef<
-    (chapterRef: string, cfiRange?: string) => Promise<void>
-  >(async () => {});
-
-  const highlightsRef = useRef(highlights);
-  highlightsRef.current = highlights;
-  const commentsRef = useRef(comments);
-  commentsRef.current = comments;
+  const { navigateRef, highlightsRef, commentsRef } = useReaderEpubAnnotationRefs(
+    highlights,
+    comments,
+  );
   const { bookRef, renditionRef, currentChapterRef, toc, metadata, switchRendition } =
     useReaderEpub(
       epubUrl,
@@ -173,7 +166,7 @@ export function ReaderPage() {
       rootRef,
       highlightsRef,
       commentsRef,
-      handleNavigateToAnnotationRef.current,
+      navigateRef.current,
       progress.locator?.cfi,
       markPageRead,
       setChapter,
@@ -187,17 +180,8 @@ export function ReaderPage() {
     onError: setError,
   });
 
-  // Navigate to an annotation by displaying the given chapter/CFI on the
-  // rendition. renditionRef is a stable useRef object, so its identity
-  // never changes and including it in the deps array is safe.
-  const handleNavigateToAnnotation = useCallback(
-    async (chapterRef: string, cfiRange?: string) => {
-      if (!renditionRef.current) return;
-      await renditionRef.current.display(cfiRange ?? chapterRef);
-    },
-    [renditionRef],
-  );
-  handleNavigateToAnnotationRef.current = handleNavigateToAnnotation;
+  const { handleNavigateToAnnotation, navigateToChapter, navigateToCfi, navigateToBookmark } =
+    useReaderNavigation(renditionRef, navigateRef, setActivePanel);
 
   useReaderDataLoader({
     sessionToken,
@@ -249,13 +233,6 @@ export function ReaderPage() {
   const openInfoPanel = useOpenInfoPanel(flushInsights, togglePanel);
 
   const handleLogout = useReaderLogout();
-
-  const navigateToChapter = async (href: string) => {
-    if (renditionRef.current) {
-      await renditionRef.current.display(href);
-      setActivePanel(null);
-    }
-  };
   const pageWidthClass = READER_PAGE_WIDTH_CLASSES[readerPageWidth] ?? 'max-w-3xl';
   const tFn = t as (key: string) => string;
 
@@ -369,9 +346,7 @@ export function ReaderPage() {
           isOpen
           book={bookRef.current}
           onClose={() => setActivePanel(null)}
-          onNavigate={(cfi) => {
-            if (renditionRef.current) void renditionRef.current.display(cfi);
-          }}
+          onNavigate={navigateToCfi}
           t={tFn}
         />
       )}
@@ -435,10 +410,7 @@ export function ReaderPage() {
           onClose={() => setActivePanel(null)}
           onAddBookmark={() => void handleCreateBookmark(currentChapterRef, toc)}
           onDeleteBookmark={(id) => handleDeleteBookmark(id)}
-          onNavigate={(bookmark) => {
-            if (bookmark.locator.cfi && renditionRef.current)
-              void renditionRef.current.display(bookmark.locator.cfi);
-          }}
+          onNavigate={navigateToBookmark}
         />
       )}
       {activePanel === 'comments' && (
@@ -474,3 +446,4 @@ export function ReaderPage() {
     </div>
   );
 }
+import { useReaderEpubAnnotationRefs, useReaderNavigation } from './hooks/useReaderNavigation';

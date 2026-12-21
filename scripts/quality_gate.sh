@@ -53,6 +53,9 @@ source "$REPO_ROOT/scripts/lib/colors.sh"
 
 # shellcheck source=scripts/lib/quality_gate_language_detection.sh
 source "$REPO_ROOT/scripts/lib/quality_gate_language_detection.sh"
+
+# shellcheck source=scripts/lib/playwright_browsers.sh
+source "$REPO_ROOT/scripts/lib/playwright_browsers.sh"
 # FAILED acts as an error accumulator
 FAILED=0
 
@@ -256,36 +259,21 @@ if [[ " ${DETECTED_LANGUAGES[*]} " =~ " typescript " ]]; then
             if [ "${QUALITY_GATE_NO_SMOKE:-0}" = "1" ]; then
                 printf '%s  ⟳ smoke skipped (QUALITY_GATE_NO_SMOKE=1 — CI e2e jobs cover it)%s\n' "${YELLOW}" "${NC}"
             elif [ "${SKIP_SMOKE:-false}" != "true" ]; then
-                # Ensure Playwright browsers are installed (chromium + firefox + webkit required)
-                MISSING_BROWSERS=()
-                if ! ls ~/.cache/ms-playwright/chromium-*/chrome-linux/chrome >/dev/null 2>&1; then
-                    MISSING_BROWSERS+=(chromium)
-                fi
-                if ! ls ~/.cache/ms-playwright/firefox-*/firefox/firefox >/dev/null 2>&1; then
-                    MISSING_BROWSERS+=(firefox)
-                fi
-                if ! ls ~/.cache/ms-playwright/webkit-*/pw_run.sh >/dev/null 2>&1; then
-                    MISSING_BROWSERS+=(webkit)
-                fi
-                if (( ${#MISSING_BROWSERS[@]} > 0 )); then
-                    printf '%s  ⟳ Installing Playwright browsers (%s)...%s\n' "${YELLOW}" "${MISSING_BROWSERS[*]}" "${NC}"
-                    if ! OUTPUT=$(npx playwright install "${MISSING_BROWSERS[@]}" 2>&1); then
-                        printf '%s  ✗ Playwright browser installation failed%s\n' "${RED}" "${NC}"
-                        echo "$OUTPUT" >&2
-                        FAILED=1
-                    else
-                        printf '%s  ✓ Playwright browsers installed%s\n' "${GREEN}" "${NC}"
-                    fi
-                fi
-
-                if [ $FAILED -eq 0 ]; then
-                    if ! OUTPUT=$($PM run test:e2e:smoke 2>&1); then
-                        printf '%s  ✗ %s test:e2e:smoke failed%s\n' "${RED}" "$PM" "${NC}"
-                        echo "$OUTPUT" >&2
-                        FAILED=1
-                    else
-                        printf '%s  ✓ %s test:e2e:smoke passed%s\n' "${GREEN}" "$PM" "${NC}"
-                    fi
+                # Local smoke phase (issue #1663). Browser readiness is
+                # delegated to the workspace-pinned Playwright CLI (see
+                # scripts/lib/playwright_browsers.sh): idempotent, honors
+                # PLAYWRIGHT_BROWSERS_PATH and the separate headless shell,
+                # and fails loudly on a missing or stale revision. Cache globs
+                # are deliberately not probed — they cannot distinguish a
+                # stale revision from the current one. The CI lane
+                # (QUALITY_GATE_NO_SMOKE=1 above) never reaches this block,
+                # and a readiness failure never dispatches the smoke suite.
+                if ! OUTPUT=$(run_local_smoke_phase "$PM" chromium firefox webkit 2>&1); then
+                    printf '%s  ✗ %s local smoke phase failed (browser readiness or test:e2e:smoke)%s\n' "${RED}" "$PM" "${NC}"
+                    echo "$OUTPUT" >&2
+                    FAILED=1
+                else
+                    printf '%s  ✓ %s local smoke phase passed (browsers ready, test:e2e:smoke green)%s\n' "${GREEN}" "$PM" "${NC}"
                 fi
             else
                 printf '%s  ⊘ %s smoke tests skipped (SKIP_SMOKE=true)%s\n' "${YELLOW}" "$PM" "${NC}"
