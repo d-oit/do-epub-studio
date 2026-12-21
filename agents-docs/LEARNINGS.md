@@ -1081,3 +1081,7 @@ Temporary probe: with ci.yml's `paths-ignore` removed, a markdown-only PR must n
 
 - **Running a package's vitest from the repo root silently uses the ROOT config**: `npx vitest run apps/web/src/...` reported `document is not defined` on 15 tests that pass under the package's jsdom config. Always invoke package suites through their workspace (`pnpm --filter @do-epub-studio/web exec vitest run <path>`); a green root-config run proves nothing about the package lane.
 - **In fake-timer hook tests, `rerender` and `vi.advanceTimersByTimeAsync` must sit in separate `act` blocks**: one combined `act` left the new search generation unsettled (its debounce fired but the worker never completed) and two tests hung on `waitFor` for 5 s. The deferred-load pattern also needs one resolver per `load()` call — release generations in the order their loads were requested.
+
+### Extracted callback extractions
+
+- **Extracting inline JSX callbacks into a hook must preserve the call-site `void` wrappers**: passing the raw promise-returning callback (`onNavigate={navigateToChapter}`) where the original inline code had `onNavigate={(href) => void navigateToChapter(href)}` trips `@typescript-eslint/no-misused-promises` against the panel prop types; keep the wrapper arrow at the call site (seen in the #1653 ReaderPage extraction; the extracted hook bodies themselves were verified semantically identical to the inline originals).
