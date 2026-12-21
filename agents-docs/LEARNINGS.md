@@ -1091,3 +1091,7 @@ Temporary probe: with ci.yml's `paths-ignore` removed, a markdown-only PR must n
 ### E2E smoke flake triage
 
 - **Gate E2E smoke failures that hit only one project (e.g. `[pixel]`) while the same tests pass on `[chromium]` are usually load flakes, not regressions**: re-run the exact failing command (`PLAYWRIGHT_MODE=dev npx playwright test --grep @smoke`) before investigating code — a green re-run plus a green isolated re-run of the failed specs (`--project=pixel <files>`) clears the change; the sandbox `allow-scripts` PAGE ERROR noise appears in passing tests too and is not a failure signal.
+
+### Extracted callback extractions
+
+- **Extracting inline JSX callbacks into a hook must preserve the call-site `void` wrappers**: passing the raw promise-returning callback (`onNavigate={navigateToChapter}`) where the original inline code had `onNavigate={(href) => void navigateToChapter(href)}` trips `@typescript-eslint/no-misused-promises` against the panel prop types; keep the wrapper arrow at the call site (seen in the #1653 ReaderPage extraction; the extracted hook bodies themselves were verified semantically identical to the inline originals).
