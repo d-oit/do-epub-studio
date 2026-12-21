@@ -1,14 +1,14 @@
 import { v4 as uuidv4 } from 'uuid';
 import { getSyncQueue, removeSyncQueueItem, updateSyncQueueItem, type SyncQueueItem } from './db';
-import { settleAnnotationCreation, failAnnotationCreation } from './annotation-mutations';
-import { syncItem, markAsSynced } from './sync-item';
+import { failAnnotationCreation } from './annotation-mutations';
+import { syncItem } from './sync-item';
+import { settleSuccessfulItem } from './sync-success';
 import { useAuthStore } from '../../stores/auth';
 import { useReaderStore } from '../../stores/reader';
 import { markFeedbackDraft } from './feedback-drafts';
 import { clearAllPermissions } from './permissions';
 import { createTraceId, createSpanId } from '@do-epub-studio/shared';
 import { logClientEvent } from '../client-logger';
-import { clearResolvedConflicts } from './conflict-resolution';
 import {
   MAX_RETRY_ATTEMPTS,
   MAX_CONFLICT_READ_ATTEMPTS,
@@ -17,7 +17,6 @@ import {
   minRetryDelayMs,
 } from './sync-policy';
 import { sortByMutationDependency } from './sync-order';
-import { buildCanonicalAnnotationEntry } from './sync-canonical-entry';
 
 let onPermissionRevoked: ((bookId: string) => void) | null = null;
 let retryTimeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -217,59 +216,22 @@ async function attemptSync(): Promise<void> {
     if (!isCurrentSyncSession(capturedToken, capturedBookId)) return;
 
     if (result.success) {
-      if (annotationCreation && result.annotation && capturedToken) {
-        if (capturedToken !== useAuthStore.getState().sessionToken) {
-          return;
-        }
-
-        const res = result.annotation;
-        const canonicalEntry = buildCanonicalAnnotationEntry(res, capturedBookId, item.mutationId);
-
-        await settleAnnotationCreation(item, canonicalEntry, capturedToken);
-        processed.add(item.id);
-
-        if (
-          capturedToken === useAuthStore.getState().sessionToken &&
-          capturedBookId === useAuthStore.getState().bookId
-        ) {
-          const reader = useReaderStore.getState();
-          const localId = `local-annotation-${item.mutationId}`;
-          if (res.type === 'highlight') {
-            reader.removeHighlight(localId);
-            reader.addHighlight(res.item);
-          } else {
-            reader.updateComment(localId, { ...res.item });
-          }
-        }
-      } else {
-        await removeSyncQueueItem(item.id);
-        processed.add(item.id);
-        syncedMutationIds.add(item.mutationId);
-        await markAsSynced(item.type, item.mutationId, result.progress);
-      }
-
-      if (item.type === 'progress') {
-        const payload = item.payload as { bookId?: string };
-        if (payload?.bookId) {
-          clearResolvedConflicts(payload.bookId);
-          if (payload.bookId === capturedBookId && result.progress) {
-            const reader = useReaderStore.getState();
-            reader.setProgress({
-              ...reader.progress,
-              revision: result.progress.revision,
-              updatedAt: result.progress.updatedAt,
-            });
-          }
-        }
-      }
-
-      logClientEvent({
-        level: 'info',
+      // Outcome handling lives in sync-success.ts (issue #1653); the session
+      // guards, abort decision, timers and single-flight stay here.
+      const outcome = await settleSuccessfulItem({
+        item,
+        result,
+        annotationCreation,
+        capturedToken,
+        capturedBookId,
+        processed,
+        syncedMutationIds,
         traceId,
         spanId,
-        event: 'sync.item.success',
-        metadata: { itemId: item.id, type: item.type },
+        isTokenCurrent: () => capturedToken === useAuthStore.getState().sessionToken,
+        isSessionCurrent: () => isCurrentSyncSession(capturedToken, capturedBookId),
       });
+      if (outcome === 'abort') return;
     } else if (result.error === 'annotation_blocked') {
       if (capturedToken) {
         if (capturedToken !== useAuthStore.getState().sessionToken) {
