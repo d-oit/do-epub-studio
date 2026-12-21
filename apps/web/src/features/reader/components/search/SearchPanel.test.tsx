@@ -476,6 +476,27 @@ describe('SearchPanel', () => {
 
       expect(screen.getByText('reader.searchIncomplete')).toBeInTheDocument();
     });
+
+    it('shows the incomplete note alongside the zero-hit empty state (PR Lens #1670)', () => {
+      // Skipped sections + zero hits in the loaded ones must not read as a
+      // complete search with no matches: the note renders outside the
+      // results.length > 0 branch for exactly this case.
+      mockUseReaderSearch.mockReturnValue(mockSearchState({ results: [], incomplete: true }));
+      render(
+        <SearchPanel
+          isOpen
+          book={mockBook}
+          onClose={mockOnClose}
+          onNavigate={mockOnNavigate}
+          t={mockT}
+        />,
+      );
+      const input = screen.getByRole('searchbox');
+      fireEvent.change(input, { target: { value: 'test' } });
+
+      expect(screen.getByText('reader.searchIncomplete')).toBeInTheDocument();
+      expect(screen.getByText('reader.searchNoResults')).toBeInTheDocument();
+    });
   });
 });
 

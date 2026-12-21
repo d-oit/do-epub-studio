@@ -143,6 +143,17 @@ export function SearchPanel({ isOpen, book, onClose, onNavigate, t }: SearchPane
           end: pageOffset + results.length,
         });
 
+  // Issue #1662 + PR Lens review on #1670: the incomplete note must render
+  // whenever sections were skipped — including the zero-hit case, where the
+  // "no results" empty state alone would misreport a partial search as a
+  // complete one. Rendered once, outside the results.length > 0 branch.
+  const incompleteNote =
+    incomplete && query.trim().length >= 2 ? (
+      <p className="text-xs text-foreground-muted mb-2 px-1" role="status">
+        {t('reader.searchIncomplete')}
+      </p>
+    ) : null;
+
   return (
     <div
       ref={panelRef}
@@ -236,17 +247,13 @@ export function SearchPanel({ isOpen, book, onClose, onNavigate, t }: SearchPane
           className="flex-1 overflow-y-auto space-y-2 scrollbar-thin"
           aria-live="polite"
         >
+          {incompleteNote}
           {query.trim().length >= 2 ? (
             results.length > 0 ? (
               <>
                 <p className="cq-search-result-meta text-xs font-medium text-foreground-muted mb-2 px-1">
                   {statusText}
                 </p>
-                {incomplete && (
-                  <p className="text-xs text-foreground-muted mb-2 px-1" role="status">
-                    {t('reader.searchIncomplete')}
-                  </p>
-                )}
                 {/* Normal list flow within the scroll container (issue #1657):
                     the page is bounded at 50 hits, so absolute-position
                     virtualization — which overlapped wrapped excerpts and
