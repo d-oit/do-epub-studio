@@ -1086,3 +1086,7 @@ Temporary probe: with ci.yml's `paths-ignore` removed, a markdown-only PR must n
 
 - **`BookCard` renders two links per book** (cover link with `aria-label={title}` plus the `h3` title link), so Playwright strict mode rejects bare `getByRole('link', { name: title })`; use `.first()` for clicks and count `h3 a` for per-book totals.
 - **epub.js `section.find()` is case-insensitive and returns the whole text node as the excerpt when it is under 150 chars** (otherwise a 150-char window around the hit), so generated-EPUB search fixtures get distinct excerpts from short, separate `<p>` passages — one long paragraph yields one excerpt for every hit in it.
+
+### Extracted callback extractions
+
+- **Extracting inline JSX callbacks into a hook must preserve the call-site `void` wrappers**: passing the raw promise-returning callback (`onNavigate={navigateToChapter}`) where the original inline code had `onNavigate={(href) => void navigateToChapter(href)}` trips `@typescript-eslint/no-misused-promises` against the panel prop types; keep the wrapper arrow at the call site (seen in the #1653 ReaderPage extraction; the extracted hook bodies themselves were verified semantically identical to the inline originals).
