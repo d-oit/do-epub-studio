@@ -9,6 +9,15 @@
  * - external references (http/https, other trees) are out of scope;
  * - archived plans (plans/**) are documentation history, never validated.
  *
+ * A second, narrower rule (issue #1661) rejects inline skill-catalog tables:
+ * a markdown table with a "Skills" header cell lists bare skill names that
+ * drift out of sync with `.agents/skills/` — the generated catalog
+ * (`agents-docs/AVAILABLE_SKILLS.md`) is canonical, so guides must point at
+ * it instead of embedding a table. Every listed name must resolve to
+ * `.agents/skills/<name>/SKILL.md`. Unrelated tables (no "Skills" header
+ * cell) are ignored. Unlike path references, this rule scans fenced example
+ * blocks too: the hazard is templates agents copy verbatim.
+ *
  * Zero dependencies. Usage:
  *   node scripts/harness/check-skill-references.mjs [--root <dir>] [--json]
  */
@@ -63,6 +72,57 @@ function listMarkdownFiles(dir) {
   return out;
 }
 
+/** Skill ids are lowercase kebab-case; anything else in a cell is prose. */
+const SKILL_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** Split a markdown table row into trimmed cells, or null when not a row. */
+function splitTableRow(line) {
+  const trimmed = line.trim();
+  if (!trimmed.startsWith('|') || !trimmed.endsWith('|')) return null;
+  return trimmed
+    .slice(1, -1)
+    .split('|')
+    .map((cell) => cell.trim());
+}
+
+function isSeparatorRow(cells) {
+  return cells.length > 0 && cells.every((c) => /^:?-{2,}:?$/.test(c));
+}
+
+/**
+ * Issue #1661: find inline skill-catalog tables and verify every listed name.
+ * Scans the raw text (fences included) because the hazard is example
+ * templates that agents copy into guides verbatim.
+ */
+function skillTableErrors(root, file, text) {
+  const errors = [];
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length - 1; i += 1) {
+    const header = splitTableRow(lines[i]);
+    if (!header) continue;
+    const skillsCol = header.findIndex((c) => c.toLowerCase() === 'skills');
+    if (skillsCol < 0) continue;
+    const separator = splitTableRow(lines[i + 1]);
+    if (!separator || !isSeparatorRow(separator)) continue;
+    for (let j = i + 2; j < lines.length; j += 1) {
+      const row = splitTableRow(lines[j]);
+      if (!row) break;
+      for (const token of (row[skillsCol] ?? '').split(',')) {
+        const name = token.trim().replace(/[`*]/g, '');
+        if (!name || !SKILL_ID_RE.test(name)) continue;
+        if (!existsSync(resolve(root, SKILLS_DIR, name, 'SKILL.md'))) {
+          errors.push({
+            source: relative(root, file).split(sep).join('/'),
+            target: name,
+            message: `inline skills table lists unknown skill "${name}"; point at the generated catalog (agents-docs/AVAILABLE_SKILLS.md) instead`,
+          });
+        }
+      }
+    }
+  }
+  return errors;
+}
+
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   const skillsDir = resolve(opts.root, SKILLS_DIR);
@@ -73,7 +133,8 @@ function main() {
 
   const errors = [];
   for (const file of listMarkdownFiles(skillsDir)) {
-    const text = withoutFences(readFileSync(file, 'utf8'));
+    const raw = readFileSync(file, 'utf8');
+    const text = withoutFences(raw);
     for (const match of text.matchAll(REF_RE)) {
       const ref = match[0].replace(/[.,)]+$/, '');
       const target = resolve(opts.root, ref);
@@ -91,6 +152,7 @@ function main() {
         });
       }
     }
+    errors.push(...skillTableErrors(opts.root, file, raw));
   }
 
   if (opts.json) {

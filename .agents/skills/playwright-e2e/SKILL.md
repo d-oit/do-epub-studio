@@ -38,10 +38,30 @@ Repo-tailored conventions for `apps/tests/` Playwright suites, PWA offline tests
 
 ## Standard Commands
 
+Run every Playwright command from the **repository root**, where
+`playwright.config.ts` lives. The root config defines the project matrix
+(desktop and mobile projects) and the local dev server. Invoking Playwright
+through `pnpm --filter @do-epub-studio/e2e exec` changes the working directory
+to `apps/tests`, misses the root config entirely, and silently drops the named
+projects — a filtered command can list or pass cases while skipping viewport
+coverage (issue #1660).
+
 ```bash
+# Discovery only: list the cases the root matrix would run, per named project.
+# Counts describe the current checkout only — never pin them in docs or tests.
+pnpm exec playwright test apps/tests/reader-conformance.spec.ts --list
+
+# Targeted run: execute one spec across the configured projects and server.
+pnpm exec playwright test apps/tests/reader-conformance.spec.ts
+
+# Smoke lane: the tagged @smoke subset through the root config.
 pnpm test:e2e:smoke
-pnpm --filter @do-epub-studio/e2e exec playwright test apps/tests/reader-conformance.spec.ts
 ```
+
+Live-demo specs (`demo-live*.spec.ts`, `demo-preview.spec.ts`) remain explicit
+opt-in: local lanes ignore them, and they run only in the live lane selected by
+environment (`E2E_LIVE_URL` or `PLAYWRIGHT_PROJECT=live-demo`), never by
+default.
 
 ## Rationalizations
 

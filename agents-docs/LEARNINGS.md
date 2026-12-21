@@ -1092,6 +1092,11 @@ Temporary probe: with ci.yml's `paths-ignore` removed, a markdown-only PR must n
 
 - **Gate E2E smoke failures that hit only one project (e.g. `[pixel]`) while the same tests pass on `[chromium]` are usually load flakes, not regressions**: re-run the exact failing command (`PLAYWRIGHT_MODE=dev npx playwright test --grep @smoke`) before investigating code — a green re-run plus a green isolated re-run of the failed specs (`--project=pixel <files>`) clears the change; the sandbox `allow-scripts` PAGE ERROR noise appears in passing tests too and is not a failure signal.
 
+### In-book search paging and layout (2026-12-20)
+
+- **`BookCard` renders two links per book** (cover link with `aria-label={title}` plus the `h3` title link), so Playwright strict mode rejects bare `getByRole('link', { name: title })`; use `.first()` for clicks and count `h3 a` for per-book totals.
+- **epub.js `section.find()` is case-insensitive and returns the whole text node as the excerpt when it is under 150 chars** (otherwise a 150-char window around the hit), so generated-EPUB search fixtures get distinct excerpts from short, separate `<p>` passages — one long paragraph yields one excerpt for every hit in it.
+
 ### Extracted callback extractions
 
 - **Extracting inline JSX callbacks into a hook must preserve the call-site `void` wrappers**: passing the raw promise-returning callback (`onNavigate={navigateToChapter}`) where the original inline code had `onNavigate={(href) => void navigateToChapter(href)}` trips `@typescript-eslint/no-misused-promises` against the panel prop types; keep the wrapper arrow at the call site (seen in the #1653 ReaderPage extraction; the extracted hook bodies themselves were verified semantically identical to the inline originals).

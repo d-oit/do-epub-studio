@@ -14,7 +14,6 @@ interface SearchPanelProps {
 }
 
 const SNIPPET_MAX_CHARS = 240;
-const VISIBLE_BUFFER = 10;
 
 function buildSnippet(excerpt: string, query: string): string {
   if (excerpt.length <= SNIPPET_MAX_CHARS) return excerpt;
@@ -74,12 +73,14 @@ function withPositions(excerpt: string, parts: RangePart[]): SnippetPart[] {
 
 export function SearchPanel({ isOpen, book, onClose, onNavigate, t }: SearchPanelProps) {
   const [query, setQuery] = useState('');
-  const { results, isSearching, error } = useReaderSearch(book, query);
+  const { results, isSearching, error, hasMore, incomplete, pageOffset, loadMore } =
+    useReaderSearch(book, query);
   const panelRef = useRef<HTMLDivElement>(null);
   // Search input is the first focusable element; the focus-trap in
   // @do-epub-studio/ui auto-focuses it. We intentionally avoid autoFocus to
   // honor the jsx-a11y/no-autofocus rule.
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
   useFocusTrap(isOpen, panelRef);
   useKeyboardShortcut('Escape', onClose, { enabled: isOpen });
@@ -105,27 +106,53 @@ export function SearchPanel({ isOpen, book, onClose, onNavigate, t }: SearchPane
   }, [isOpen]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [visibleRange, setVisibleRange] = useState({ start: 0, end: 50 });
-
-  const handleScroll = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const itemHeight = 80;
-    const scrollTop = el.scrollTop;
-    const viewportHeight = el.clientHeight;
-    const start = Math.max(0, Math.floor(scrollTop / itemHeight) - VISIBLE_BUFFER);
-    const end = Math.min(
-      results.length,
-      Math.ceil((scrollTop + viewportHeight) / itemHeight) + VISIBLE_BUFFER,
-    );
-    setVisibleRange({ start, end });
-  }, [results.length]);
-
+  // Reset scroll on every new search — even when the replacement result set
+  // has the same size — and when a continuation page replaces the active
+  // page, so the first hit of the new set is always reachable (issue #1657).
   useEffect(() => {
-    setVisibleRange({ start: 0, end: Math.min(results.length, 50) });
-  }, [results.length]);
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [query, pageOffset]);
+
+  // After a continuation settles, move focus to the first hit of the new
+  // page (or back to the input when the page could not advance) so keyboard
+  // users are not dropped when the Load-more button unmounts (issue #1662).
+  const [focusAfterLoad, setFocusAfterLoad] = useState(false);
+  const handleLoadMore = useCallback(() => {
+    setFocusAfterLoad(true);
+    loadMore();
+  }, [loadMore]);
+  useEffect(() => {
+    if (!focusAfterLoad || isSearching) return;
+    setFocusAfterLoad(false);
+    const first = listRef.current?.querySelector<HTMLButtonElement>('button[data-search-result]');
+    if (first) first.focus();
+    else inputRef.current?.focus();
+  }, [focusAfterLoad, isSearching]);
 
   if (!isOpen) return null;
+
+  // Precise status wording (issue #1662): an exact total only when the spine
+  // is exhausted; a full page with more unknown says so instead of claiming
+  // a count, and later pages show their own range.
+  const statusText = !hasMore
+    ? t('reader.searchMatches', { n: pageOffset + results.length })
+    : pageOffset === 0
+      ? t('reader.searchMatchesFirstPage', { n: results.length })
+      : t('reader.searchMatchesRange', {
+          start: pageOffset + 1,
+          end: pageOffset + results.length,
+        });
+
+  // Issue #1662 + PR Lens review on #1670: the incomplete note must render
+  // whenever sections were skipped — including the zero-hit case, where the
+  // "no results" empty state alone would misreport a partial search as a
+  // complete one. Rendered once, outside the results.length > 0 branch.
+  const incompleteNote =
+    incomplete && query.trim().length >= 2 ? (
+      <p className="text-xs text-foreground-muted mb-2 px-1" role="status">
+        {t('reader.searchIncomplete')}
+      </p>
+    ) : null;
 
   return (
     <div
@@ -217,53 +244,57 @@ export function SearchPanel({ isOpen, book, onClose, onNavigate, t }: SearchPane
 
         <div
           ref={scrollRef}
-          onScroll={handleScroll}
           className="flex-1 overflow-y-auto space-y-2 scrollbar-thin"
           aria-live="polite"
         >
+          {incompleteNote}
           {query.trim().length >= 2 ? (
             results.length > 0 ? (
               <>
                 <p className="cq-search-result-meta text-xs font-medium text-foreground-muted mb-2 px-1">
-                  {t('reader.searchMatches', { n: results.length })}
+                  {statusText}
                 </p>
-                <ul
-                  style={{ height: results.length * 80, position: 'relative' }}
-                  className="list-none p-0 m-0"
-                >
-                  {results.slice(visibleRange.start, visibleRange.end).map((result, i) => (
-                    <li
-                      key={result.cfi}
-                      style={{
-                        position: 'absolute',
-                        top: (visibleRange.start + i) * 80,
-                        left: 0,
-                        right: 0,
-                      }}
-                    >
+                {/* Normal list flow within the scroll container (issue #1657):
+                    the page is bounded at 50 hits, so absolute-position
+                    virtualization — which overlapped wrapped excerpts and
+                    removed offscreen focus targets — is gone. */}
+                <ul ref={listRef} className="list-none p-0 m-0 space-y-2">
+                  {results.map((result, i) => (
+                    <li key={result.cfi}>
                       <button
                         type="button"
+                        data-search-result
                         onClick={() => {
                           onNavigate(result.cfi);
                         }}
                         className="w-full text-left p-3 rounded-lg hover:bg-background-secondary transition-colors border border-transparent hover:border-border group focus-visible:ring-2 focus-visible:ring-accent outline-none"
                         aria-label={t('reader.searchResultLabel', {
-                          index: visibleRange.start + i + 1,
+                          index: pageOffset + i + 1,
                           chapter: result.chapterTitle ?? t('reader.untitledBook'),
                         })}
                       >
                         {result.chapterTitle && (
-                          <span className="block text-[10px] uppercase tracking-wider font-bold text-accent mb-1">
+                          <span className="block text-[10px] uppercase tracking-wider font-bold text-accent mb-1 break-words">
                             {result.chapterTitle}
                           </span>
                         )}
-                        <p className="text-sm text-foreground leading-relaxed line-clamp-3">
+                        <p className="text-sm text-foreground leading-relaxed line-clamp-3 break-words">
                           {renderSnippet(result.excerpt, query, result.cfi)}
                         </p>
                       </button>
                     </li>
                   ))}
                 </ul>
+                {hasMore && (
+                  <button
+                    type="button"
+                    onClick={handleLoadMore}
+                    disabled={isSearching}
+                    className="mt-3 w-full rounded-lg border border-border bg-background-secondary px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-background disabled:opacity-50"
+                  >
+                    {t('reader.searchLoadMore')}
+                  </button>
+                )}
               </>
             ) : (
               // An error (e.g. an empty spine's "unavailable" state) replaces
