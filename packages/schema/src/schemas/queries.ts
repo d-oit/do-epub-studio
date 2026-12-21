@@ -42,6 +42,10 @@ export type CatalogQuery = z.infer<typeof CatalogQuerySchema>;
 export const LibraryQuerySchema = z.object({
   limit: z.coerce.number().int().positive().max(100).default(50),
   offset: z.coerce.number().int().nonnegative().default(0),
+  // Opt-in resume ordering (issue #1658): 'recent' preserves the historical
+  // creation-time order for every existing caller; 'resume' ranks unfinished
+  // books first. Unknown values fail validation.
+  sort: z.enum(['recent', 'resume']).default('recent'),
 });
 
 export type LibraryQuery = z.infer<typeof LibraryQuerySchema>;

@@ -34,7 +34,10 @@ export function MyLibraryPage() {
 
   const fetchBooks = useCallback(
     async (offset: number) => {
-      const url = `/api/books?limit=${PAGE_SIZE}&offset=${offset}`;
+      // Issue #1658: opt into resume ordering on every page so unfinished
+      // books surface before the Load-more boundary instead of being buried
+      // under newer untouched titles.
+      const url = `/api/books?limit=${PAGE_SIZE}&offset=${offset}&sort=resume`;
       const data = await apiRequest<PaginatedResponse<LibraryBookResponse>>(url, {
         token: sessionToken ?? undefined,
       });

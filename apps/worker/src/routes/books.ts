@@ -14,7 +14,7 @@ export const booksRouter = new Hono<{ Bindings: Env; Variables: { auth: AuthCont
 
 booksRouter.get('/', readerAuth, zValidator('query', LibraryQuerySchema), async (c) => {
   const auth = c.get('auth');
-  const { limit, offset } = c.req.valid('query');
+  const { limit, offset, sort } = c.req.valid('query');
 
   const whereClause = `WHERE b.archived_at IS NULL
     AND g.email = ?
@@ -31,6 +31,27 @@ booksRouter.get('/', readerAuth, zValidator('query', LibraryQuerySchema), async 
   );
   const total = countResult[0]?.cnt ?? 0;
 
+  // Issue #1658: opt-in resume ordering over the existing per-reader progress
+  // join. Unfinished books (0 < percent < 100) rank first by latest progress
+  // update; the second key is NULL for every other row so completed and
+  // untouched books all tie there and fall through to creation time and book
+  // id, preserving their default relative order. Consecutive pages over
+  // unchanged data therefore have no gaps or duplicates. Rows whose progress
+  // belongs to someone else never join (the join is scoped to the grantee
+  // email), and revoked/expired grants are excluded by the where clause above.
+  // Refresh behavior: the order is computed per request, so a progress update
+  // between two page requests can move a row across the page boundary —
+  // clients must treat appended pages as a fresh snapshot, not a stable
+  // continuation.
+  const orderBy =
+    sort === 'resume'
+      ? `ORDER BY
+           CASE WHEN rp.progress_percent > 0 AND rp.progress_percent < 100 THEN 0 ELSE 1 END,
+           CASE WHEN rp.progress_percent > 0 AND rp.progress_percent < 100 THEN rp.updated_at END DESC,
+           b.created_at DESC,
+           b.id DESC`
+      : 'ORDER BY b.created_at DESC';
+
   const books = await queryAll(
     c.env,
     `SELECT b.id, b.slug, b.title, b.author_name, b.visibility, b.cover_image_url,
@@ -40,7 +61,7 @@ booksRouter.get('/', readerAuth, zValidator('query', LibraryQuerySchema), async 
      JOIN book_access_grants g ON b.id = g.book_id
      LEFT JOIN reading_progress rp ON rp.book_id = b.id AND rp.user_email = g.email
      ${whereClause}
-     ORDER BY b.created_at DESC
+     ${orderBy}
      LIMIT ? OFFSET ?`,
     [auth.email, limit, offset],
   );
