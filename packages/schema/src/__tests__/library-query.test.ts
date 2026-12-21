@@ -25,4 +25,19 @@ describe('LibraryQuerySchema', () => {
   it('rejects zero limit', () => {
     expect(() => LibraryQuerySchema.parse({ limit: 0 })).toThrow();
   });
+
+  it('defaults sort to recent for existing callers', () => {
+    const result = LibraryQuerySchema.parse({});
+    expect(result.sort).toBe('recent');
+  });
+
+  it('accepts the opt-in resume sort', () => {
+    const result = LibraryQuerySchema.parse({ sort: 'resume' });
+    expect(result.sort).toBe('resume');
+  });
+
+  it('rejects unknown sort values', () => {
+    expect(() => LibraryQuerySchema.parse({ sort: 'popular' })).toThrow();
+    expect(() => LibraryQuerySchema.parse({ sort: '' })).toThrow();
+  });
 });

@@ -178,7 +178,7 @@ describe('MyLibraryPage', () => {
     });
   });
 
-  it('calls apiRequest with pagination params', async () => {
+  it('calls apiRequest with pagination params and the resume sort (issue #1658)', async () => {
     mockApiRequest.mockResolvedValue({
       items: [],
       total: 0,
@@ -188,7 +188,7 @@ describe('MyLibraryPage', () => {
     });
     renderLibrary();
     await waitFor(() => {
-      expect(mockApiRequest).toHaveBeenCalledWith('/api/books?limit=50&offset=0', {
+      expect(mockApiRequest).toHaveBeenCalledWith('/api/books?limit=50&offset=0&sort=resume', {
         token: undefined,
       });
     });

@@ -155,7 +155,7 @@ describe('bounded concurrency', () => {
     await waitFor(() => expect(result.current.isSearching).toBe(false), { timeout: 5000 });
   });
 
-  it('stops loading after MAX_RESULTS (50) are found', async () => {
+  it('pages the first 50 hits in spine order and offers continuation (issue #1662)', async () => {
     let loadCount = 0;
 
     const sections: MockSection[] = Array.from({ length: 100 }, (_, i) => ({
@@ -183,8 +183,13 @@ describe('bounded concurrency', () => {
     vi.useRealTimers();
     await waitFor(() => expect(result.current.isSearching).toBe(false), { timeout: 5000 });
     expect(result.current.results).toHaveLength(50);
-    // Not all 100 sections needed to be loaded
+    // Bounded queued work: only the chunks needed to fill the page loaded.
     expect(loadCount).toBeLessThanOrEqual(54);
+    // Spine order, not resolution order: the page holds cfi0..cfi49.
+    expect(result.current.results[0]?.cfi).toBe('cfi0');
+    expect(result.current.results[49]?.cfi).toBe('cfi49');
+    expect(result.current.hasMore).toBe(true);
+    expect(result.current.pageOffset).toBe(0);
   });
 
   it('cancels previous search when a new one starts', async () => {
@@ -595,5 +600,253 @@ describe('generation invalidation on reset paths (issue #1656)', () => {
     });
     expect(section.unload).toHaveBeenCalled();
     vi.useRealTimers();
+  });
+});
+
+// Issue #1662: spine-order paging with a section + within-section continuation
+// cursor. Resolution order must never change which passages land on page one,
+// and a stale continuation must never publish into a newer generation.
+describe('spine-order pagination (issue #1662)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  function makeBook(sectionCount: number, matchesPerSection: (i: number) => number) {
+    const sections: MockSection[] = Array.from({ length: sectionCount }, (_, i) => ({
+      load: vi.fn(() => Promise.resolve()),
+      find: vi.fn(() =>
+        Array.from({ length: matchesPerSection(i) }, (_, m) => ({
+          cfi: `cfi-${i}-${m}`,
+          excerpt: `section ${i} match ${m}`,
+        })),
+      ),
+      unload: vi.fn(),
+      href: `ch${i}.xhtml`,
+    }));
+    const book = {
+      sections: new Map(sections.map((s) => [s.href, s])),
+      load: vi.fn(),
+      navigation: { toc: [] },
+    } as unknown as Book;
+    return { book, sections };
+  }
+
+  async function runSearch(book: Book, query = 'match') {
+    vi.useFakeTimers();
+    const utils = renderHook(() => useReaderSearch(book, query));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    vi.useRealTimers();
+    await waitFor(() => expect(utils.result.current.isSearching).toBe(false), { timeout: 5000 });
+    return utils;
+  }
+
+  async function flushMicrotasks(rounds = 30) {
+    for (let i = 0; i < rounds; i += 1) await Promise.resolve();
+  }
+
+  it('keeps the first page identical when chapters resolve in reverse order', async () => {
+    // Later sections resolve sooner, so completion order is the reverse of
+    // spine order inside every chunk.
+    const sections: MockSection[] = Array.from({ length: 60 }, (_, i) => ({
+      load: vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            setTimeout(resolve, 60 - i);
+          }),
+      ),
+      find: vi.fn(() => [{ cfi: `cfi${i}`, excerpt: `match ${i}` }]),
+      unload: vi.fn(),
+      href: `ch${i}.xhtml`,
+    }));
+    const book = {
+      sections: new Map(sections.map((s) => [s.href, s])),
+      load: vi.fn(),
+      navigation: { toc: [] },
+    } as unknown as Book;
+
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useReaderSearch(book, 'match'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    vi.useRealTimers();
+    await waitFor(() => expect(result.current.isSearching).toBe(false), { timeout: 5000 });
+    expect(result.current.results.map((r) => r.cfi)).toEqual(
+      Array.from({ length: 50 }, (_, i) => `cfi${i}`),
+    );
+    expect(result.current.hasMore).toBe(true);
+  });
+
+  it('reports an exact total below the page size with no continuation', async () => {
+    const { book } = makeBook(49, () => 1);
+    const { result } = await runSearch(book);
+    expect(result.current.results).toHaveLength(49);
+    expect(result.current.hasMore).toBe(false);
+    expect(result.current.pageOffset).toBe(0);
+  });
+
+  it('claims no more results on exactly 50 hits', async () => {
+    const { book } = makeBook(50, () => 1);
+    const { result } = await runSearch(book);
+    expect(result.current.results).toHaveLength(50);
+    expect(result.current.hasMore).toBe(false);
+  });
+
+  it('pages 51 hits so every match appears exactly once across pages', async () => {
+    const { book } = makeBook(51, () => 1);
+    const { result } = await runSearch(book);
+    expect(result.current.results).toHaveLength(50);
+    expect(result.current.hasMore).toBe(true);
+
+    await act(async () => {
+      result.current.loadMore();
+      await flushMicrotasks();
+    });
+    await waitFor(() => expect(result.current.isSearching).toBe(false), { timeout: 5000 });
+    expect(result.current.results.map((r) => r.cfi)).toEqual(['cfi-50-0']);
+    expect(result.current.pageOffset).toBe(50);
+    expect(result.current.hasMore).toBe(false);
+  });
+
+  it('continues within one chapter when a single section holds 51 hits', async () => {
+    const { book } = makeBook(2, (i) => (i === 0 ? 51 : 1));
+    const { result } = await runSearch(book);
+    expect(result.current.results).toHaveLength(50);
+    expect(result.current.hasMore).toBe(true);
+
+    await act(async () => {
+      result.current.loadMore();
+      await flushMicrotasks();
+    });
+    await waitFor(() => expect(result.current.isSearching).toBe(false), { timeout: 5000 });
+    // Page two holds the 51st hit of chapter one plus chapter two's hit.
+    expect(result.current.results.map((r) => r.cfi)).toEqual(['cfi-0-50', 'cfi-1-0']);
+    expect(result.current.pageOffset).toBe(50);
+    expect(result.current.hasMore).toBe(false);
+  });
+
+  it('walks every match exactly once across three pages', async () => {
+    const { book } = makeBook(120, () => 1);
+    const { result } = await runSearch(book);
+    const seen: string[] = result.current.results.map((r) => r.cfi);
+    expect(seen).toHaveLength(50);
+
+    for (let page = 0; page < 2; page += 1) {
+      await act(async () => {
+        result.current.loadMore();
+        await flushMicrotasks();
+      });
+      await waitFor(() => expect(result.current.isSearching).toBe(false), { timeout: 5000 });
+      seen.push(...result.current.results.map((r) => r.cfi));
+    }
+    expect(seen).toEqual(Array.from({ length: 120 }, (_, i) => `cfi-${i}-0`));
+    expect(result.current.hasMore).toBe(false);
+    expect(result.current.pageOffset).toBe(100);
+  });
+
+  it('reports skipped sections as incomplete while paging the rest in order', async () => {
+    const { book, sections } = makeBook(3, () => 2);
+    const broken = sections[1];
+    if (broken) broken.load = vi.fn(() => Promise.reject(new Error('network')));
+    const { result } = await runSearch(book);
+    expect(result.current.incomplete).toBe(true);
+    expect(result.current.results.map((r) => r.cfi)).toEqual([
+      'cfi-0-0',
+      'cfi-0-1',
+      'cfi-2-0',
+      'cfi-2-1',
+    ]);
+    expect(result.current.hasMore).toBe(false);
+  });
+
+  it('resolves a stale continuation after a new query without publishing it', async () => {
+    const resolvers: Array<() => void> = [];
+    let inFlight = 0;
+    let peak = 0;
+    const sections: MockSection[] = Array.from({ length: 6 }, (_, i) => ({
+      load: vi.fn(() => {
+        inFlight += 1;
+        peak = Math.max(peak, inFlight);
+        return new Promise<void>((resolve) => {
+          resolvers.push(() => {
+            inFlight -= 1;
+            resolve();
+          });
+        });
+      }),
+      find: vi.fn((q: string) =>
+        Array.from({ length: 20 }, (_, m) => ({
+          cfi: `hit-${q}-${i}-${m}`,
+          excerpt: `passage ${q} ${i} ${m}`,
+        })),
+      ),
+      unload: vi.fn(),
+      href: `ch${i}.xhtml`,
+    }));
+    const book = {
+      sections: new Map(sections.map((s) => [s.href, s])),
+      load: vi.fn(),
+      navigation: { toc: [] },
+    } as unknown as Book;
+
+    const releaseAll = async () => {
+      await act(async () => {
+        for (const release of resolvers.splice(0)) release();
+        await flushMicrotasks();
+      });
+    };
+
+    vi.useFakeTimers();
+    const { result, rerender } = renderHook(({ q }) => useReaderSearch(book, q), {
+      initialProps: { q: 'alice' },
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    for (let guard = 0; guard < 10 && result.current.results.length === 0; guard += 1) {
+      await releaseAll();
+    }
+    expect(result.current.results).toHaveLength(50);
+    expect(result.current.hasMore).toBe(true);
+    const pageOne = result.current.results;
+
+    // Start a continuation; its next chunk parks on deferred loads.
+    await act(async () => {
+      result.current.loadMore();
+      await flushMicrotasks();
+    });
+    expect(result.current.isSearching).toBe(true);
+    expect(resolvers.length).toBeGreaterThan(0);
+
+    // A new query opens a new generation while the continuation is in flight.
+    await act(async () => {
+      rerender({ q: 'bob' });
+      await flushMicrotasks();
+    });
+    // Releasing the stale continuation's loads must publish nothing.
+    await releaseAll();
+    expect(result.current.results).toEqual(pageOne);
+    for (const section of sections) expect(section.unload).toHaveBeenCalled();
+
+    // Bob's own search runs and publishes only bob's hits.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    for (
+      let guard = 0;
+      guard < 10 && (result.current.results[0]?.cfi.startsWith('hit-alice') ?? true);
+      guard += 1
+    ) {
+      await releaseAll();
+    }
+    vi.useRealTimers();
+    await waitFor(() => expect(result.current.isSearching).toBe(false), { timeout: 5000 });
+    expect(result.current.results.length).toBeGreaterThan(0);
+    expect(result.current.results[0]?.cfi.startsWith('hit-bob')).toBe(true);
+    // The concurrency cap held throughout, stale continuation included.
+    expect(peak).toBeLessThanOrEqual(4);
   });
 });

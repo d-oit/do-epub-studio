@@ -1081,3 +1081,22 @@ Temporary probe: with ci.yml's `paths-ignore` removed, a markdown-only PR must n
 
 - **Running a package's vitest from the repo root silently uses the ROOT config**: `npx vitest run apps/web/src/...` reported `document is not defined` on 15 tests that pass under the package's jsdom config. Always invoke package suites through their workspace (`pnpm --filter @do-epub-studio/web exec vitest run <path>`); a green root-config run proves nothing about the package lane.
 - **In fake-timer hook tests, `rerender` and `vi.advanceTimersByTimeAsync` must sit in separate `act` blocks**: one combined `act` left the new search generation unsettled (its debounce fired but the worker never completed) and two tests hung on `waitFor` for 5 s. The deferred-load pattern also needs one resolver per `load()` call — release generations in the order their loads were requested.
+
+### Worker API contract snapshot and real-SQL integration tests
+
+- **`apps/worker/src/__tests__/fixtures.ts` registers its top-level `vi.mock` calls (`db/client`, `auth/*`) in the mock registry of any test file that imports it** (verified empirically: `vi.isMockFunction(queryAll)` is `true` after `import './fixtures'`). Real-SQL integration tests (node:sqlite over the real migrations) must not import it — inline a local `ExecutionContext` stub and `vi.spyOn` the auth middleware directly instead, or the route under test silently talks to mocked db functions and returns empty results.
+- **In worker route tests, `await res.json<Shape>()` (generic type argument) satisfies `@typescript-eslint/no-unnecessary-type-assertion`** where an `(await res.json()) as Shape` cast is flagged; declare the body interface next to the helper and pass it as the generic argument.
+- **Zod schema changes in `packages/schema` drift the committed API contract snapshot** (`apps/worker/api-contract.json`): the worker gate fails `route-contract.test.ts` and `api-contract.generate.runner.test.ts` until the snapshot is regenerated with `pnpm --filter @do-epub-studio/worker run generate-api-contract` and the JSON is committed with the change (issue #1489 workflow; the write is gated behind `API_CONTRACT_REGENERATE` so a plain test run never mutates tracked files).
+
+### E2E smoke flake triage
+
+- **Gate E2E smoke failures that hit only one project (e.g. `[pixel]`) while the same tests pass on `[chromium]` are usually load flakes, not regressions**: re-run the exact failing command (`PLAYWRIGHT_MODE=dev npx playwright test --grep @smoke`) before investigating code — a green re-run plus a green isolated re-run of the failed specs (`--project=pixel <files>`) clears the change; the sandbox `allow-scripts` PAGE ERROR noise appears in passing tests too and is not a failure signal.
+
+### In-book search paging and layout (2026-12-20)
+
+- **`BookCard` renders two links per book** (cover link with `aria-label={title}` plus the `h3` title link), so Playwright strict mode rejects bare `getByRole('link', { name: title })`; use `.first()` for clicks and count `h3 a` for per-book totals.
+- **epub.js `section.find()` is case-insensitive and returns the whole text node as the excerpt when it is under 150 chars** (otherwise a 150-char window around the hit), so generated-EPUB search fixtures get distinct excerpts from short, separate `<p>` passages — one long paragraph yields one excerpt for every hit in it.
+
+### Extracted callback extractions
+
+- **Extracting inline JSX callbacks into a hook must preserve the call-site `void` wrappers**: passing the raw promise-returning callback (`onNavigate={navigateToChapter}`) where the original inline code had `onNavigate={(href) => void navigateToChapter(href)}` trips `@typescript-eslint/no-misused-promises` against the panel prop types; keep the wrapper arrow at the call site (seen in the #1653 ReaderPage extraction; the extracted hook bodies themselves were verified semantically identical to the inline originals).
