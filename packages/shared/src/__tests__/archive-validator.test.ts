@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { deflateSync, strToU8, zipSync } from 'fflate';
 import * as Fflate from 'fflate';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { validateArchive } from '../archive-validator';
 import {
   DEFAULT_INGEST_LIMITS,

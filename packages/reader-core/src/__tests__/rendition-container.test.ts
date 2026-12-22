@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { TimeoutError } from '@do-epub-studio/shared';
 import {
   normalizeRootfilePath,

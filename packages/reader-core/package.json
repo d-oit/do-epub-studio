@@ -40,7 +40,7 @@
     "@do-epub-studio/testkit": "workspace:*",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.12",
-    "fast-check": "^4.10.3",
+    "fast-check": "^5.0.1",
     "typescript": "^6.0.3",
     "vitest": "4.1.12"
   }
