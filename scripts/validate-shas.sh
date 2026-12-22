@@ -182,6 +182,11 @@ ALLOWED_SHAS=(
     "chromaui/action@eebcb78905f6b78acdca530daa021bce5502cb90"
     # Appended 2026-12-21 — verified upstream annotated tag v19.0.1 resolves to this commit (ADR-247).
     "chromaui/action@9aca33c55a08693ae01e4242ffb6b4c9dea27cbd"
+# Appended 2026-12-22 by scripts/allowlist-dependabot-shas.sh — verified against upstream annotated tags (ADR-247)
+    "github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c"
+    "github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c"
+    "github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c"
+    "softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5"
 )
 
 # Function to check if an action@sha is allowed
