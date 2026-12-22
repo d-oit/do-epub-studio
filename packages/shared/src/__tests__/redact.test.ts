@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { scrub, isSensitiveKey, scrubLogEntry } from '../redact';
 
 const TRACE_ID = '550e8400-e29b-41d4-a716-446655440000';
