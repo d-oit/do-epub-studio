@@ -15,6 +15,6 @@
     "@do-epub-studio/reader-core": "workspace:*",
     "@do-epub-studio/shared": "workspace:*",
     "fflate": "^0.8.4",
-    "tsx": "^4.20.6"
+    "tsx": "^4.23.16"
   }
 }
