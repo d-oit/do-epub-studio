@@ -41,7 +41,10 @@ const config: KnipConfig = {
       // are still found by knip's vitest plugin.
       vitest: { config: [] },
       // These are all consumed via CLI or config files that knip doesn't trace.
-      ignoreDependencies: ['js-yaml', 'impeccable', 'madge', 'rollup-plugin-visualizer'],
+      // js-yaml is removed from this list: it is now imported by
+      // scripts/__tests__/ci-turbo-credentials.test.mjs which knip traces
+      // via the vitest plugin (issue #1686).
+      ignoreDependencies: ['impeccable', 'madge', 'rollup-plugin-visualizer'],
     },
 
     // ---- apps/web --------------------------------------------------------
