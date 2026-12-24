@@ -41,8 +41,7 @@ function hasConditionalCredential(stepEnv, secretName) {
   const val = stepEnv[secretName];
   if (typeof val !== 'string') return false;
   return (
-    val.includes("github.event_name != 'pull_request'") &&
-    val.includes(`secrets.${secretName}`)
+    val.includes("github.event_name != 'pull_request'") && val.includes(`secrets.${secretName}`)
   );
 }
 
@@ -54,7 +53,9 @@ function hasUnconditionalCredential(stepEnv, secretName) {
   if (!stepEnv || typeof stepEnv !== 'object') return false;
   const val = stepEnv[secretName];
   if (typeof val !== 'string') return false;
-  return val.includes(`secrets.${secretName}`) && !val.includes("github.event_name != 'pull_request'");
+  return (
+    val.includes(`secrets.${secretName}`) && !val.includes("github.event_name != 'pull_request'")
+  );
 }
 
 let workflow;
@@ -175,14 +176,8 @@ describe('ci.yml Turbo credential scoping (issue #1686)', () => {
         const step = jobDef.steps.find((s) => s.name === stepName);
         expect(step, `step "${stepName}" in job "${job}" must exist`).toBeDefined();
         const env = step.env || {};
-        expect(
-          env.TURBO_TOKEN,
-          `${job}/${stepName} must not set TURBO_TOKEN`,
-        ).toBeUndefined();
-        expect(
-          env.TURBO_TEAM,
-          `${job}/${stepName} must not set TURBO_TEAM`,
-        ).toBeUndefined();
+        expect(env.TURBO_TOKEN, `${job}/${stepName} must not set TURBO_TOKEN`).toBeUndefined();
+        expect(env.TURBO_TEAM, `${job}/${stepName} must not set TURBO_TEAM`).toBeUndefined();
       });
     }
 
@@ -205,8 +200,14 @@ describe('ci.yml Turbo credential scoping (issue #1686)', () => {
     it('no job-level env injects TURBO_TOKEN or TURBO_TEAM', () => {
       for (const [jobId, jobDef] of Object.entries(workflow.jobs)) {
         const env = jobDef.env || {};
-        expect(env.TURBO_TOKEN, `job "${jobId}" must not set TURBO_TOKEN at job level`).toBeUndefined();
-        expect(env.TURBO_TEAM, `job "${jobId}" must not set TURBO_TEAM at job level`).toBeUndefined();
+        expect(
+          env.TURBO_TOKEN,
+          `job "${jobId}" must not set TURBO_TOKEN at job level`,
+        ).toBeUndefined();
+        expect(
+          env.TURBO_TEAM,
+          `job "${jobId}" must not set TURBO_TEAM at job level`,
+        ).toBeUndefined();
       }
     });
   });
