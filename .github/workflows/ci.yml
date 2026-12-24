@@ -30,8 +30,6 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   TURBO_TELEMETRY_DISABLED: 1
-  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-  TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -123,13 +121,8 @@ jobs:
           echo "--- Pinned Tool Versions ---"
           pnpm list vitest vite @playwright/test -r
 
-      - name: Turbo remote cache status
-        env:
-          TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-          TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
+      - name: Turbo local cache status (no remote credentials)
         run: |
-          echo "TURBO_TOKEN set: $([ -n "$TURBO_TOKEN" ] && echo yes || echo no)"
-          echo "TURBO_TEAM set:  $([ -n "$TURBO_TEAM" ] && echo yes || echo no)"
           pnpm turbo run build --dry-run=json 2>/dev/null > turbo-dry.json || true
           node -e "const j=JSON.parse(require('fs').readFileSync('turbo-dry.json','utf8'));for(const t of j.tasks||[]){console.log(t.task+': '+t.cache.cacheStatus)}" || echo "(dry-run unavailable)"
 
@@ -150,6 +143,9 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
 
       - name: Run fast checks (scoped to changed packages)
+        env:
+          TURBO_TOKEN: ${{ github.event_name != 'pull_request' && secrets.TURBO_TOKEN || '' }}
+          TURBO_TEAM: ${{ github.event_name != 'pull_request' && secrets.TURBO_TEAM || '' }}
         run: pnpm verify:fast
       - name: Run scripts unit tests (fail-closed gate pins)
         run: pnpm vitest run scripts/__tests__
@@ -356,6 +352,9 @@ jobs:
 
       - name: Lint
         id: lint
+        env:
+          TURBO_TOKEN: ${{ github.event_name != 'pull_request' && secrets.TURBO_TOKEN || '' }}
+          TURBO_TEAM: ${{ github.event_name != 'pull_request' && secrets.TURBO_TEAM || '' }}
         run: pnpm lint
 
   typecheck:
@@ -377,6 +376,9 @@ jobs:
           node-version: ${{ matrix.node-version }}
 
       - name: Typecheck
+        env:
+          TURBO_TOKEN: ${{ github.event_name != 'pull_request' && secrets.TURBO_TOKEN || '' }}
+          TURBO_TEAM: ${{ github.event_name != 'pull_request' && secrets.TURBO_TEAM || '' }}
         run: pnpm typecheck
 
   test:
@@ -405,6 +407,8 @@ jobs:
         env:
           # Match LEARNINGS.md Vitest fork-pool heap headroom on 16 GB GitHub runners.
           NODE_OPTIONS: --max-old-space-size=8192
+          TURBO_TOKEN: ${{ github.event_name != 'pull_request' && secrets.TURBO_TOKEN || '' }}
+          TURBO_TEAM: ${{ github.event_name != 'pull_request' && secrets.TURBO_TEAM || '' }}
 
       - name: Collect test metrics
         if: always()
@@ -490,6 +494,8 @@ jobs:
         # validate-gate-parity.sh, so they are not duplicated as pre-steps.
         env:
           QUALITY_GATE_NO_SMOKE: '1'
+          TURBO_TOKEN: ${{ github.event_name != 'pull_request' && secrets.TURBO_TOKEN || '' }}
+          TURBO_TEAM: ${{ github.event_name != 'pull_request' && secrets.TURBO_TEAM || '' }}
         run: bash scripts/quality_gate.sh
 
   harness-contract:
@@ -591,6 +597,9 @@ jobs:
           node-version: ${{ matrix.node-version }}
 
       - name: Build
+        env:
+          TURBO_TOKEN: ${{ github.event_name != 'pull_request' && secrets.TURBO_TOKEN || '' }}
+          TURBO_TEAM: ${{ github.event_name != 'pull_request' && secrets.TURBO_TEAM || '' }}
         run: pnpm build
 
       - name: Check bundle size
