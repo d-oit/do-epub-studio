@@ -97,13 +97,22 @@ export function ReaderPage() {
     theme: readerTheme,
     fontSize: readerFontSize,
     fontFamily: readerFontFamily,
+    lineHeight: readerLineHeight,
     pageWidth: readerPageWidth,
     direction: readerDirection,
     writingMode: readerWritingMode,
     aiEnabled,
   } = usePreferencesStore(useShallow((s) => s.reader));
-  const { setTheme, setFontFamily, setFontSize, setDirection, setWritingMode, setAiEnabled } =
-    usePreferencesStore();
+  const {
+    setTheme,
+    setFontFamily,
+    setFontSize,
+    setLineHeight,
+    setPageWidth,
+    setDirection,
+    setWritingMode,
+    setAiEnabled,
+  } = usePreferencesStore();
 
   const { t, locale } = useTranslation();
 
@@ -307,11 +316,15 @@ export function ReaderPage() {
           theme={readerTheme}
           fontSize={readerFontSize}
           fontFamily={readerFontFamily}
+          lineHeight={readerLineHeight}
+          pageWidth={readerPageWidth}
           direction={readerDirection}
           writingMode={readerWritingMode}
           onSetTheme={setTheme}
           onSetFontSize={setFontSize}
           onSetFontFamily={setFontFamily}
+          onSetLineHeight={setLineHeight}
+          onSetPageWidth={setPageWidth}
           onSetDirection={setDirection}
           onSetWritingMode={setWritingMode}
           aiEnabled={aiEnabled}
