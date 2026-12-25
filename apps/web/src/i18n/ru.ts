@@ -100,6 +100,8 @@ export const ru: Record<TranslationKeys, TranslationValue> = {
   'session.refresh': 'Оставаться в системе',
   'session.expired': 'Ваша сессия завершена. Пожалуйста, войдите снова.',
   'reader.tableOfContents': 'Содержание',
+  'reader.toc.expand': 'Развернуть раздел',
+  'reader.toc.collapse': 'Свернуть раздел',
   'reader.bookmarks': 'Закладки',
   'reader.bookmarks_with_count': 'Закладки ({count})',
   'reader.exportNotes': 'Экспорт заметок',

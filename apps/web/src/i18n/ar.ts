@@ -98,6 +98,8 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
   'session.refresh': 'البقاء مسجلاً',
   'session.expired': 'انتهت جلستك. يرجى تسجيل الدخول مرة أخرى.',
   'reader.tableOfContents': 'المحتويات',
+  'reader.toc.expand': 'توسيع القسم',
+  'reader.toc.collapse': 'طي القسم',
   'reader.bookmarks': 'الإشارات المرجعية',
   'reader.bookmarks_with_count': 'الإشارات المرجعية ({count})',
   'reader.exportNotes': 'تصدير الملاحظات',

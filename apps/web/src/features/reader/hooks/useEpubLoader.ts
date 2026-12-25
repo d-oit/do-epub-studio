@@ -17,6 +17,16 @@ export interface EpubLoader {
   getBook(): Book | null;
 }
 
+const MAX_TOC_DEPTH = 10;
+
+function mapNavItemToTocItem(item: NavItem, depth: number): TocItem {
+  const tocItem: TocItem = { label: item.label, href: item.href };
+  if (item.subitems && item.subitems.length > 0 && depth < MAX_TOC_DEPTH) {
+    tocItem.subitems = item.subitems.map((sub) => mapNavItemToTocItem(sub, depth + 1));
+  }
+  return tocItem;
+}
+
 export interface LoadedEpub {
   book: Book;
   direction: PageDirection;
@@ -86,7 +96,7 @@ export function useEpubLoader({ epubUrl, bookId, t }: EpubLoaderOptions) {
           book.loaded.metadata,
         ]);
         const nextToc = navigation.toc
-          ? navigation.toc.map((item: NavItem) => ({ label: item.label, href: item.href }))
+          ? navigation.toc.map((item: NavItem) => mapNavItemToTocItem(item, 0))
           : [];
         const direction = resolveBookDirection(book);
         const presentation = await resolveBookPresentation(book, rawMetadata);

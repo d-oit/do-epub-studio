@@ -100,6 +100,8 @@ export const pt: Record<TranslationKeys, TranslationValue> = {
   'session.refresh': 'Manter sessão',
   'session.expired': 'Sua sessão terminou. Faça login novamente.',
   'reader.tableOfContents': 'Conteúdo',
+  'reader.toc.expand': 'Expandir seção',
+  'reader.toc.collapse': 'Recolher seção',
   'reader.bookmarks': 'Favoritos',
   'reader.bookmarks_with_count': 'Favoritos ({count})',
   'reader.exportNotes': 'Exportar notas',
