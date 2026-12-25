@@ -902,6 +902,9 @@ export const ru: Record<TranslationKeys, TranslationValue> = {
   'library.offline.ready': 'Доступно офлайн',
   'library.offline.remove': 'Удалить офлайн-копию',
   'library.offline.retry': 'Повторить загрузку',
+  'library.offline.removing': 'Удаление…',
+  'library.offline.removeFailed': 'Не удалось удалить офлайн-копию',
+  'library.offline.retryRemove': 'Повторить удаление',
   'storage.persistence.persisted': 'Постоянное хранилище предоставлено',
   'storage.persistence.requested': 'Постоянное хранилище ещё не предоставлено',
   'storage.persistence.denied':

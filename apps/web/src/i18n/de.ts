@@ -994,6 +994,9 @@ export const de: Record<TranslationKeys, TranslationValue> = {
   'library.offline.ready': 'Offline verfügbar',
   'library.offline.remove': 'Offline-Kopie entfernen',
   'library.offline.retry': 'Download erneut versuchen',
+  'library.offline.removing': 'Wird entfernt…',
+  'library.offline.removeFailed': 'Offline-Kopie konnte nicht entfernt werden',
+  'library.offline.retryRemove': 'Entfernen erneut versuchen',
   'storage.persistence.persisted': 'Dauerhafter Speicher gewährt',
   'storage.persistence.requested': 'Dauerhafter Speicher noch nicht gewährt',
   'storage.persistence.denied':

@@ -18,7 +18,9 @@ export type OfflineBookStatus =
   | { kind: 'not-downloaded' }
   | { kind: 'downloading'; percent: number | null }
   | { kind: 'ready' }
-  | { kind: 'failed'; message?: string };
+  | { kind: 'failed'; message?: string }
+  | { kind: 'removing' }
+  | { kind: 'remove-failed'; message?: string };
 
 export function useOfflineBook(bookId: string | undefined) {
   const sessionToken = useAuthStore((state) => state.sessionToken);
@@ -53,6 +55,10 @@ export function useOfflineBook(bookId: string | undefined) {
       }
       return;
     }
+    // Manifest is gone — check if cache bytes remain (partial removal).
+    // If the manifest was removed but caches could not be deleted, the book
+    // is not ready but cleanup may need retry. We surface not-downloaded
+    // since without a manifest the book cannot be opened offline.
     if (mountedRef.current) setStatus({ kind: 'not-downloaded' });
   }, [bookId]);
 
@@ -106,6 +112,7 @@ export function useOfflineBook(bookId: string | undefined) {
   const remove = useCallback(async () => {
     if (!bookId || busy) return;
     setBusy(true);
+    if (mountedRef.current) setStatus({ kind: 'removing' });
     try {
       const manifest = await getManifest(bookId);
       const cacheStorage = getCacheStorage();
@@ -119,6 +126,11 @@ export function useOfflineBook(bookId: string | undefined) {
         await removeManifest(bookId);
       }
       if (mountedRef.current) setStatus({ kind: 'not-downloaded' });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : undefined;
+      if (mountedRef.current) {
+        setStatus({ kind: 'remove-failed', message });
+      }
     } finally {
       if (mountedRef.current) setBusy(false);
     }

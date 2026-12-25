@@ -879,6 +879,9 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   'library.offline.ready': 'Offline beschikbaar',
   'library.offline.remove': 'Offlinekopie verwijderen',
   'library.offline.retry': 'Download opnieuw proberen',
+  'library.offline.removing': 'Verwijderen…',
+  'library.offline.removeFailed': 'Offline kopie verwijderen mislukt',
+  'library.offline.retryRemove': 'Verwijderen opnieuw proberen',
   'storage.persistence.persisted': 'Permanente opslag toegekend',
   'storage.persistence.requested': 'Permanente opslag nog niet toegekend',
   'storage.persistence.denied':
