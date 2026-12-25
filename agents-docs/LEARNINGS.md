@@ -1100,3 +1100,7 @@ Temporary probe: with ci.yml's `paths-ignore` removed, a markdown-only PR must n
 ### Extracted callback extractions
 
 - **Extracting inline JSX callbacks into a hook must preserve the call-site `void` wrappers**: passing the raw promise-returning callback (`onNavigate={navigateToChapter}`) where the original inline code had `onNavigate={(href) => void navigateToChapter(href)}` trips `@typescript-eslint/no-misused-promises` against the panel prop types; keep the wrapper arrow at the call site (seen in the #1653 ReaderPage extraction; the extracted hook bodies themselves were verified semantically identical to the inline originals).
+
+### Offline orphan-cache reconciliation lives in recovery.ts (2026-12-25)
+
+- **Orphan offline caches are reconciled at app start / SW activation, not in `useOfflineBook.refresh`**: `recoverOfflineStorage` (`apps/web/src/lib/offline/recovery.ts`) deletes orphan staging caches (step 2) and orphan serving caches `dl/<bookId>` with no complete verified manifest (step 4), and runs once per document load via `useOfflineRecovery` (mounted in `AppShell.tsx`) plus on SW activation (`sw.ts`). Before adding cleanup logic to a hook, check `recovery.ts` first — a PR Lens finding on #1715 claimed refresh never checks cache bytes, but that reconciliation exists in the recovery module, not in the hook.

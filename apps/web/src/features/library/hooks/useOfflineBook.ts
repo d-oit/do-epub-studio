@@ -55,10 +55,12 @@ export function useOfflineBook(bookId: string | undefined) {
       }
       return;
     }
-    // Manifest is gone — check if cache bytes remain (partial removal).
-    // If the manifest was removed but caches could not be deleted, the book
-    // is not ready but cleanup may need retry. We surface not-downloaded
-    // since without a manifest the book cannot be opened offline.
+    // Manifest is gone — the book cannot be opened offline, so surface
+    // not-downloaded. Orphaned cache bytes (e.g. from a partial removal) are
+    // reconciled by recoverOfflineStorage (lib/offline/recovery.ts), which runs
+    // at every app start (useOfflineRecovery in AppShell) and on service-worker
+    // activation (sw.ts) and removes orphan staging and serving caches; refresh
+    // deliberately does not duplicate that deletion path here.
     if (mountedRef.current) setStatus({ kind: 'not-downloaded' });
   }, [bookId]);
 
