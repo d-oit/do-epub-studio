@@ -61,10 +61,7 @@ describe('ReaderSettingsPanel', () => {
   it('shows line-height controls when not fixed-layout', () => {
     render(<ReaderSettingsPanel {...mockProps} isFixedLayout={false} />);
     expect(screen.getByText('settings.lineHeight')).toBeTruthy();
-    expect(screen.getByLabelText('settings.lineHeight.2')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(screen.getByLabelText('settings.lineHeight.2')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('calls onSetLineHeight when a line-height button is clicked', () => {
