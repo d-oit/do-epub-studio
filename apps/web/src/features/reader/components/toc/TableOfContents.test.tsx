@@ -193,6 +193,16 @@ describe('TableOfContents', () => {
     expect(screen.getByText('Chapter 1')).toBeInTheDocument();
   });
 
+  it('scrolls a nested active item into view after auto-expanding its ancestors', () => {
+    const scrollIntoViewMock = vi.fn();
+    window.HTMLButtonElement.prototype.scrollIntoView = scrollIntoViewMock;
+
+    render(<TableOfContents {...mockProps} toc={mockNestedToc} currentChapter="section21.xhtml" />);
+
+    expect(screen.getByText('Section 2.1')).toBeInTheDocument();
+    expect(scrollIntoViewMock).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
+  });
+
   it('marks nested current chapter with aria-current', () => {
     render(<TableOfContents {...mockProps} toc={mockNestedToc} currentChapter="section21.xhtml" />);
     const activeItem = screen.getByText('Section 2.1');

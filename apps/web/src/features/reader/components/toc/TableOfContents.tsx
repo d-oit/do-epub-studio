@@ -126,12 +126,14 @@ export function TableOfContents({
   // Scroll the active chapter into view after the list mounts. For virtualized
   // lists we pass scrollToIndex to VirtualList so it can position the active
   // item even when it's outside the initial visible window. For short lists
-  // the ref attaches directly.
+  // the ref attaches directly. activeIndex is a dep (and guard) so the effect
+  // re-runs when auto-expanding ancestors mounts a nested active item after
+  // the first pass — mirroring VirtualList's [scrollToIndex, itemHeight] deps.
   useEffect(() => {
-    if (isOpen && !shouldVirtualize && activeItemRef.current) {
+    if (isOpen && !shouldVirtualize && activeIndex >= 0 && activeItemRef.current) {
       activeItemRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-  }, [isOpen, shouldVirtualize]);
+  }, [isOpen, shouldVirtualize, activeIndex]);
 
   const onVisibleRangeChange = useCallback((start: number, end: number) => {
     void start;

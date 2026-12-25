@@ -100,7 +100,7 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   'session.refresh': 'Ingelogd blijven',
   'session.expired': 'Je sessie is beëindigd. Log opnieuw in.',
   'reader.tableOfContents': 'Inhoudsopgave',
-  'reader.toc.expand': 'Sectie uitouwen',
+  'reader.toc.expand': 'Sectie uitvouwen',
   'reader.toc.collapse': 'Sectie inklappen',
   'reader.bookmarks': 'Bladwijzers',
   'reader.bookmarks_with_count': 'Bladwijzers ({count})',
