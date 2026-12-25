@@ -49,6 +49,29 @@ fi
 
 log "Using base branch: origin/$BASE_BRANCH"
 
+# Capture the remote branch's actual tip for the push lease (AGENTS.md TIER 1:
+# rewritten branches are pushed with an explicit expected-remote-SHA lease).
+# The fetch refreshes the tracking ref and guarantees the tip object exists
+# locally so the ancestry guard below can evaluate it; ls-remote is the
+# authoritative answer on whether the remote branch exists at all.
+git fetch origin "$CURRENT_BRANCH" 2>/dev/null || true
+if ! REMOTE_BRANCH_SHA=$(git ls-remote origin "refs/heads/$CURRENT_BRANCH" 2>/dev/null | awk 'NR==1 {print $1}'); then
+    error "Failed to query origin/$CURRENT_BRANCH"
+    error "Cannot push safely without knowing the remote tip"
+    exit 1
+fi
+
+# Guard (runs BEFORE any rebase): if the remote branch has commits the local
+# branch does not contain, a rebase + force-push would silently drop that work.
+# STOP and reconcile manually instead (AGENTS.md TIER 1: never force over a
+# moved remote head, never auto-retry a rejected lease).
+if [[ -n "$REMOTE_BRANCH_SHA" ]] && ! git merge-base --is-ancestor "$REMOTE_BRANCH_SHA" HEAD 2>/dev/null; then
+    error "origin/$CURRENT_BRANCH has commits that are not in the local branch"
+    error "Refusing to rebase or force-push over remote work."
+    error "Reconcile manually first: git fetch origin $CURRENT_BRANCH && git log HEAD..origin/$CURRENT_BRANCH"
+    exit 1
+fi
+
 log "Checking branch sync status..."
 
 MERGE_BASE=$(git merge-base "origin/$BASE_BRANCH" HEAD 2>/dev/null || true)
@@ -63,35 +86,44 @@ if [[ "$MERGE_BASE" != "$ORIGIN_BASE_SHA" ]]; then
     warn "Local branch is behind origin/$BASE_BRANCH"
     warn "Remote has new commits that need to be incorporated"
 
-    # Warn (but do not fail) if the working tree has uncommitted changes.
-    # --autostash below safely sets them aside for the rebase and restores
-    # them afterward, so unrelated in-progress work is never lost.
-    if ! git diff --quiet || ! git diff --cached --quiet; then
-        warn "Uncommitted changes detected — they will be autostashed during the rebase"
-    fi
+    if [[ "$CHECK_ONLY" == true ]]; then
+        # Check-only must stay side-effect free: the rebase runs in the real
+        # push phase, after this preflight has validated the remote state.
+        warn "Rebase onto origin/$BASE_BRANCH deferred to the push phase (check-only makes no changes)"
+    else
+        # Warn (but do not fail) if the working tree has uncommitted changes.
+        # --autostash below safely sets them aside for the rebase and restores
+        # them afterward, so unrelated in-progress work is never lost.
+        if ! git diff --quiet || ! git diff --cached --quiet; then
+            warn "Uncommitted changes detected — they will be autostashed during the rebase"
+        fi
 
-    log "Rebasing onto origin/$BASE_BRANCH (autostash)..."
-    # --autostash stashes uncommitted changes before rebasing and reapplies
-    # them after. This replaces the old temp-branch probe, which ran a real
-    # rebase against a dirty tree, swallowed stderr, and misreported a
-    # "rebase refused (dirty tree)" error as "Rebase would have conflicts".
-    # On a genuine conflict, --abort restores the branch and the stash.
-    if ! git rebase --autostash "origin/$BASE_BRANCH"; then
-        error "Rebase onto origin/$BASE_BRANCH failed (conflict)."
-        error "The branch has been restored to its pre-rebase state."
-        error "Retry manually: git pull --rebase origin $BASE_BRANCH"
-        git rebase --abort 2>/dev/null || true
-        exit 1
-    fi
+        log "Rebasing onto origin/$BASE_BRANCH (autostash)..."
+        # --autostash stashes uncommitted changes before rebasing and reapplies
+        # them after. This replaces the old temp-branch probe, which ran a real
+        # rebase against a dirty tree, swallowed stderr, and misreported a
+        # "rebase refused (dirty tree)" error as "Rebase would have conflicts".
+        # On a genuine conflict, --abort restores the branch and the stash.
+        if ! git rebase --autostash "origin/$BASE_BRANCH"; then
+            error "Rebase onto origin/$BASE_BRANCH failed (conflict)."
+            error "The branch has been restored to its pre-rebase state."
+            error "Retry manually: git pull --rebase origin $BASE_BRANCH"
+            git rebase --abort 2>/dev/null || true
+            exit 1
+        fi
 
-    success "Rebased successfully"
+        success "Rebased successfully"
+    fi
 fi
 
-if git show-ref --verify --quiet "refs/remotes/origin/$CURRENT_BRANCH" 2>/dev/null; then
-    if ! git merge-base --is-ancestor "origin/$CURRENT_BRANCH" HEAD 2>/dev/null; then
-        warn "Remote branch has diverged from local"
-        warn "Remote will be force-updated"
-    fi
+# A rebase (or any local rewrite) can leave the remote tip outside the local
+# history; that push needs the TIER 1 lease. The pre-rebase ancestry guard
+# above already proved the remote tip contained no work absent locally, so the
+# guard plus the explicit-SHA lease replaces --force-if-includes, which would
+# false-reject rebases that drop commits whose patch is already upstream.
+NEEDS_FORCE=false
+if [[ -n "$REMOTE_BRANCH_SHA" ]] && ! git merge-base --is-ancestor "$REMOTE_BRANCH_SHA" HEAD 2>/dev/null; then
+    NEEDS_FORCE=true
 fi
 
 if [[ "$CHECK_ONLY" == true ]]; then
@@ -101,10 +133,19 @@ fi
 
 log "Pushing to origin/$CURRENT_BRANCH..."
 
-if ! git push -u origin "$CURRENT_BRANCH" 2>&1; then
-    error "Push failed"
-    error "Check remote permissions and network connection"
-    exit 1
+if [[ "$NEEDS_FORCE" == true ]]; then
+    log "Local history was rewritten — pushing with lease (expected remote ${REMOTE_BRANCH_SHA:0:8})"
+    if ! git push --force-with-lease="$CURRENT_BRANCH:$REMOTE_BRANCH_SHA" -u origin "$CURRENT_BRANCH" 2>&1; then
+        error "Lease push failed — the remote branch moved since it was queried"
+        error "STOP: reconcile manually per AGENTS.md TIER 1; never auto-retry a rejected lease"
+        exit 1
+    fi
+else
+    if ! git push -u origin "$CURRENT_BRANCH" 2>&1; then
+        error "Push failed"
+        error "Check remote permissions and network connection"
+        exit 1
+    fi
 fi
 
 LOCAL_SHA=$(git rev-parse HEAD)
