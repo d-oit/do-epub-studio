@@ -19,11 +19,15 @@ interface ReaderSettingsPanelProps {
   theme: 'light' | 'dark' | 'sepia' | 'system';
   fontSize: 'small' | 'medium' | 'large' | 'xlarge';
   fontFamily: 'serif' | 'sans-serif' | 'monospace';
+  lineHeight?: number;
+  pageWidth?: 'narrow' | 'normal' | 'wide' | 'full';
   direction?: PageDirection;
   writingMode?: WritingMode;
   onSetTheme: (theme: 'light' | 'dark' | 'sepia' | 'system') => void;
   onSetFontSize: (size: 'small' | 'medium' | 'large' | 'xlarge') => void;
   onSetFontFamily: (family: 'serif' | 'sans-serif' | 'monospace') => void;
+  onSetLineHeight?: (lineHeight: number) => void;
+  onSetPageWidth?: (pageWidth: 'narrow' | 'normal' | 'wide' | 'full') => void;
   onSetDirection?: (direction: PageDirection) => void;
   onSetWritingMode?: (writingMode: WritingMode) => void;
   aiEnabled: boolean;
@@ -38,11 +42,15 @@ export function ReaderSettingsPanel({
   theme,
   fontSize,
   fontFamily,
+  lineHeight,
+  pageWidth,
   direction,
   writingMode,
   onSetTheme,
   onSetFontSize,
   onSetFontFamily,
+  onSetLineHeight,
+  onSetPageWidth,
   onSetDirection,
   onSetWritingMode,
   aiEnabled,
@@ -168,6 +176,61 @@ export function ReaderSettingsPanel({
                   }}
                 >
                   {t(`reader.settings.fontFamily.${family}`)}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
+        {!isFixedLayout && onSetLineHeight && lineHeight !== undefined && (
+          <fieldset className="min-w-0">
+            <legend className="eyebrow block mb-2">{t('settings.lineHeight')}</legend>
+            <div className="flex gap-1.5 p-1 bg-background-secondary rounded-lg">
+              {([1, 2, 3] as const).map((lh) => (
+                <button
+                  key={lh}
+                  onClick={() => onSetLineHeight(lh)}
+                  aria-pressed={lineHeight === lh}
+                  aria-label={t(`settings.lineHeight.${lh}`)}
+                  className={`
+                    min-h-11 flex-1 py-1.5 text-xs rounded-md transition-all duration-150 outline-none
+                    focus-visible:ring-2 focus-visible:ring-accent
+                    ${
+                      lineHeight === lh
+                        ? 'bg-background shadow-sm text-foreground font-semibold'
+                        : 'text-foreground-muted hover:text-foreground'
+                    }
+                  `}
+                >
+                  {t(`settings.lineHeight.${lh}`)}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
+        {!isFixedLayout && onSetPageWidth && pageWidth !== undefined && (
+          <fieldset className="min-w-0">
+            <legend className="eyebrow block mb-2">{t('settings.pageWidth')}</legend>
+            <div className="grid grid-cols-2 gap-1.5">
+              {/* eslint-disable-next-line i18next/no-literal-string -- option keys passed to t() */}
+              {(['narrow', 'normal', 'wide', 'full'] as const).map((pw) => (
+                <button
+                  key={pw}
+                  onClick={() => onSetPageWidth(pw)}
+                  aria-pressed={pageWidth === pw}
+                  aria-label={t(`settings.pageWidth.${pw}`)}
+                  className={`
+                    min-h-11 px-2 py-1.5 text-xs rounded-lg border transition-all duration-150 outline-none
+                    focus-visible:ring-2 focus-visible:ring-accent
+                    ${
+                      pageWidth === pw
+                        ? 'bg-primary-700 text-background border-primary-700 font-medium shadow-sm'
+                        : 'bg-background-secondary text-foreground border-border hover:border-foreground-muted'
+                    }
+                  `}
+                >
+                  {t(`settings.pageWidth.${pw}`)}
                 </button>
               ))}
             </div>
