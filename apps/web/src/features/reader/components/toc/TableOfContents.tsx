@@ -161,9 +161,7 @@ export function TableOfContents({
               type="button"
               onClick={() => toggleExpanded(item.href)}
               aria-expanded={isExpanded}
-              aria-label={
-                isExpanded ? t('reader.toc.collapse') : t('reader.toc.expand')
-              }
+              aria-label={isExpanded ? t('reader.toc.collapse') : t('reader.toc.expand')}
               className="min-h-11 min-w-11 flex items-center justify-center text-foreground-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent outline-none rounded shrink-0"
             >
               <svg
@@ -248,9 +246,7 @@ export function TableOfContents({
           ) : (
             <nav className="overflow-y-auto h-full" data-testid="toc-list">
               {flatItems.map((flat, index) => (
-                <Fragment key={`${flat.item.href}-${index}`}>
-                  {renderTocItem(flat, index)}
-                </Fragment>
+                <Fragment key={`${flat.item.href}-${index}`}>{renderTocItem(flat, index)}</Fragment>
               ))}
             </nav>
           )

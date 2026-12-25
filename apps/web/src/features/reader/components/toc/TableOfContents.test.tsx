@@ -185,9 +185,7 @@ describe('TableOfContents', () => {
   });
 
   it('auto-expands ancestors of the current chapter', () => {
-    render(
-      <TableOfContents {...mockProps} toc={mockNestedToc} currentChapter="section21.xhtml" />,
-    );
+    render(<TableOfContents {...mockProps} toc={mockNestedToc} currentChapter="section21.xhtml" />);
     // Section 2.1 is nested inside Chapter 2 which is inside Part 1.
     // All ancestors should be auto-expanded.
     expect(screen.getByText('Section 2.1')).toBeInTheDocument();
@@ -196,17 +194,13 @@ describe('TableOfContents', () => {
   });
 
   it('marks nested current chapter with aria-current', () => {
-    render(
-      <TableOfContents {...mockProps} toc={mockNestedToc} currentChapter="section21.xhtml" />,
-    );
+    render(<TableOfContents {...mockProps} toc={mockNestedToc} currentChapter="section21.xhtml" />);
     const activeItem = screen.getByText('Section 2.1');
     expect(activeItem).toHaveAttribute('aria-current', 'location');
   });
 
   it('calls onNavigate when a nested item is clicked', () => {
-    render(
-      <TableOfContents {...mockProps} toc={mockNestedToc} currentChapter="section21.xhtml" />,
-    );
+    render(<TableOfContents {...mockProps} toc={mockNestedToc} currentChapter="section21.xhtml" />);
     fireEvent.click(screen.getByText('Section 2.1'));
     expect(mockProps.onNavigate).toHaveBeenCalledWith('section21.xhtml');
   });
