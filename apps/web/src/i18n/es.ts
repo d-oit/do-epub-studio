@@ -883,6 +883,9 @@ export const es: Record<TranslationKeys, TranslationValue> = {
   'library.offline.ready': 'Disponible sin conexión',
   'library.offline.remove': 'Quitar copia sin conexión',
   'library.offline.retry': 'Reintentar descarga',
+  'library.offline.removing': 'Eliminando…',
+  'library.offline.removeFailed': 'Error al eliminar la copia sin conexión',
+  'library.offline.retryRemove': 'Reintentar eliminación',
   'storage.persistence.persisted': 'Almacenamiento persistente concedido',
   'storage.persistence.requested': 'Almacenamiento persistente aún no concedido',
   'storage.persistence.denied':

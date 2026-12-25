@@ -994,6 +994,9 @@ export const fr: Record<TranslationKeys, TranslationValue> = {
   'library.offline.ready': 'Disponible hors ligne',
   'library.offline.remove': 'Supprimer la copie hors ligne',
   'library.offline.retry': 'Réessayer le téléchargement',
+  'library.offline.removing': 'Suppression…',
+  'library.offline.removeFailed': 'Échec de la suppression de la copie hors ligne',
+  'library.offline.retryRemove': 'Réessayer la suppression',
   'storage.persistence.persisted': 'Stockage persistant accordé',
   'storage.persistence.requested': 'Stockage persistant pas encore accordé',
   'storage.persistence.denied':

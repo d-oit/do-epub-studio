@@ -878,6 +878,9 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'library.offline.ready': 'オフラインで利用可能',
   'library.offline.remove': 'オフライン版を削除',
   'library.offline.retry': 'ダウンロードを再試行',
+  'library.offline.removing': '削除中…',
+  'library.offline.removeFailed': 'オフラインコピーの削除に失敗しました',
+  'library.offline.retryRemove': '削除を再試行',
   'storage.persistence.persisted': '永続ストレージが許可されました',
   'storage.persistence.requested': '永続ストレージはまだ許可されていません',
   'storage.persistence.denied':

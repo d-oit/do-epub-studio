@@ -34,6 +34,31 @@ function OfflineControl({ bookId }: { bookId: string }) {
     );
   }
 
+  if (status.kind === 'removing') {
+    return (
+      <span className="mt-3 flex items-center gap-2 text-xs text-foreground-muted" role="status">
+        <span className="size-3 animate-spin rounded-full border border-current border-t-transparent" />
+        {t('library.offline.removing')}
+      </span>
+    );
+  }
+
+  if (status.kind === 'remove-failed') {
+    return (
+      <span className="mt-3 flex items-center gap-2 text-xs text-semantic-error" role="alert">
+        <span>{t('library.offline.removeFailed')}</span>
+        <button
+          type="button"
+          onClick={() => void remove()}
+          disabled={busy}
+          className="text-foreground-muted underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
+        >
+          {t('library.offline.retryRemove')}
+        </button>
+      </span>
+    );
+  }
+
   if (status.kind === 'downloading') {
     return (
       <span className="mt-3 flex items-center gap-2 text-xs text-foreground-muted">

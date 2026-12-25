@@ -18,7 +18,9 @@ export type OfflineBookStatus =
   | { kind: 'not-downloaded' }
   | { kind: 'downloading'; percent: number | null }
   | { kind: 'ready' }
-  | { kind: 'failed'; message?: string };
+  | { kind: 'failed'; message?: string }
+  | { kind: 'removing' }
+  | { kind: 'remove-failed'; message?: string };
 
 export function useOfflineBook(bookId: string | undefined) {
   const sessionToken = useAuthStore((state) => state.sessionToken);
@@ -53,6 +55,12 @@ export function useOfflineBook(bookId: string | undefined) {
       }
       return;
     }
+    // Manifest is gone — the book cannot be opened offline, so surface
+    // not-downloaded. Orphaned cache bytes (e.g. from a partial removal) are
+    // reconciled by recoverOfflineStorage (lib/offline/recovery.ts), which runs
+    // at every app start (useOfflineRecovery in AppShell) and on service-worker
+    // activation (sw.ts) and removes orphan staging and serving caches; refresh
+    // deliberately does not duplicate that deletion path here.
     if (mountedRef.current) setStatus({ kind: 'not-downloaded' });
   }, [bookId]);
 
@@ -106,6 +114,7 @@ export function useOfflineBook(bookId: string | undefined) {
   const remove = useCallback(async () => {
     if (!bookId || busy) return;
     setBusy(true);
+    if (mountedRef.current) setStatus({ kind: 'removing' });
     try {
       const manifest = await getManifest(bookId);
       const cacheStorage = getCacheStorage();
@@ -119,6 +128,11 @@ export function useOfflineBook(bookId: string | undefined) {
         await removeManifest(bookId);
       }
       if (mountedRef.current) setStatus({ kind: 'not-downloaded' });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : undefined;
+      if (mountedRef.current) {
+        setStatus({ kind: 'remove-failed', message });
+      }
     } finally {
       if (mountedRef.current) setBusy(false);
     }

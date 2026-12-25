@@ -882,6 +882,9 @@ export const it: Record<TranslationKeys, TranslationValue> = {
   'library.offline.ready': 'Disponibile offline',
   'library.offline.remove': 'Rimuovi copia offline',
   'library.offline.retry': 'Riprova download',
+  'library.offline.removing': 'Rimozione…',
+  'library.offline.removeFailed': 'Impossibile rimuovere la copia offline',
+  'library.offline.retryRemove': 'Riprova rimozione',
   'storage.persistence.persisted': 'Archiviazione persistente concessa',
   'storage.persistence.requested': 'Archiviazione persistente non ancora concessa',
   'storage.persistence.denied':
