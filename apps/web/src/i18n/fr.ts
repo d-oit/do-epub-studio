@@ -101,6 +101,8 @@ export const fr: Record<TranslationKeys, TranslationValue> = {
   'session.refresh': 'Rester connecté',
   'session.expired': 'Votre session est terminée. Veuillez vous reconnecter.',
   'reader.tableOfContents': 'Sommaire',
+  'reader.toc.expand': 'Développer la section',
+  'reader.toc.collapse': 'Réduire la section',
   'reader.bookmarks': 'Signets',
   'reader.bookmarks_with_count': 'Signets ({count})',
   'reader.exportNotes': 'Exporter les notes',

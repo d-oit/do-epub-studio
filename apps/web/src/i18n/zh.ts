@@ -90,6 +90,8 @@ export const zh: Record<TranslationKeys, TranslationValue> = {
   'session.refresh': '保持登录',
   'session.expired': '您的会话已结束。请重新登录。',
   'reader.tableOfContents': '目录',
+  'reader.toc.expand': '展开部分',
+  'reader.toc.collapse': '收起部分',
   'reader.bookmarks': '书签',
   'reader.bookmarks_with_count': '书签 ({count})',
   'reader.exportNotes': '导出笔记',

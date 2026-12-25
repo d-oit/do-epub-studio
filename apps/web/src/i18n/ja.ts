@@ -98,6 +98,8 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'session.refresh': 'ログイン状態を維持',
   'session.expired': 'セッションが終了しました。再度ログインしてください。',
   'reader.tableOfContents': '目次',
+  'reader.toc.expand': 'セクションを展開',
+  'reader.toc.collapse': 'セクションを折りたたむ',
   'reader.bookmarks': 'ブックマーク',
   'reader.bookmarks_with_count': 'ブックマーク ({count})',
   'reader.export.title': '注釈をエクスポート',

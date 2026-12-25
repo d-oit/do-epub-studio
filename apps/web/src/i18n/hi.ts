@@ -98,6 +98,8 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
   'session.refresh': 'लॉग इन रहें',
   'session.expired': 'आपका सत्र समाप्त हो गया है। कृपया फिर से लॉग इन करें।',
   'reader.tableOfContents': 'विषय सूची',
+  'reader.toc.expand': 'अनुभाग विस्तारित करें',
+  'reader.toc.collapse': 'अनुभाग संकुचित करें',
   'reader.bookmarks': 'बुकमार्क',
   'reader.bookmarks_with_count': 'बुकमार्क ({count})',
   'reader.exportNotes': 'नोट निर्यात करें',

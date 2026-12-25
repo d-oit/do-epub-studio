@@ -100,6 +100,8 @@ export const de: Record<TranslationKeys, TranslationValue> = {
   'session.refresh': 'Angemeldet bleiben',
   'session.expired': 'Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.',
   'reader.tableOfContents': 'Inhalt',
+  'reader.toc.expand': 'Abschnitt erweitern',
+  'reader.toc.collapse': 'Abschnitt einklappen',
   'reader.bookmarks': 'Lesezeichen',
   'reader.bookmarks_with_count': 'Lesezeichen ({count})',
   'reader.exportNotes': 'Notizen exportieren',

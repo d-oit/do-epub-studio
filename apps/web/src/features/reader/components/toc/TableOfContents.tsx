@@ -1,4 +1,4 @@
-import { useRef, useEffect, useCallback, Fragment } from 'react';
+import { useRef, useEffect, useCallback, useState, useMemo, Fragment } from 'react';
 import { useFocusTrap } from '@do-epub-studio/ui';
 import { IconButton } from '../../../../components/ui';
 import { VirtualList } from '../../../../components/VirtualList';
@@ -21,11 +21,61 @@ interface TableOfContentsProps {
   direction?: 'ltr' | 'rtl';
 }
 
+interface FlatTocItem {
+  item: TocItem;
+  depth: number;
+  hasChildren: boolean;
+  isExpanded: boolean;
+}
+
 // Render all items eagerly when count is at or below this; virtualize above it.
 // Threshold derived from a measured TBT of < 200ms for the reader on 200 chapters
 // (per plan 065 acceptance criteria).
 const VIRTUALIZE_THRESHOLD = 50;
 const TOC_ITEM_HEIGHT = 44; // px-3 py-2 text-sm rounded + touch-target
+
+function collectAncestorHrefs(items: TocItem[], targetHref: string | null): Set<string> {
+  const ancestors = new Set<string>();
+  if (!targetHref) return ancestors;
+
+  function search(nodes: TocItem[], path: string[]): boolean {
+    for (const node of nodes) {
+      if (node.href === targetHref) {
+        for (const href of path) ancestors.add(href);
+        return true;
+      }
+      if (node.subitems && node.subitems.length > 0) {
+        if (search(node.subitems, [...path, node.href])) return true;
+      }
+    }
+    return false;
+  }
+
+  search(items, []);
+  return ancestors;
+}
+
+function flattenVisibleToc(items: TocItem[], expanded: Set<string>, depth = 0): FlatTocItem[] {
+  const result: FlatTocItem[] = [];
+  for (const item of items) {
+    const hasChildren = !!(item.subitems && item.subitems.length > 0);
+    const isExpanded = expanded.has(item.href);
+    result.push({ item, depth, hasChildren, isExpanded });
+    if (hasChildren && isExpanded && item.subitems) {
+      result.push(...flattenVisibleToc(item.subitems, expanded, depth + 1));
+    }
+  }
+  return result;
+}
+
+function countAllItems(items: TocItem[]): number {
+  let count = 0;
+  for (const item of items) {
+    count += 1;
+    if (item.subitems) count += countAllItems(item.subitems);
+  }
+  return count;
+}
 
 export function TableOfContents({
   isOpen,
@@ -40,10 +90,38 @@ export function TableOfContents({
   const activeItemRef = useRef<HTMLButtonElement>(null);
   useFocusTrap(isOpen, panelRef);
 
-  const shouldVirtualize = toc.length > VIRTUALIZE_THRESHOLD;
-  const activeIndex = toc.findIndex((item) => currentChapter === item.href);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+
+  const totalItemCount = useMemo(() => countAllItems(toc), [toc]);
+  const shouldVirtualize = totalItemCount > VIRTUALIZE_THRESHOLD;
+
+  // Auto-expand ancestors of the current chapter when it changes.
+  useEffect(() => {
+    if (!currentChapter) return;
+    setExpanded((prev) => {
+      const ancestors = collectAncestorHrefs(toc, currentChapter);
+      const next = new Set(prev);
+      for (const href of ancestors) next.add(href);
+      return next;
+    });
+  }, [currentChapter, toc]);
+
+  const flatItems = useMemo(() => flattenVisibleToc(toc, expanded), [toc, expanded]);
+  const activeIndex = flatItems.findIndex((f) => currentChapter === f.item.href);
 
   useKeyboardShortcut('Escape', onClose, { enabled: isOpen });
+
+  const toggleExpanded = useCallback((href: string) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(href)) {
+        next.delete(href);
+      } else {
+        next.add(href);
+      }
+      return next;
+    });
+  }, []);
 
   // Scroll the active chapter into view after the list mounts. For virtualized
   // lists we pass scrollToIndex to VirtualList so it can position the active
@@ -56,38 +134,72 @@ export function TableOfContents({
   }, [isOpen, shouldVirtualize]);
 
   const onVisibleRangeChange = useCallback((start: number, end: number) => {
-    // Attach activeItemRef to the first active item in the visible range.
-    // (Only used as a fallback when not virtualized; the ref is the
-    // direct-attached active button.)
     void start;
     void end;
   }, []);
 
   const renderTocItem = useCallback(
-    (item: TocItem, index: number) => {
+    (flat: FlatTocItem, index: number) => {
+      const { item, depth, hasChildren, isExpanded } = flat;
       const isActive = currentChapter === item.href;
       const isRtlLocal = direction === 'rtl';
+      const indentStyle = {
+        paddingInlineStart: `${0.75 + depth * 1}rem`,
+      };
       return (
-        <button
-          ref={isActive ? activeItemRef : undefined}
-          onClick={() => {
-            onNavigate(item.href);
-          }}
-          aria-current={isActive ? 'location' : undefined}
-          className={`w-full px-3 py-2 text-sm rounded transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent outline-none flex items-center min-h-[44px] ${
-            isRtlLocal ? 'text-right justify-end' : 'text-left justify-start'
-          } ${
+        <div
+          className={`flex items-center min-h-[44px] rounded transition-colors duration-150 ${
             isActive
               ? 'bg-background-secondary text-foreground font-medium shadow-sm'
               : 'text-foreground hover:bg-background-secondary'
           }`}
+          style={indentStyle}
           data-toc-index={index}
         >
-          {item.label}
-        </button>
+          {hasChildren ? (
+            <button
+              type="button"
+              onClick={() => toggleExpanded(item.href)}
+              aria-expanded={isExpanded}
+              aria-label={
+                isExpanded ? t('reader.toc.collapse') : t('reader.toc.expand')
+              }
+              className="min-h-11 min-w-11 flex items-center justify-center text-foreground-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent outline-none rounded shrink-0"
+            >
+              <svg
+                className={`w-4 h-4 transition-transform duration-150 ${isExpanded ? 'rotate-90' : ''} ${isRtlLocal ? 'rtl:rotate-180' : ''}`}
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M9 5l7 7-7 7"
+                />
+              </svg>
+            </button>
+          ) : (
+            <span className="w-11 shrink-0" aria-hidden="true" />
+          )}
+          <button
+            ref={isActive ? activeItemRef : undefined}
+            onClick={() => {
+              onNavigate(item.href);
+            }}
+            aria-current={isActive ? 'location' : undefined}
+            className={`flex-1 px-3 py-2 text-sm rounded transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent outline-none flex items-center min-h-[44px] ${
+              isRtlLocal ? 'text-right justify-end' : 'text-left justify-start'
+            }`}
+          >
+            {item.label}
+          </button>
+        </div>
       );
     },
-    [currentChapter, direction, onNavigate],
+    [currentChapter, direction, onNavigate, t, toggleExpanded],
   );
 
   if (!isOpen) return null;
@@ -125,7 +237,7 @@ export function TableOfContents({
         {toc.length > 0 ? (
           shouldVirtualize ? (
             <VirtualList
-              items={toc}
+              items={flatItems}
               itemHeight={TOC_ITEM_HEIGHT}
               className="h-full"
               ariaLabel={t('reader.tableOfContents')}
@@ -135,11 +247,10 @@ export function TableOfContents({
             />
           ) : (
             <nav className="overflow-y-auto h-full" data-testid="toc-list">
-              {toc.map((item, index) => (
-                // renderTocItem returns the element itself (VirtualList keys its
-                // own <li>), so the map site owns the key for the non-virtualized
-                // list. Index disambiguates duplicate hrefs.
-                <Fragment key={`${item.href}-${index}`}>{renderTocItem(item, index)}</Fragment>
+              {flatItems.map((flat, index) => (
+                <Fragment key={`${flat.item.href}-${index}`}>
+                  {renderTocItem(flat, index)}
+                </Fragment>
               ))}
             </nav>
           )

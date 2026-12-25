@@ -104,6 +104,8 @@ export const en = {
   'session.refresh': 'Stay signed in',
   'session.expired': 'Your session has ended. Please sign in again.',
   'reader.tableOfContents': 'Contents',
+  'reader.toc.expand': 'Expand section',
+  'reader.toc.collapse': 'Collapse section',
   'reader.bookmarks': 'Bookmarks',
   'reader.bookmarks_with_count': 'Bookmarks ({count})',
   'reader.exportNotes': 'Export Notes',

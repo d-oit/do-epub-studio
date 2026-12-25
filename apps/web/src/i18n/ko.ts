@@ -97,6 +97,8 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'session.refresh': '로그인 유지',
   'session.expired': '세션이 종료되었습니다. 다시 로그인해주세요.',
   'reader.tableOfContents': '목차',
+  'reader.toc.expand': '섹션 확장',
+  'reader.toc.collapse': '섹션 축소',
   'reader.bookmarks': '북마크',
   'reader.bookmarks_with_count': '북마크 ({count})',
   'reader.export.title': '주석 내보내기',

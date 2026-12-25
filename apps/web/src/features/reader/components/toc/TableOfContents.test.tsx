@@ -28,6 +28,22 @@ describe('TableOfContents', () => {
     { label: 'Chapter 3', href: 'chapter3.xhtml' },
   ];
 
+  const mockNestedToc = [
+    {
+      label: 'Part 1',
+      href: 'part1.xhtml',
+      subitems: [
+        { label: 'Chapter 1', href: 'chapter1.xhtml' },
+        {
+          label: 'Chapter 2',
+          href: 'chapter2.xhtml',
+          subitems: [{ label: 'Section 2.1', href: 'section21.xhtml' }],
+        },
+      ],
+    },
+    { label: 'Part 2', href: 'part2.xhtml' },
+  ];
+
   const mockProps = {
     isOpen: true,
     toc: mockToc,
@@ -64,7 +80,6 @@ describe('TableOfContents', () => {
 
   it('calls onClose when close button is clicked', () => {
     render(<TableOfContents {...mockProps} />);
-    // The close button has aria-label="a11y.close" (from mock t returning the key)
     fireEvent.click(screen.getByLabelText('a11y.close'));
     expect(mockProps.onClose).toHaveBeenCalled();
   });
@@ -89,14 +104,11 @@ describe('TableOfContents', () => {
       href: `chapter${i + 1}.xhtml`,
     }));
     const { container } = render(<TableOfContents {...mockProps} toc={longToc} />);
-    // VirtualList renders a <ul> for the scroll container (semantic list).
-    // The short-list path uses <nav> + plain <button> children.
     const list = container.querySelector('ul');
     expect(list).toBeInTheDocument();
-    // Should not mount all 60 buttons eagerly — only visible window
-    const buttons = container.querySelectorAll('button[data-toc-index]');
-    expect(buttons.length).toBeLessThan(longToc.length);
-    expect(buttons.length).toBeGreaterThan(0);
+    const items = container.querySelectorAll('[data-toc-index]');
+    expect(items.length).toBeLessThan(longToc.length);
+    expect(items.length).toBeGreaterThan(0);
   });
 
   it('passes scrollToIndex to VirtualList for active chapter in long TOC', () => {
@@ -104,16 +116,11 @@ describe('TableOfContents', () => {
       label: `Chapter ${i + 1}`,
       href: `chapter${i + 1}.xhtml`,
     }));
-    // Active chapter is at index 55 — outside the initial visible window
     const { container } = render(
       <TableOfContents {...mockProps} toc={longToc} currentChapter="chapter56.xhtml" />,
     );
-    // VirtualList should be rendered (long TOC triggers virtualization)
     const list = container.querySelector('ul');
     expect(list).toBeInTheDocument();
-    // The container should have scrolled (scrollTop > 0) to reveal the active chapter
-    // In jsdom, scrollTop doesn't actually change, but we can verify the effect ran
-    // by checking that the VirtualList is present with the active item highlighted
   });
 
   it('marks the panel as a named inline-size container (ADR-105)', () => {
@@ -122,5 +129,117 @@ describe('TableOfContents', () => {
     expect(panel).toBeInTheDocument();
     expect(panel).toHaveClass('cq');
     expect(panel).toHaveClass('cq--toc-panel');
+  });
+
+  // --- Nested TOC tests (issue #1693) ---
+
+  it('renders nested toc top-level items', () => {
+    render(<TableOfContents {...mockProps} toc={mockNestedToc} currentChapter={null} />);
+    expect(screen.getByText('Part 1')).toBeInTheDocument();
+    expect(screen.getByText('Part 2')).toBeInTheDocument();
+  });
+
+  it('hides nested subitems when parent is collapsed', () => {
+    render(<TableOfContents {...mockProps} toc={mockNestedToc} currentChapter={null} />);
+    expect(screen.queryByText('Chapter 1')).not.toBeInTheDocument();
+    expect(screen.queryByText('Chapter 2')).not.toBeInTheDocument();
+  });
+
+  it('shows expand button for items with subitems', () => {
+    render(<TableOfContents {...mockProps} toc={mockNestedToc} currentChapter={null} />);
+    const expandButtons = screen.getAllByLabelText('reader.toc.expand');
+    expect(expandButtons.length).toBeGreaterThan(0);
+  });
+
+  it('does not show expand button for items without subitems', () => {
+    render(<TableOfContents {...mockProps} toc={mockToc} currentChapter={null} />);
+    expect(screen.queryByLabelText('reader.toc.expand')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('reader.toc.collapse')).not.toBeInTheDocument();
+  });
+
+  it('expands subitems when expand button is clicked', () => {
+    render(<TableOfContents {...mockProps} toc={mockNestedToc} currentChapter={null} />);
+    const expandButtons = screen.getAllByLabelText('reader.toc.expand');
+    expect(expandButtons.length).toBeGreaterThan(0);
+    const expandButton = expandButtons[0];
+    if (!expandButton) throw new Error('Expected expand button');
+    fireEvent.click(expandButton);
+    expect(screen.getByText('Chapter 1')).toBeInTheDocument();
+    expect(screen.getByText('Chapter 2')).toBeInTheDocument();
+  });
+
+  it('collapses subitems when collapse button is clicked', () => {
+    render(<TableOfContents {...mockProps} toc={mockNestedToc} currentChapter={null} />);
+    // First expand
+    const expandButtons = screen.getAllByLabelText('reader.toc.expand');
+    const expandButton = expandButtons[0];
+    if (!expandButton) throw new Error('Expected expand button');
+    fireEvent.click(expandButton);
+    expect(screen.getByText('Chapter 1')).toBeInTheDocument();
+    // Then collapse
+    const collapseButtons = screen.getAllByLabelText('reader.toc.collapse');
+    const collapseButton = collapseButtons[0];
+    if (!collapseButton) throw new Error('Expected collapse button');
+    fireEvent.click(collapseButton);
+    expect(screen.queryByText('Chapter 1')).not.toBeInTheDocument();
+  });
+
+  it('auto-expands ancestors of the current chapter', () => {
+    render(
+      <TableOfContents {...mockProps} toc={mockNestedToc} currentChapter="section21.xhtml" />,
+    );
+    // Section 2.1 is nested inside Chapter 2 which is inside Part 1.
+    // All ancestors should be auto-expanded.
+    expect(screen.getByText('Section 2.1')).toBeInTheDocument();
+    expect(screen.getByText('Chapter 2')).toBeInTheDocument();
+    expect(screen.getByText('Chapter 1')).toBeInTheDocument();
+  });
+
+  it('marks nested current chapter with aria-current', () => {
+    render(
+      <TableOfContents {...mockProps} toc={mockNestedToc} currentChapter="section21.xhtml" />,
+    );
+    const activeItem = screen.getByText('Section 2.1');
+    expect(activeItem).toHaveAttribute('aria-current', 'location');
+  });
+
+  it('calls onNavigate when a nested item is clicked', () => {
+    render(
+      <TableOfContents {...mockProps} toc={mockNestedToc} currentChapter="section21.xhtml" />,
+    );
+    fireEvent.click(screen.getByText('Section 2.1'));
+    expect(mockProps.onNavigate).toHaveBeenCalledWith('section21.xhtml');
+  });
+
+  it('supports multi-level nesting with independent expand/collapse', () => {
+    render(<TableOfContents {...mockProps} toc={mockNestedToc} currentChapter={null} />);
+    // Expand Part 1
+    const expandButtons = screen.getAllByLabelText('reader.toc.expand');
+    const firstExpand = expandButtons[0];
+    if (!firstExpand) throw new Error('Expected expand button');
+    fireEvent.click(firstExpand);
+    expect(screen.getByText('Chapter 1')).toBeInTheDocument();
+    expect(screen.getByText('Chapter 2')).toBeInTheDocument();
+    // Chapter 2 has its own subitems - Section 2.1 should still be hidden
+    expect(screen.queryByText('Section 2.1')).not.toBeInTheDocument();
+    // Expand Chapter 2
+    const newExpandButtons = screen.getAllByLabelText('reader.toc.expand');
+    const lastExpand = newExpandButtons[newExpandButtons.length - 1];
+    if (!lastExpand) throw new Error('Expected expand button');
+    fireEvent.click(lastExpand);
+    expect(screen.getByText('Section 2.1')).toBeInTheDocument();
+  });
+
+  it('sets aria-expanded correctly on disclosure buttons', () => {
+    render(<TableOfContents {...mockProps} toc={mockNestedToc} currentChapter={null} />);
+    const expandButtons = screen.getAllByLabelText('reader.toc.expand');
+    const expandButton = expandButtons[0];
+    if (!expandButton) throw new Error('Expected expand button');
+    expect(expandButton).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(expandButton);
+    const collapseButtons = screen.getAllByLabelText('reader.toc.collapse');
+    const collapseButton = collapseButtons[0];
+    if (!collapseButton) throw new Error('Expected collapse button');
+    expect(collapseButton).toHaveAttribute('aria-expanded', 'true');
   });
 });
