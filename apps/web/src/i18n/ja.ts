@@ -100,6 +100,7 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'reader.tableOfContents': '目次',
   'reader.toc.expand': 'セクションを展開',
   'reader.toc.collapse': 'セクションを折りたたむ',
+  'reader.toc.landmarks': 'ランドマーク',
   'reader.bookmarks': 'ブックマーク',
   'reader.bookmarks_with_count': 'ブックマーク ({count})',
   'reader.export.title': '注釈をエクスポート',

@@ -7,6 +7,12 @@ export interface TocItem {
   subitems?: TocItem[];
 }
 
+export interface LandmarkItem {
+  type?: string;
+  label: string;
+  href: string;
+}
+
 export interface BookInfo {
   title: string;
   creator?: string;

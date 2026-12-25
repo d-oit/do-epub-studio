@@ -11,9 +11,16 @@ interface TocItem {
   subitems?: TocItem[];
 }
 
+interface LandmarkItem {
+  type?: string;
+  label: string;
+  href: string;
+}
+
 interface TableOfContentsProps {
   isOpen: boolean;
   toc: TocItem[];
+  landmarks?: LandmarkItem[];
   currentChapter: string | null;
   onClose: () => void;
   onNavigate: (href: string) => void;
@@ -80,6 +87,7 @@ function countAllItems(items: TocItem[]): number {
 export function TableOfContents({
   isOpen,
   toc,
+  landmarks = [],
   currentChapter,
   onClose,
   onNavigate,
@@ -233,7 +241,7 @@ export function TableOfContents({
           </svg>
         </IconButton>
       </div>
-      <div className="flex-1 p-2 overflow-hidden">
+      <div className="flex-1 p-2 overflow-y-auto">
         {toc.length > 0 ? (
           shouldVirtualize ? (
             <VirtualList
@@ -246,7 +254,7 @@ export function TableOfContents({
               scrollToIndex={activeIndex >= 0 ? activeIndex : undefined}
             />
           ) : (
-            <nav className="overflow-y-auto h-full" data-testid="toc-list">
+            <nav data-testid="toc-list">
               {flatItems.map((flat, index) => (
                 <Fragment key={`${flat.item.href}-${index}`}>{renderTocItem(flat, index)}</Fragment>
               ))}
@@ -254,6 +262,37 @@ export function TableOfContents({
           )
         ) : (
           <p className="px-3 py-2 text-sm text-foreground-muted">{t('reader.noChapters')}</p>
+        )}
+        {landmarks.length > 0 && (
+          <nav
+            className="mt-4 pt-3 border-t border-border"
+            aria-label={t('reader.toc.landmarks')}
+            data-testid="toc-landmarks"
+          >
+            <h3 className="px-3 pb-2 text-xs font-semibold text-foreground-muted uppercase">
+              {t('reader.toc.landmarks')}
+            </h3>
+            {landmarks.map((landmark, index) => {
+              const isActive = currentChapter === landmark.href;
+              return (
+                <button
+                  key={`${landmark.href}-${index}`}
+                  type="button"
+                  onClick={() => onNavigate(landmark.href)}
+                  aria-current={isActive ? 'location' : undefined}
+                  className={`w-full px-3 py-2 text-sm rounded transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent outline-none flex items-center min-h-[44px] ${
+                    direction === 'rtl' ? 'text-right justify-end' : 'text-left justify-start'
+                  } ${
+                    isActive
+                      ? 'bg-background-secondary text-foreground font-medium shadow-sm'
+                      : 'text-foreground hover:bg-background-secondary'
+                  }`}
+                >
+                  {landmark.label}
+                </button>
+              );
+            })}
+          </nav>
         )}
       </div>
     </aside>

@@ -102,6 +102,7 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   'reader.tableOfContents': 'Inhoudsopgave',
   'reader.toc.expand': 'Sectie uitvouwen',
   'reader.toc.collapse': 'Sectie inklappen',
+  'reader.toc.landmarks': 'Baken',
   'reader.bookmarks': 'Bladwijzers',
   'reader.bookmarks_with_count': 'Bladwijzers ({count})',
   'reader.exportNotes': 'Notities exporteren',

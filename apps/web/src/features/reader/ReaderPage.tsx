@@ -168,7 +168,7 @@ export function ReaderPage() {
     highlights,
     comments,
   );
-  const { bookRef, renditionRef, currentChapterRef, toc, metadata, switchRendition } =
+  const { bookRef, renditionRef, currentChapterRef, toc, landmarks, metadata, switchRendition } =
     useReaderEpub(
       epubUrl,
       viewerRef,
@@ -377,6 +377,7 @@ export function ReaderPage() {
         <TableOfContents
           isOpen
           toc={toc}
+          landmarks={landmarks}
           currentChapter={currentChapter}
           onClose={() => setActivePanel(null)}
           onNavigate={(href) => void navigateToChapter(href)}

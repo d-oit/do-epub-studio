@@ -92,6 +92,7 @@ export const zh: Record<TranslationKeys, TranslationValue> = {
   'reader.tableOfContents': '目录',
   'reader.toc.expand': '展开部分',
   'reader.toc.collapse': '收起部分',
+  'reader.toc.landmarks': '地标',
   'reader.bookmarks': '书签',
   'reader.bookmarks_with_count': '书签 ({count})',
   'reader.exportNotes': '导出笔记',

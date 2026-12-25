@@ -99,6 +99,7 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'reader.tableOfContents': '목차',
   'reader.toc.expand': '섹션 확장',
   'reader.toc.collapse': '섹션 축소',
+  'reader.toc.landmarks': '랜드마크',
   'reader.bookmarks': '북마크',
   'reader.bookmarks_with_count': '북마크 ({count})',
   'reader.export.title': '주석 내보내기',

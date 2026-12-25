@@ -106,6 +106,7 @@ export const en = {
   'reader.tableOfContents': 'Contents',
   'reader.toc.expand': 'Expand section',
   'reader.toc.collapse': 'Collapse section',
+  'reader.toc.landmarks': 'Landmarks',
   'reader.bookmarks': 'Bookmarks',
   'reader.bookmarks_with_count': 'Bookmarks ({count})',
   'reader.exportNotes': 'Export Notes',

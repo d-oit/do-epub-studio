@@ -102,6 +102,7 @@ export const ru: Record<TranslationKeys, TranslationValue> = {
   'reader.tableOfContents': 'Содержание',
   'reader.toc.expand': 'Развернуть раздел',
   'reader.toc.collapse': 'Свернуть раздел',
+  'reader.toc.landmarks': 'Ориентиры',
   'reader.bookmarks': 'Закладки',
   'reader.bookmarks_with_count': 'Закладки ({count})',
   'reader.exportNotes': 'Экспорт заметок',
