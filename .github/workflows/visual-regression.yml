@@ -30,8 +30,13 @@ permissions:
   contents: read
   pull-requests: write
 
+# Scope the group per event class: a manual workflow_dispatch on
+# refs/heads/main previously shared the push group and could cancel
+# in-flight main push builds, which publish the Chromatic baseline.
+# event_name scopes cancellation to each event class; newer pushes still
+# supersede stale push runs.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

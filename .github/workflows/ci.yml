@@ -31,8 +31,14 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   TURBO_TELEMETRY_DISABLED: 1
 
+# Scope the group per event class: schedule and workflow_dispatch runs on
+# refs/heads/main carry the same github.ref as push runs, so the old shared
+# group let the daily schedule run cancel in-flight main push CI. With
+# github.event_name in the key, a newer push still supersedes a stale push
+# run and a newer PR commit still supersedes a stale PR run, but scheduled
+# and manual runs can no longer cancel push runs.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:

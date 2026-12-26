@@ -1104,3 +1104,8 @@ Temporary probe: with ci.yml's `paths-ignore` removed, a markdown-only PR must n
 ### Offline orphan-cache reconciliation lives in recovery.ts (2026-12-25)
 
 - **Orphan offline caches are reconciled at app start / SW activation, not in `useOfflineBook.refresh`**: `recoverOfflineStorage` (`apps/web/src/lib/offline/recovery.ts`) deletes orphan staging caches (step 2) and orphan serving caches `dl/<bookId>` with no complete verified manifest (step 4), and runs once per document load via `useOfflineRecovery` (mounted in `AppShell.tsx`) plus on SW activation (`sw.ts`). Before adding cleanup logic to a hook, check `recovery.ts` first — a PR Lens finding on #1715 claimed refresh never checks cache bytes, but that reconciliation exists in the recovery module, not in the hook.
+
+### CI concurrency groups must include the event class (2026-12-26)
+
+- **GitHub Actions `concurrency.group` is an exact-string key shared by every trigger of a workflow**: `schedule` and `workflow_dispatch` runs on the default branch carry the same `github.ref` (`refs/heads/main`) as `push` runs, so `${{ github.workflow }}-${{ github.ref }}` with `cancel-in-progress: true` lets a cron run silently cancel in-flight main push CI (observed: the ci.yml daily schedule run cancelled push run 51920949227; the same flaw existed in codeql.yml, scorecard.yml, and visual-regression.yml).
+- **Fix pattern: include `${{ github.event_name }}` in the group key** — supersede semantics within each event class (a newer push still cancels a stale push run, a newer PR commit still cancels a stale PR run) are preserved while scheduled/manual runs can no longer cancel push runs. Audit every workflow by comparing its `on:` triggers against its group key, not just the workflow that incidented.
