@@ -49,6 +49,18 @@ function getBodyText(page: Page) {
   });
 }
 
+/**
+ * The reader shell (heading, toolbar) renders from the login response while the
+ * EPUB rendition loads asynchronously (file-url POST -> epub fetch -> parse ->
+ * iframe). Reading iframe state immediately after the heading appears races
+ * that load — this spec was born red on 2026-11-21 because of exactly that
+ * race. Poll until the rendition has produced body text before asserting on
+ * iframe state.
+ */
+async function waitForRendition(page: Page): Promise<void> {
+  await expect.poll(() => getBodyText(page), { timeout: 30000 }).not.toBeNull();
+}
+
 function getIframeHtmlLang(page: Page) {
   return page.evaluate(() => {
     const iframe = document.querySelector('iframe');
@@ -85,13 +97,33 @@ for (const id of Object.keys(FIXTURE_SLUGS) as MultilingualFixtureId[]) {
       await expect(page.getByRole('heading', { name: 'Conformance Book' })).toBeVisible({
         timeout: 30000,
       });
+      await waitForRendition(page);
       const initial = await getBodyText(page);
-      expect(initial).not.toBeNull();
 
-      await page.keyboard.press('ArrowRight');
-      await expect.poll(getBodyText, { timeout: 15000 }).not.toBe(initial);
-      await page.keyboard.press('ArrowLeft');
-      await expect.poll(getBodyText, { timeout: 10000 }).toBe(initial);
+      // The app maps arrow keys by resolved book direction (useEpubNavigation:
+      // RTL books treat ArrowLeft as "next"), and that direction lives in
+      // store state the test cannot read from the DOM — so probe both keys:
+      // one must advance past the first chapter, and the opposite key must
+      // return to it. (A fixed ArrowRight-first sequence is LTR-centric and
+      // no-ops on RTL books, where ArrowRight means "previous".)
+      async function pressUntilChanged(key: string, from: string | null): Promise<boolean> {
+        await page.keyboard.press(key);
+        for (let i = 0; i < 25; i++) {
+          const text = await getBodyText(page);
+          if (text !== null && text !== from) return true;
+          await page.waitForTimeout(200);
+        }
+        return false;
+      }
+      let forwardKey = 'ArrowRight';
+      if (!(await pressUntilChanged(forwardKey, initial))) {
+        forwardKey = 'ArrowLeft';
+        if (!(await pressUntilChanged(forwardKey, initial))) {
+          throw new Error('neither arrow key navigated past the first chapter');
+        }
+      }
+      await page.keyboard.press(forwardKey === 'ArrowRight' ? 'ArrowLeft' : 'ArrowRight');
+      await expect.poll(() => getBodyText(page), { timeout: 10000 }).toBe(initial);
     });
 
     test('keeps authored language and direction attributes in the rendered document', async ({
@@ -101,16 +133,21 @@ for (const id of Object.keys(FIXTURE_SLUGS) as MultilingualFixtureId[]) {
       await expect(page.getByRole('heading', { name: 'Conformance Book' })).toBeVisible({
         timeout: 30000,
       });
+      await waitForRendition(page);
       // Space lang is always asserted; RTL fixtures additionally pin dir.
       const lang = await getIframeHtmlLang(page);
+      // Expected values mirror packages/testkit/src/multilingual-epub-factory.ts:
+      // ar-rtl, mixed-bidi and inbook-lang-switch author 'ar'; he-rtl authors 'he'.
       const expectedLang =
-        id === 'ar-rtl' || id === 'he-rtl' || id === 'inbook-lang-switch' || id === 'mixed-bidi'
-          ? 'ar'
+        id === 'he-rtl'
+          ? 'he'
           : id === 'ja-vertical'
             ? 'ja'
             : id === 'zh-ruby'
               ? 'zh'
-              : 'ko';
+              : id === 'ko'
+                ? 'ko'
+                : 'ar';
       expect(lang).toBe(expectedLang);
       if (id === 'ar-rtl' || id === 'he-rtl') {
         const dir = await page.evaluate(() => {
@@ -129,6 +166,7 @@ for (const id of Object.keys(FIXTURE_SLUGS) as MultilingualFixtureId[]) {
       await expect(page.getByRole('heading', { name: 'Conformance Book' })).toBeVisible({
         timeout: 30000,
       });
+      await waitForRendition(page);
       const isolation = await getIframeComputedStyle(page, 'span.bidi-run', 'unicode-bidi');
       expect(isolation).toBe('isolate');
     });
@@ -136,21 +174,22 @@ for (const id of Object.keys(FIXTURE_SLUGS) as MultilingualFixtureId[]) {
     test('app locale switch changes chrome strings but never rewrites publication text', async ({
       page,
     }) => {
-      await page.addInitScript(() => {
-        localStorage.setItem(
-          'do-epub-locale',
-          JSON.stringify({ state: { locale: 'fr' }, version: 0 }),
-        );
-      });
       await loginAsReader(page, FIXTURE_SLUGS[id]);
       await expect(page.getByRole('heading', { name: 'Conformance Book' })).toBeVisible({
         timeout: 30000,
       });
-      // Chrome strings are localized (French "Contents"), even though the
-      // publication itself remains in its authored language.
-      await expect(page.getByRole('button', { name: 'Sommaire' })).toBeVisible();
-      const lang = await getIframeHtmlLang(page);
-      expect(lang).not.toBe('fr');
+      await waitForRendition(page);
+      const authoredLang = await getIframeHtmlLang(page);
+      expect(authoredLang).not.toBeNull();
+      // Switch the app chrome locale through the toolbar language selector
+      // (LocaleSwitcher). Setting the locale before login would localize the
+      // login form and break loginAsReader's English locators, so switch after
+      // login instead. The publication must keep its authored language.
+      await page
+        .getByRole('combobox', { name: 'Select language' })
+        .selectOption({ label: 'Français' });
+      await expect(page.getByRole('button', { name: 'Sommaire' })).toBeVisible({ timeout: 15000 });
+      await expect.poll(() => getIframeHtmlLang(page), { timeout: 15000 }).toBe(authoredLang);
     });
 
     test('focus order reaches settings controls from the toolbar', async ({ page }) => {
@@ -158,18 +197,22 @@ for (const id of Object.keys(FIXTURE_SLUGS) as MultilingualFixtureId[]) {
       await expect(page.getByRole('heading', { name: 'Conformance Book' })).toBeVisible({
         timeout: 30000,
       });
-      await page
-        .getByRole('button', { name: /Settings|Paramètres/i })
-        .first()
-        .focus();
-      let reachedPanel = false;
-      for (let i = 0; i < 12; i++) {
+      await waitForRendition(page);
+      // Toolbar panels open on click (ReaderToolbar onClick handlers), not on
+      // focus, so open Settings with the keyboard (Enter on the focused
+      // button) before tabbing — the original focus-then-Tab sequence never
+      // opened the panel and could never reach a dialog.
+      const settingsButton = page.getByRole('button', { name: /Settings|Paramètres/i }).first();
+      await settingsButton.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('dialog')).toBeVisible({ timeout: 15000 });
+      function insideDialog(): Promise<boolean> {
+        return page.evaluate(() => document.activeElement?.closest('[role="dialog"]') !== null);
+      }
+      let reachedPanel = await insideDialog();
+      for (let i = 0; i < 20 && !reachedPanel; i++) {
         await page.keyboard.press('Tab');
-        const active = page.evaluate(() => document.activeElement?.getAttribute('role') ?? '');
-        if ((await active) === 'dialog') {
-          reachedPanel = true;
-          break;
-        }
+        reachedPanel = await insideDialog();
       }
       expect(reachedPanel).toBe(true);
     });
@@ -179,7 +222,7 @@ for (const id of Object.keys(FIXTURE_SLUGS) as MultilingualFixtureId[]) {
       await expect(page.getByRole('heading', { name: 'Conformance Book' })).toBeVisible({
         timeout: 30000,
       });
-      await page.waitForTimeout(2500);
+      await waitForRendition(page);
       await expect(page.locator('iframe')).toHaveScreenshot(`${FIXTURE_SLUGS[id]}-desktop.png`);
     });
 
@@ -188,7 +231,7 @@ for (const id of Object.keys(FIXTURE_SLUGS) as MultilingualFixtureId[]) {
       await expect(page.getByRole('heading', { name: 'Conformance Book' })).toBeVisible({
         timeout: 30000,
       });
-      await page.waitForTimeout(2500);
+      await waitForRendition(page);
       await expect(page.locator('iframe')).toHaveScreenshot(`${FIXTURE_SLUGS[id]}-mobile.png`);
     });
   });

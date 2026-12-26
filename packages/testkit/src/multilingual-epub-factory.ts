@@ -65,6 +65,7 @@ const SPECS: Record<MultilingualFixtureId, BookSpec> = {
         title: 'المقدمة',
         lang: 'ar',
         dir: 'rtl',
+        css: CHAPTER_CSS,
         bodyHtml:
           '<p>هذه فقرة عربية تُقرأ من اليمين إلى اليسار مع <span lang="en" class="bidi-run">English run</span> داخل النص.</p>' +
           '<p>وجملة أخرى تنتهي بعلامة ترقيم عربية،</p>',
@@ -195,6 +196,7 @@ const SPECS: Record<MultilingualFixtureId, BookSpec> = {
         title: 'Chapter Two',
         lang: 'en',
         dir: 'ltr',
+        css: CHAPTER_CSS,
         bodyHtml:
           '<p>An English chapter with <span lang="ar" class="bidi-run">اقتباس عربي</span> inside.</p>',
       },
@@ -211,6 +213,7 @@ const SPECS: Record<MultilingualFixtureId, BookSpec> = {
         title: 'المقدمة',
         lang: 'ar',
         dir: 'rtl',
+        css: CHAPTER_CSS,
         bodyHtml:
           '<p>مقدمة بالعربية وفيها <span lang="en" class="bidi-run">an English sentence</span> متداخلة.</p>',
       },
@@ -220,6 +223,7 @@ const SPECS: Record<MultilingualFixtureId, BookSpec> = {
         title: 'English Chapter',
         lang: 'en',
         dir: 'ltr',
+        css: CHAPTER_CSS,
         bodyHtml:
           '<p>This chapter is in English and quotes <span lang="ar" class="bidi-run">اقتباس عربي</span>.</p>',
       },
