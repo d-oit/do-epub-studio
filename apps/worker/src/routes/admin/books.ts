@@ -301,8 +301,9 @@ booksRouter.patch('/:id', adminAuth, zValidator('json', UpdateBookSchema), async
   return c.json({ ok: true });
 });
 
-// ADR-234 sensitive-action "book deletion": archives a book and cascades to
-// R2 objects, grants, and all reader data.
+// ADR-234 sensitive-action "book deletion": archives a book (soft-delete).
+// Issue #1707: archival preserves all child rows and R2 objects for a bounded
+// recovery window. Permanent erasure is a separate, explicit action.
 booksRouter.delete('/:id', adminAuth, requireStepUp, async (c) => {
   const bookId = c.req.param('id');
   const adminUser = c.get('adminUser');
@@ -317,8 +318,87 @@ booksRouter.delete('/:id', adminAuth, requireStepUp, async (c) => {
     throw new NotFoundError('Book');
   }
 
+  // Issue #1707: soft-delete only. Child rows and R2 objects are preserved
+  // so the book can be restored within the recovery window. Permanent
+  // erasure requires the separate /permanent endpoint below.
+  await execute(c.env, "UPDATE books SET archived_at = datetime('now') WHERE id = ?", [bookId]);
+
+  await logAudit(
+    c.env,
+    {
+      entityType: 'book',
+      entityId: bookId,
+      action: 'archived',
+      actorEmail: adminUser.email,
+      payload: { recoverable: true },
+    },
+    c.executionCtx,
+  );
+
+  return c.json({ ok: true, data: { archived: true, recoverable: true } });
+});
+
+// Issue #1707: restore an archived book within the recovery window.
+// Revalidates that the book exists and is currently archived.
+booksRouter.post('/:id/restore', adminAuth, requireStepUp, async (c) => {
+  const bookId = c.req.param('id');
+  const adminUser = c.get('adminUser');
+
+  const book = await queryFirst<{ id: string; archived_at: string | null }>(
+    c.env,
+    'SELECT id, archived_at FROM books WHERE id = ?',
+    [bookId],
+  );
+
+  if (!book) {
+    throw new NotFoundError('Book');
+  }
+  if (!book.archived_at) {
+    return c.json({ ok: true, data: { restored: false, reason: 'not-archived' } });
+  }
+
+  await execute(c.env, 'UPDATE books SET archived_at = NULL WHERE id = ?', [bookId]);
+
+  await logAudit(
+    c.env,
+    {
+      entityType: 'book',
+      entityId: bookId,
+      action: 'restored',
+      actorEmail: adminUser.email,
+      payload: { previousArchivedAt: book.archived_at },
+    },
+    c.executionCtx,
+  );
+
+  return c.json({ ok: true, data: { restored: true } });
+});
+
+// Issue #1707: permanent erasure — irreversible. Requires explicit step-up
+// and a separate endpoint from archival. Cascades to R2 objects and all
+// child rows. Only reachable after the book is already archived.
+booksRouter.delete('/:id/permanent', adminAuth, requireStepUp, async (c) => {
+  const bookId = c.req.param('id');
+  const adminUser = c.get('adminUser');
+
+  const book = await queryFirst<{ id: string; archived_at: string | null }>(
+    c.env,
+    'SELECT id, archived_at FROM books WHERE id = ?',
+    [bookId],
+  );
+
+  if (!book) {
+    throw new NotFoundError('Book');
+  }
+  if (!book.archived_at) {
+    throw new AppError(
+      'Book must be archived before permanent deletion',
+      'BOOK_NOT_ARCHIVED',
+      409,
+    );
+  }
+
   // --- Cascade cleanup: delete R2 objects and all child DB rows ---
-  // R2 objects
   const files = await queryAll<{ storage_key: string }>(
     c.env,
     'SELECT storage_key FROM book_files WHERE book_id = ?',
@@ -326,7 +406,6 @@ booksRouter.delete('/:id', adminAuth, requireStepUp, async (c) => {
   );
   const r2Ctx = createRequestContext(c.req.raw);
   const r2DeletePromises = files.map((f) =>
-    // R2 deletion failure during cascade should not block book archive — log and continue
     c.env.BOOKS_BUCKET.delete(f.storage_key).catch((err: unknown) => {
       logRequestError(r2Ctx, err, {
         event: 'book.delete.r2_failure',
@@ -335,7 +414,6 @@ booksRouter.delete('/:id', adminAuth, requireStepUp, async (c) => {
       });
     }),
   );
-  // DB child rows (soft-delete the book row, hard-delete dependents)
   const cascadeStatements = [
     { sql: 'DELETE FROM reading_insights WHERE book_id = ?', args: [bookId] },
     { sql: 'DELETE FROM reading_progress WHERE book_id = ?', args: [bookId] },
@@ -345,10 +423,10 @@ booksRouter.delete('/:id', adminAuth, requireStepUp, async (c) => {
     { sql: 'DELETE FROM reader_sessions WHERE book_id = ?', args: [bookId] },
     { sql: 'DELETE FROM book_access_grants WHERE book_id = ?', args: [bookId] },
     { sql: 'DELETE FROM book_files WHERE book_id = ?', args: [bookId] },
-    { sql: "UPDATE books SET archived_at = datetime('now') WHERE id = ?", args: [bookId] },
+    { sql: 'DELETE FROM book_manuscript_drafts WHERE book_id = ?', args: [bookId] },
+    { sql: 'DELETE FROM books WHERE id = ?', args: [bookId] },
   ];
 
-  // R2 deletions run in parallel with the DB transaction
   c.executionCtx.waitUntil(Promise.all(r2DeletePromises));
   await transaction(c.env, cascadeStatements);
 
@@ -357,12 +435,12 @@ booksRouter.delete('/:id', adminAuth, requireStepUp, async (c) => {
     {
       entityType: 'book',
       entityId: bookId,
-      action: 'archived',
+      action: 'permanently_deleted',
       actorEmail: adminUser.email,
-      payload: { cascadeDeleted: true, r2Objects: files.length },
+      payload: { r2Objects: files.length, irreversible: true },
     },
     c.executionCtx,
   );
 
-  return c.json({ ok: true, data: { r2ObjectsDeleted: files.length } });
+  return c.json({ ok: true, data: { permanentlyDeleted: true, r2ObjectsDeleted: files.length } });
 });
