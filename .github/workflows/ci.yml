@@ -680,7 +680,11 @@ jobs:
       && (needs.changes.outputs.src == 'true' || needs.changes.outputs.reader-core == 'true')
     needs: [changes, build]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 30 min, not 20: the retry wrapper below budgets 2 x 10 min for the dev
+    # smoke step alone, which could equal the entire job budget and get the job
+    # cancelled mid-attempt instead of reporting failure. Green runs measure
+    # 3.5-5.2 min (13 recent samples), so 30 min is ~6x headroom.
+    timeout-minutes: 30
     env:
       PLAYWRIGHT_INCLUDE_WEBKIT: '1'
     steps:
@@ -743,7 +747,13 @@ jobs:
     name: Scheduled Cross-browser E2E
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Sized from run evidence: a green suite takes ~19 min (last green schedule
+    # run 2026-10-31), while one red pass needs 60+ min (the 2026-12-26 run
+    # emitted 205 failures and was still incomplete when the old 60-min timeout
+    # cancelled it, reporting "cancelled" instead of "failure"). 150 min lets a
+    # red suite finish and report; notify-failure now also fires on cancelled
+    # runs, so any residual overflow is visible instead of silent.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -764,17 +774,17 @@ jobs:
         run: VITE_LOG_LEVEL=info VITE_DEMO_LOGIN_ENABLED=1 VITE_DEMO_BOOK_SLUG=demo VITE_HELP_URL=/help pnpm --filter @do-epub-studio/web build
 
       - name: Run full cross-browser E2E tests
-        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
-        with:
-          timeout_minutes: 30
-          max_attempts: 2
-          command: E2E_DEMO_LOGIN=1 PLAYWRIGHT_MODE=preview pnpm test:e2e --retries=1
+        # No nick-fields/retry wrapper: playwright's own --retries=1 already
+        # retries each failed test, and stacking a whole-suite retry layer on
+        # top multiplied a red suite's runtime (one wrapper attempt alone ran
+        # 59 min without finishing on 2026-12-26) until the job timeout
+        # cancelled it silently. Per-test retries bound flake cost; a second
+        # whole-suite pass only doubles the wait for the same failure list.
+        run: E2E_DEMO_LOGIN=1 PLAYWRIGHT_MODE=preview pnpm test:e2e --retries=1
         env:
           PLAYWRIGHT_INCLUDE_WEBKIT: '1'
           PLAYWRIGHT_MODE: preview
           E2E_DEMO_LOGIN: '1'
-          retry_wait_seconds: 30
-          warning_on_retry: true
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -933,7 +943,15 @@ jobs:
 
   notify-failure:
     name: Notify on failure
-    if: failure() && github.ref == 'refs/heads/main'
+    # failure() alone skips this job when a needed job was CANCELLED (e.g. a
+    # job-timeout cancellation), which is how a red scheduled E2E suite stayed
+    # invisible for weeks: cancelled runs report conclusion "cancelled", not
+    # "failure". always() lets the job run after cancellations; the explicit
+    # needs.*.result check keeps all-green and path-filtered runs quiet.
+    if: >-
+      always()
+      && github.ref == 'refs/heads/main'
+      && (failure() || contains(needs.*.result, 'cancelled'))
     needs: [pre-commit, lint, typecheck, test, build, e2e-smoke, e2e-full, bench, harness-contract]
     runs-on: ubuntu-latest
     permissions:
@@ -948,7 +966,7 @@ jobs:
           webhook: ${{ secrets.SLACK_WEBHOOK }}
           webhook-type: incoming-webhook
           payload: |
-            {"text": "CI failed on main: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}
+            {"text": "CI failed or was cancelled on main: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"}
 
       - name: Create issue on failure
         if: env.SLACK_WEBHOOK == ''
@@ -973,7 +991,7 @@ jobs:
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 title: `CI failure on main: ${context.runId}`,
-                body: `CI failed on main branch.\n\n**Run:** ${runUrl}\n**Commit:** ${process.env.SHA}\n**Workflow:** ${process.env.WORKFLOW}`,
+                body: `CI failed or was cancelled on main branch.\n\n**Run:** ${runUrl}\n**Commit:** ${process.env.SHA}\n**Workflow:** ${process.env.WORKFLOW}`,
                 labels: ['ci-failure']
               });
             }
