@@ -261,6 +261,36 @@ export async function setAssistanceConsent(
   });
 }
 
+// ── Issue #1702: cloud assistance dispatch ───────────────────────────────
+//
+// The dispatch endpoint requires an explicit per-send `consentConfirmed: true`
+// literal. The Worker re-checks consent, rate limits, and provider
+// qualification server-side; the client never asserts them.
+
+export interface CloudDispatchFinding {
+  category: string;
+  explanation: string;
+  spans: Array<{ passageIndex: number; quote: string }>;
+}
+
+export interface CloudDispatchResult {
+  status: 'ok' | 'no_supported_findings' | 'unavailable' | 'rate_limited' | 'provider_error';
+  findings?: CloudDispatchFinding[];
+  reason?: string;
+}
+
+export async function dispatchCloudAssistance(
+  bookId: string,
+  passages: string[],
+  token: string,
+): Promise<CloudDispatchResult> {
+  return apiRequest<CloudDispatchResult>(`/api/creator/books/${bookId}/assistance/dispatch`, {
+    method: 'POST',
+    token,
+    body: JSON.stringify({ consentConfirmed: true, passages }),
+  });
+}
+
 export function downloadExport(bookSlug: string, items: FeedbackItem[]): void {
   const lines: string[] = [
     `# Editorial feedback export — ${bookSlug}`,
