@@ -48,6 +48,8 @@ export interface UseEditorialReviewResult {
     engines: readonly EditorialEngine[],
     categories: readonly EditorialCategory[],
   ) => Promise<void>;
+  /** Issue #1702: extract selected chapter texts for cloud dispatch. */
+  getSelectedPassages: () => Promise<string[]>;
 }
 
 function splitTerms(value: string | null): string[] {
@@ -186,6 +188,13 @@ export function useEditorialReview(bookId: string, token: string): UseEditorialR
     [bookId, token, selected],
   );
 
+  const getSelectedPassages = useCallback(async (): Promise<string[]> => {
+    const book = bookRef.current;
+    if (!book || selected.length === 0) return [];
+    const { chapterText } = await book.extract(selected);
+    return Object.values(chapterText);
+  }, [selected]);
+
   return {
     bookState,
     chapters,
@@ -199,5 +208,6 @@ export function useEditorialReview(bookId: string, token: string): UseEditorialR
     textRequired,
     error,
     run,
+    getSelectedPassages,
   };
 }
