@@ -924,6 +924,9 @@ jobs:
       - name: Generate report
         run: node scripts/report-performance.mjs metrics baseline
 
+      - name: Enforce performance budgets
+        run: node scripts/performance-comparator.mjs metrics
+
       - name: Post performance report
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

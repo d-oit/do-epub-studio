@@ -1,7 +1,8 @@
 export * from './annotation-adapter';
 export * from './cfi-validation';
 export * from './epub-loader';
-export { parseEpubInWorker } from './epub-parser-worker';
+export { parseEpubInWorker, acquireParserLease } from './epub-parser-worker';
+export type { ParserWorkerLease, EpubParseResult } from './epub-parser-worker';
 export * from './locator';
 export { normalizeText, findBestChapterMatch, shouldShowDriftWarning } from './reanchor';
 export type { ReanchorResult, AnnotationAnchor } from './reanchor';

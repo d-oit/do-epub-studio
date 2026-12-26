@@ -15,7 +15,7 @@ import type { BookContainerHost } from './rendition-container';
 import type { RenditionItem } from './epub-types';
 import { EpubLoadError } from './epub-loader-error';
 import { markLoaderPhase, measureLoaderPhase } from './epub-loader-performance';
-import { parseEpubInWorker } from './epub-parser-worker';
+import type { EpubParseResult } from './epub-parser-worker';
 
 /** Loader state the pipeline mutates as it resolves the archive. */
 export interface LoadPipelineState {
@@ -32,6 +32,8 @@ export interface LoadPipelineOptions {
   /** Loader-level rootfile preference (fallback for per-load overrides). */
   rootfile?: string;
   isDestroyed: () => boolean;
+  /** Owner-scoped parse function from the loader's parser lease. */
+  parseEpub: (source: string | Uint8Array) => Promise<EpubParseResult>;
 }
 
 export async function runLoadPipeline(
@@ -42,7 +44,7 @@ export async function runLoadPipeline(
   loadOptions?: { rootfile?: string },
 ): Promise<void> {
   markLoaderPhase(options.perf, 'epub-fetch-start');
-  const result = await parseEpubInWorker(url);
+  const result = await options.parseEpub(url);
   // GOAP-224 A7: destroy() may have run while we were awaiting the worker
   // (e.g. reader unmount). Bail before touching any instance state so a
   // destroyed loader cannot keep mutating `book`/raws after teardown.

@@ -11,7 +11,7 @@ import { execute, queryFirst, transaction } from '../db/client';
 import { authorAuth } from '../middleware/auth';
 import { NotFoundError, ConflictError, ValidationError } from '../lib/http-errors';
 import { logAudit } from '../audit';
-import { handlePublishManuscript } from './author-publish';
+import { handlePublishManuscript, PublishManuscriptBodySchema } from './author-publish';
 import { publicationAssetRequirements } from '../lib/author-publication-assets';
 
 export const authorRouter = new Hono<{
@@ -377,4 +377,9 @@ authorRouter.put(
  * Compiles the manuscript draft into a deterministic EPUB 3 archive,
  * validates archive safety, stores in R2, creates an immutable revision, and enqueues EPUBCheck.
  */
-authorRouter.post('/books/:id/publish', authorAuth, handlePublishManuscript);
+authorRouter.post(
+  '/books/:id/publish',
+  authorAuth,
+  zValidator('json', PublishManuscriptBodySchema),
+  (c) => handlePublishManuscript(c, c.req.valid('json')),
+);

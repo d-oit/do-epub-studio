@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useAuthStore, useReaderStore } from '../stores';
 import { usePreferencesStore } from '../stores/preferences';
+import { syncAll, getPendingSyncCount } from '../lib/offline/sync-engine';
 import {
   exportPortabilityArchive,
   fetchBookState,
@@ -103,6 +104,19 @@ export function usePortability() {
     controllerRef.current = controller;
     setState((prev) => ({ ...prev, error: null, lastResult: null }));
     try {
+      // Issue #1688: reconcile the offline queue before export so pending
+      // annotations/progress are flushed to the server and included in the
+      // archive. A failed flush preserves the local queue.
+      await syncAll();
+      const pendingCount = await getPendingSyncCount();
+      if (pendingCount > 0) {
+        setState((prev) => ({
+          ...prev,
+          error: t('portability.exportPendingSync', { count: pendingCount }),
+        }));
+        return;
+      }
+
       const books = await fetchLibraryBooks(token, controller.signal);
       const scope = state.scope;
       const targets = scope === 'account' ? books : books.filter((b) => b.id === state.bookId);
@@ -138,6 +152,14 @@ export function usePortability() {
         signal: controller.signal,
       });
       downloadBlob(archive.bytes, archive.filename, archive.mimeType);
+      if (!archive.isComplete) {
+        const failedCount = archive.completeness.filter((e) => e.status === 'failed').length;
+        setState((prev) => ({
+          ...prev,
+          lastResult: t('portability.exportPartial', { count: failedCount }),
+        }));
+        return;
+      }
       setState((prev) => ({ ...prev, lastResult: t('portability.exportDone') }));
     } catch (err) {
       if ((err as Error)?.name === 'AbortError') return;

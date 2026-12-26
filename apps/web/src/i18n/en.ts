@@ -446,6 +446,7 @@ export const en = {
   'author.publish.revision': 'Revision #{revision}',
   'author.publish.kib': 'KiB',
   'author.reloadDraft': 'Reload latest draft',
+  'author.downloadRecovery': 'Download recovery copy',
   'author.errorTitle': 'Could not load manuscript',
   'author.notFound': 'Publication not found',
   'author.chapter.title': 'Chapter title',
@@ -671,6 +672,14 @@ export const en = {
     'Confirming allows editorial dispatch to send the text of the passages you select to the qualified zero-retention cloud provider. Text is sent only when you explicitly run a cloud check, is never used for training, and cloud assistance stays off until you confirm here. This applies to this book only.',
   'asst.cloudConsentModalConfirm': 'Allow cloud assistance',
   'asst.cloudConsentModalCancel': 'Cancel',
+  'asst.dispatching': 'Dispatching…',
+  'asst.cloudDispatchFailed': 'Cloud dispatch failed. Please try again.',
+  'asst.cloudDispatchConfirmTitle': 'Confirm cloud dispatch',
+  'asst.cloudDispatchConfirmBody':
+    'The following chapters will be sent to the qualified cloud provider for review:',
+  'asst.cloudDispatchConfirmNote':
+    'This text leaves your browser. The provider is zero-retention and does not train on your content. This confirmation applies to this single dispatch only.',
+  'asst.cloudDispatchConfirmSend': 'Send to cloud',
   'asst.rejected': 'Rejected as unsupported',
   'asst.staleCitation': 'Source changed since it was cited',
   'asst.unknownReference': 'Unknown reference',
@@ -1192,6 +1201,10 @@ export const en = {
   'portability.exportInProgress': 'Preparing export…',
   'portability.exportDone': 'Export ready — download started',
   'portability.exportFailed': 'Export failed. Please try again.',
+  'portability.exportPendingSync':
+    'You have {count} unsynced change(s). Please wait for them to sync before exporting.',
+  'portability.exportPartial':
+    'Export completed with {count} book file(s) missing. Some books could not be included.',
   'portability.includeBookFiles': 'Include book files (EPUB) in the archive',
   'portability.includeBookFilesHint':
     'Book files are added only when you opt in. They are downloaded through the same signed, access-checked download path used by the reader.',

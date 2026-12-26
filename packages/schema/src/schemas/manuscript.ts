@@ -130,8 +130,14 @@ export type AuthorPublication = z.infer<typeof AuthorPublicationSchema>;
 
 export const ImportEpubBodySchema = z.object({
   expectedVersion: z.number().int().min(1),
+  previewOnly: z.boolean().optional(),
 });
 export type ImportEpubBody = z.infer<typeof ImportEpubBodySchema>;
+
+export const PublishManuscriptBodySchema = z.object({
+  expectedVersion: z.number().int().min(1),
+});
+export type PublishManuscriptBody = z.infer<typeof PublishManuscriptBodySchema>;
 
 export const ApplyFeedbackBodySchema = z.object({
   feedbackIds: z

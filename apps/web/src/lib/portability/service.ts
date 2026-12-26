@@ -209,11 +209,25 @@ export async function buildExportEnvelope(
   });
 }
 
-export async function exportPortabilityArchive(options: ExportOptions): Promise<{
+export interface PackageCompletenessEntry {
+  bookId: string;
+  slug: string;
+  title: string;
+  status: 'included' | 'failed' | 'omitted';
+  reason?: string;
+}
+
+export interface ExportResult {
   filename: string;
   mimeType: string;
   bytes: Uint8Array;
-}> {
+  /** Issue #1690: explicit per-book package completeness, never silent null. */
+  completeness: PackageCompletenessEntry[];
+  /** True when every requested book file was included (or none were requested). */
+  isComplete: boolean;
+}
+
+export async function exportPortabilityArchive(options: ExportOptions): Promise<ExportResult> {
   if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 
   const envelope = await buildExportEnvelope({
@@ -228,18 +242,47 @@ export async function exportPortabilityArchive(options: ExportOptions): Promise<
     const entries: Record<string, Uint8Array> = {
       'portability.json': strToU8(json),
     };
+    const completeness: PackageCompletenessEntry[] = [];
     for (const book of options.books) {
       if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
       const url = await getBookFileUrl(book.id, options.token, options.signal);
-      if (!url) continue;
-      const fileBytes = await fetchBytes(url, options.signal);
-      entries[`${book.slug}.epub`] = fileBytes;
+      if (!url) {
+        completeness.push({
+          bookId: book.id,
+          slug: book.slug,
+          title: book.title,
+          status: 'failed',
+          reason: 'file-url-unavailable',
+        });
+        continue;
+      }
+      try {
+        const fileBytes = await fetchBytes(url, options.signal);
+        entries[`${book.slug}.epub`] = fileBytes;
+        completeness.push({
+          bookId: book.id,
+          slug: book.slug,
+          title: book.title,
+          status: 'included',
+        });
+      } catch (error) {
+        completeness.push({
+          bookId: book.id,
+          slug: book.slug,
+          title: book.title,
+          status: 'failed',
+          reason: error instanceof Error ? error.message : 'download-failed',
+        });
+      }
     }
     const blob = zipSync(entries, { level: 6 });
+    const isComplete = completeness.every((e) => e.status === 'included');
     return {
       filename: `do-epub-studio-export-${envelope.exportedAt.slice(0, 10)}.zip`,
       mimeType: 'application/zip',
       bytes: blob,
+      completeness,
+      isComplete,
     };
   }
 
@@ -248,6 +291,14 @@ export async function exportPortabilityArchive(options: ExportOptions): Promise<
     filename: `do-epub-studio-export-${envelope.exportedAt.slice(0, 10)}.json`,
     mimeType: 'application/json',
     bytes,
+    completeness: options.books.map((book) => ({
+      bookId: book.id,
+      slug: book.slug,
+      title: book.title,
+      status: 'omitted' as const,
+      reason: 'files-not-requested',
+    })),
+    isComplete: true,
   };
 }
 

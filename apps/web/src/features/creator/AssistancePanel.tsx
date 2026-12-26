@@ -15,7 +15,12 @@ import {
   type ModelLoadProgress,
   type ModelLoadState,
 } from '@do-epub-studio/reader-core';
-import { fetchAssistanceConsent, setAssistanceConsent } from '../../lib/api/creator';
+import {
+  fetchAssistanceConsent,
+  setAssistanceConsent,
+  dispatchCloudAssistance,
+  type CloudDispatchResult,
+} from '../../lib/api/creator';
 import { useEditorialReview } from './hooks/useEditorialReview';
 import type { EditorialEngine } from './lib/editorial-dispatch';
 
@@ -65,6 +70,10 @@ export function AssistancePanel({ bookId }: AssistancePanelProps): React.JSX.Ele
   const [engineLoad, setEngineLoad] = useState<ModelLoadState | null>(null);
   const [engineProgress, setEngineProgress] = useState<ModelLoadProgress | null>(null);
   const [preparing, setPreparing] = useState(false);
+  // Issue #1702: per-send cloud dispatch confirmation and result.
+  const [cloudConfirmOpen, setCloudConfirmOpen] = useState(false);
+  const [cloudDispatching, setCloudDispatching] = useState(false);
+  const [cloudResult, setCloudResult] = useState<CloudDispatchResult | null>(null);
 
   const engines = useMemo<EditorialEngine[]>(() => {
     const list: EditorialEngine[] = [
@@ -165,6 +174,39 @@ export function AssistancePanel({ bookId }: AssistancePanelProps): React.JSX.Ele
   };
 
   const cloud = milestone('cloud-provider');
+
+  /**
+   * Issue #1702: the "Invoke cloud" button opens a per-send confirmation
+   * modal. Only an explicit confirmation extracts the selected chapter text
+   * and dispatches it to the qualified cloud provider. Cancelling, changing
+   * the selection, or signing out before confirming prevents the send.
+   */
+  const openCloudConfirm = () => {
+    if (!consent?.allowed || !consent?.cloudQualified) return;
+    if (review.selected.length === 0) return;
+    setCloudResult(null);
+    setCloudConfirmOpen(true);
+  };
+
+  const confirmCloudDispatch = async () => {
+    if (!token || cloudDispatching) return;
+    setCloudConfirmOpen(false);
+    setCloudDispatching(true);
+    setError(null);
+    try {
+      const passages = await review.getSelectedPassages();
+      if (passages.length === 0) {
+        setError(t('asst.textRequired'));
+        return;
+      }
+      const result = await dispatchCloudAssistance(bookId, passages, token);
+      setCloudResult(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setCloudDispatching(false);
+    }
+  };
 
   return (
     <section aria-label={t('asst.title')} className="mt-6 rounded-lg border border-border p-4">
@@ -383,19 +425,58 @@ export function AssistancePanel({ bookId }: AssistancePanelProps): React.JSX.Ele
         {consent && !consent.allowed && (
           <p className="mt-1 text-xs text-foreground-muted">{t('asst.cloudConsentOff')}</p>
         )}
-        {/* Dispatch is gated on the qualification milestone, not on consent. */}
-        {(consent?.cloudQualified ?? false) ? (
+        {/* Issue #1702: dispatch requires both consent AND qualification.
+            The button opens a per-send confirmation, never dispatches directly. */}
+        {(consent?.cloudQualified ?? false) && (consent?.allowed ?? false) ? (
           <button
             type="button"
-            onClick={() => void runCheck()}
-            className="mt-2 rounded-lg bg-accent px-3 py-1.5 text-sm text-white"
+            disabled={cloudDispatching || review.selected.length === 0}
+            onClick={openCloudConfirm}
+            className="mt-2 rounded-lg bg-accent px-3 py-1.5 text-sm text-white disabled:opacity-50"
           >
-            {t('asst.dispatch')}
+            {cloudDispatching ? t('asst.dispatching') : t('asst.dispatch')}
           </button>
         ) : (
           <p role="status" className="mt-2 text-xs text-foreground-muted">
             {t('asst.cloudNotQualified')}
           </p>
+        )}
+        {cloudResult && (
+          <div className="mt-2 w-full">
+            {cloudResult.status === 'ok' && cloudResult.findings && (
+              <ul className="space-y-2">
+                {cloudResult.findings.map((finding, index) => (
+                  <li
+                    key={`cloud-${finding.category}-${index}`}
+                    className="rounded-lg border border-border p-3 text-sm"
+                  >
+                    <p className="font-medium">{t(CATEGORY_LABELS[finding.category as EditorialCategory] ?? 'asst.catStory')}</p>
+                    <p className="mt-1">{finding.explanation}</p>
+                    {finding.spans.map((span, spanIndex) => (
+                      <blockquote
+                        key={spanIndex}
+                        className="mt-1 border-l-2 border-accent pl-2 text-foreground-muted"
+                      >
+                        {span.quote}
+                      </blockquote>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {cloudResult.status === 'no_supported_findings' && (
+              <p role="status" className="text-sm text-foreground-muted">
+                {t('asst.noFindings')}
+              </p>
+            )}
+            {(cloudResult.status === 'unavailable' ||
+              cloudResult.status === 'rate_limited' ||
+              cloudResult.status === 'provider_error') && (
+              <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                {t('asst.cloudDispatchFailed')}
+              </p>
+            )}
+          </div>
         )}
         {QUALIFICATION_MILESTONES.some((entry) => entry.status === 'met') && (
           <p className="mt-1 text-xs text-foreground-muted">{cloud.notes}</p>
@@ -422,6 +503,42 @@ export function AssistancePanel({ bookId }: AssistancePanelProps): React.JSX.Ele
             className="rounded-lg bg-accent px-3 py-1.5 text-sm text-white"
           >
             {t('asst.cloudConsentModalConfirm')}
+          </button>
+        </div>
+      </Modal>
+
+      {/* Issue #1702: per-send cloud dispatch confirmation. Shows exactly
+          which chapters will leave the browser before any network request. */}
+      <Modal
+        isOpen={cloudConfirmOpen}
+        onClose={() => setCloudConfirmOpen(false)}
+        title={t('asst.cloudDispatchConfirmTitle')}
+      >
+        <p className="text-sm text-foreground-muted">{t('asst.cloudDispatchConfirmBody')}</p>
+        <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto text-sm">
+          {review.chapters
+            .filter((ch) => review.selected.includes(ch.ref))
+            .map((ch) => (
+              <li key={ch.ref} className="text-foreground-muted">
+                {ch.title}
+              </li>
+            ))}
+        </ul>
+        <p className="mt-2 text-xs text-foreground-muted">{t('asst.cloudDispatchConfirmNote')}</p>
+        <div className="mt-4 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setCloudConfirmOpen(false)}
+            className="rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-background-secondary"
+          >
+            {t('asst.cloudConsentModalCancel')}
+          </button>
+          <button
+            type="button"
+            onClick={() => void confirmCloudDispatch()}
+            className="rounded-lg bg-accent px-3 py-1.5 text-sm text-white"
+          >
+            {t('asst.cloudDispatchConfirmSend')}
           </button>
         </div>
       </Modal>

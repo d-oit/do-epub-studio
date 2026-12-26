@@ -17,7 +17,7 @@ export function calculateConflictReadDelay(attempt: number): number {
   return Math.min(CONFLICT_READ_MAX_DELAY_MS, CONFLICT_READ_BASE_DELAY_MS * 2 ** (attempt - 1));
 }
 
-export function calculateRetryDelay(attempt: number): number {
+export function calculateRetryDelay(attempt: number, retryAfterMs?: number | null): number {
   const delay = BASE_DELAY_MS * Math.pow(2, attempt);
   const capped = Math.min(delay, MAX_DELAY_MS);
   const randomValues = new Uint32Array(1);
@@ -25,7 +25,11 @@ export function calculateRetryDelay(attempt: number): number {
   const randomWord = randomValues[0] ?? 0;
   const randomFraction = randomWord / 0x1_0000_0000;
   const jitter = (randomFraction * 2 - 1) * (capped * 0.25);
-  return Math.min(MAX_DELAY_MS, Math.floor(capped + jitter));
+  const exponential = Math.min(MAX_DELAY_MS, Math.floor(capped + jitter));
+  if (retryAfterMs != null && retryAfterMs > 0) {
+    return Math.min(MAX_DELAY_MS, Math.max(exponential, Math.floor(retryAfterMs)));
+  }
+  return exponential;
 }
 
 /**
