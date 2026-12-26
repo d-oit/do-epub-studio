@@ -13,8 +13,12 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
+# Scope the group per event class: the weekly schedule run shares
+# refs/heads/main with push runs, and the old shared group let it cancel
+# in-flight push analysis (same incident class as ci.yml). event_name keeps
+# supersede semantics within each event class only.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:

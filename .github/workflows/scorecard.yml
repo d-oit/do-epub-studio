@@ -10,8 +10,11 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
+# Scope the group per event class and ref: the old workflow-wide group let
+# the weekly schedule run and branch_protection_rule events cancel
+# in-flight push runs on main (same incident class as ci.yml).
 concurrency:
-  group: ${{ github.workflow }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
