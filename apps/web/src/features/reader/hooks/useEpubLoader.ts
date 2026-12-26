@@ -110,8 +110,9 @@ export function useEpubLoader({ epubUrl, bookId, t }: EpubLoaderOptions) {
         const nextToc = navigation.toc
           ? navigation.toc.map((item: NavItem) => mapNavItemToTocItem(item, 0))
           : [];
-        const nextLandmarks = navigation.landmarks
-          ? navigation.landmarks
+        const rawLandmarks: unknown = navigation.landmarks;
+        const nextLandmarks = Array.isArray(rawLandmarks)
+          ? (rawLandmarks as { type?: string; href?: string; label?: string }[])
               .map((item) => mapLandmarkItem(item))
               .filter((item): item is LandmarkItem => item !== null)
               .slice(0, MAX_LANDMARKS)
