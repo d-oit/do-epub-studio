@@ -102,6 +102,7 @@ export const de: Record<TranslationKeys, TranslationValue> = {
   'reader.tableOfContents': 'Inhalt',
   'reader.toc.expand': 'Abschnitt erweitern',
   'reader.toc.collapse': 'Abschnitt einklappen',
+  'reader.toc.landmarks': 'Orientierungspunkte',
   'reader.bookmarks': 'Lesezeichen',
   'reader.bookmarks_with_count': 'Lesezeichen ({count})',
   'reader.exportNotes': 'Notizen exportieren',

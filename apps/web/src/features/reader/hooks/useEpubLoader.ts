@@ -9,7 +9,7 @@ import type { TFunction as TranslationFunction } from '../../../hooks/useTransla
 import { PrefetchManager } from '../../../lib/prefetch-manager';
 import { collectSpineItems, resolveBookDirection } from './useReaderEpub.helpers';
 import { resolveBookPresentation, type BookPresentation } from '../lib/epub-presentation';
-import type { BookInfo, TocItem } from '../lib/epub-init';
+import type { BookInfo, TocItem, LandmarkItem } from '../lib/epub-init';
 
 export interface EpubLoader {
   load(url: string): Promise<void>;
@@ -18,6 +18,7 @@ export interface EpubLoader {
 }
 
 const MAX_TOC_DEPTH = 10;
+const MAX_LANDMARKS = 50;
 
 function mapNavItemToTocItem(item: NavItem, depth: number): TocItem {
   const tocItem: TocItem = { label: item.label, href: item.href };
@@ -25,6 +26,15 @@ function mapNavItemToTocItem(item: NavItem, depth: number): TocItem {
     tocItem.subitems = item.subitems.map((sub) => mapNavItemToTocItem(sub, depth + 1));
   }
   return tocItem;
+}
+
+function mapLandmarkItem(item: {
+  type?: string;
+  href?: string;
+  label?: string;
+}): LandmarkItem | null {
+  if (!item.href || !item.label) return null;
+  return { type: item.type, label: item.label, href: item.href };
 }
 
 export interface LoadedEpub {
@@ -56,12 +66,14 @@ export function useEpubLoader({ epubUrl, bookId, t }: EpubLoaderOptions) {
   translationRef.current = t;
   const [loadedEpub, setLoadedEpub] = useState<LoadedEpub | null>(null);
   const [toc, setToc] = useState<TocItem[]>([]);
+  const [landmarks, setLandmarks] = useState<LandmarkItem[]>([]);
   const [metadata, setMetadata] = useState<BookInfo | null>(null);
 
   useEffect(() => {
     let active = true;
     setLoadedEpub(null);
     setToc([]);
+    setLandmarks([]);
     setMetadata(null);
     bookRef.current = null;
     directionRef.current = 'default';
@@ -98,6 +110,13 @@ export function useEpubLoader({ epubUrl, bookId, t }: EpubLoaderOptions) {
         const nextToc = navigation.toc
           ? navigation.toc.map((item: NavItem) => mapNavItemToTocItem(item, 0))
           : [];
+        const rawLandmarks: unknown = navigation.landmarks;
+        const nextLandmarks = Array.isArray(rawLandmarks)
+          ? (rawLandmarks as { type?: string; href?: string; label?: string }[])
+              .map((item) => mapLandmarkItem(item))
+              .filter((item): item is LandmarkItem => item !== null)
+              .slice(0, MAX_LANDMARKS)
+          : [];
         const direction = resolveBookDirection(book);
         const presentation = await resolveBookPresentation(book, rawMetadata);
         if (!active) return;
@@ -122,6 +141,7 @@ export function useEpubLoader({ epubUrl, bookId, t }: EpubLoaderOptions) {
         setBookDirection(direction);
         setIsFixedLayout(presentation.fixedLayout);
         setToc(nextToc);
+        setLandmarks(nextLandmarks);
         setMetadata(presentation.bookInfo);
         setLoadedEpub({ book, direction, presentation, toc: nextToc });
       } catch (caught) {
@@ -174,6 +194,7 @@ export function useEpubLoader({ epubUrl, bookId, t }: EpubLoaderOptions) {
     loaderRef,
     loadedEpub,
     toc,
+    landmarks,
     metadata,
     directionRef,
     fixedLayoutRef,

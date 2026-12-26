@@ -246,4 +246,57 @@ describe('TableOfContents', () => {
     if (!collapseButton) throw new Error('Expected collapse button');
     expect(collapseButton).toHaveAttribute('aria-expanded', 'true');
   });
+
+  // --- Landmarks tests (issue #1712) ---
+
+  const mockLandmarks = [
+    { type: 'bodymatter', label: 'Start of Content', href: 'chapter1.xhtml' },
+    { type: 'toc', label: 'Table of Contents', href: 'toc.xhtml' },
+    { type: 'cover', label: 'Cover', href: 'cover.xhtml' },
+  ];
+
+  it('does not render landmarks section when no landmarks provided', () => {
+    render(<TableOfContents {...mockProps} />);
+    expect(screen.queryByTestId('toc-landmarks')).not.toBeInTheDocument();
+  });
+
+  it('does not render landmarks section when landmarks is empty', () => {
+    render(<TableOfContents {...mockProps} landmarks={[]} />);
+    expect(screen.queryByTestId('toc-landmarks')).not.toBeInTheDocument();
+  });
+
+  it('renders landmarks section when landmarks are provided', () => {
+    render(<TableOfContents {...mockProps} landmarks={mockLandmarks} />);
+    expect(screen.getByTestId('toc-landmarks')).toBeInTheDocument();
+    expect(screen.getByText('reader.toc.landmarks')).toBeInTheDocument();
+  });
+
+  it('renders all landmark labels', () => {
+    render(<TableOfContents {...mockProps} landmarks={mockLandmarks} />);
+    expect(screen.getByText('Start of Content')).toBeInTheDocument();
+    expect(screen.getByText('Table of Contents')).toBeInTheDocument();
+    expect(screen.getByText('Cover')).toBeInTheDocument();
+  });
+
+  it('calls onNavigate when a landmark is clicked', () => {
+    render(<TableOfContents {...mockProps} landmarks={mockLandmarks} />);
+    fireEvent.click(screen.getByText('Start of Content'));
+    expect(mockProps.onNavigate).toHaveBeenCalledWith('chapter1.xhtml');
+  });
+
+  it('marks the current landmark with aria-current', () => {
+    render(
+      <TableOfContents {...mockProps} landmarks={mockLandmarks} currentChapter="chapter1.xhtml" />,
+    );
+    const activeLandmark = screen.getByText('Start of Content');
+    expect(activeLandmark).toHaveAttribute('aria-current', 'location');
+    const inactiveLandmark = screen.getByText('Cover');
+    expect(inactiveLandmark).not.toHaveAttribute('aria-current');
+  });
+
+  it('renders landmarks section with accessible label', () => {
+    render(<TableOfContents {...mockProps} landmarks={mockLandmarks} />);
+    const landmarksNav = screen.getByTestId('toc-landmarks');
+    expect(landmarksNav).toHaveAttribute('aria-label', 'reader.toc.landmarks');
+  });
 });

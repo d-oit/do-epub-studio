@@ -100,6 +100,7 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
   'reader.tableOfContents': 'المحتويات',
   'reader.toc.expand': 'توسيع القسم',
   'reader.toc.collapse': 'طي القسم',
+  'reader.toc.landmarks': 'المعالم',
   'reader.bookmarks': 'الإشارات المرجعية',
   'reader.bookmarks_with_count': 'الإشارات المرجعية ({count})',
   'reader.exportNotes': 'تصدير الملاحظات',

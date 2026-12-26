@@ -102,6 +102,7 @@ export const pt: Record<TranslationKeys, TranslationValue> = {
   'reader.tableOfContents': 'Conteúdo',
   'reader.toc.expand': 'Expandir seção',
   'reader.toc.collapse': 'Recolher seção',
+  'reader.toc.landmarks': 'Marcos',
   'reader.bookmarks': 'Favoritos',
   'reader.bookmarks_with_count': 'Favoritos ({count})',
   'reader.exportNotes': 'Exportar notas',
