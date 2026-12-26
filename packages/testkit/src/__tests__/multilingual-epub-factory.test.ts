@@ -91,6 +91,17 @@ describe('multilingual epub factory', () => {
     expect(zh).toContain('<rt>');
   });
 
+  it('embeds bidi isolation CSS in every chapter that uses bidi-run spans', () => {
+    for (const id of ['ar-rtl', 'mixed-bidi', 'inbook-lang-switch'] as const) {
+      for (const chapter of ['chapter1.xhtml', 'chapter2.xhtml']) {
+        const html = readZipEntries(buildMultilingualEpub(id)).get(chapter)?.toString('utf8') ?? '';
+        if (html.includes('class="bidi-run"')) {
+          expect(html).toContain('unicode-bidi: isolate');
+        }
+      }
+    }
+  });
+
   it('is deterministic byte-for-byte per fixture', () => {
     for (const id of MULTILINGUAL_FIXTURES) {
       const first = buildMultilingualEpub(id);
