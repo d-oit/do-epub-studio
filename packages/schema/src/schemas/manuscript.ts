@@ -133,6 +133,11 @@ export const ImportEpubBodySchema = z.object({
 });
 export type ImportEpubBody = z.infer<typeof ImportEpubBodySchema>;
 
+export const PublishManuscriptBodySchema = z.object({
+  expectedVersion: z.number().int().min(1),
+});
+export type PublishManuscriptBody = z.infer<typeof PublishManuscriptBodySchema>;
+
 export const ApplyFeedbackBodySchema = z.object({
   feedbackIds: z
     .array(z.string().uuid())

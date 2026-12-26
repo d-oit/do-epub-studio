@@ -1,5 +1,11 @@
 import type { Context } from 'hono';
-import { AuthorPublicationSchema, type AuthorPublication } from '@do-epub-studio/shared';
+import {
+  AuthorPublicationSchema,
+  PublishManuscriptBodySchema,
+  type AuthorPublication,
+  type PublishManuscriptBody,
+} from '@do-epub-studio/shared';
+export { PublishManuscriptBodySchema };
 import { packageEpub3 } from '@do-epub-studio/reader-core/packager';
 import { validateArchive } from '@do-epub-studio/shared/src/archive-validator';
 import {
@@ -98,7 +104,29 @@ async function loadPackagedAssets(
   return packaged;
 }
 
-export async function handlePublishManuscript(c: AuthorContext): Promise<Response> {
+function draftConflictResponse(
+  c: AuthorContext,
+  draft: { publication_json: string; draft_version: number },
+): Response {
+  return c.json(
+    {
+      ok: false,
+      error: {
+        code: 'CONCURRENCY_CONFLICT',
+        message:
+          'The manuscript was updated by another session. Please reload to review the latest changes before publishing.',
+        currentVersion: draft.draft_version,
+        currentDraft: JSON.parse(draft.publication_json) as unknown,
+      },
+    },
+    409,
+  );
+}
+
+export async function handlePublishManuscript(
+  c: AuthorContext,
+  body: PublishManuscriptBody,
+): Promise<Response> {
   const bookId = c.req.param('id');
   if (!bookId) throw new NotFoundError('Book');
   const book = await queryFirst<{ id: string; slug: string; title: string }>(
@@ -118,6 +146,13 @@ export async function handlePublishManuscript(c: AuthorContext): Promise<Respons
     [bookId],
   );
   if (!draftRow) throw new NotFoundError('Manuscript draft');
+
+  // Issue #1700: enforce the staged draft version claim. A publisher who
+  // staged draft v4 must not publish v5 saved by another editor after the
+  // publish dialog was opened.
+  if (draftRow.draft_version !== body.expectedVersion) {
+    return draftConflictResponse(c, draftRow);
+  }
 
   const publication = AuthorPublicationSchema.parse(JSON.parse(draftRow.publication_json));
   const assets = await loadPackagedAssets(c.env, book.id, publication);
