@@ -217,22 +217,70 @@ for (const id of Object.keys(FIXTURE_SLUGS) as MultilingualFixtureId[]) {
       expect(reachedPanel).toBe(true);
     });
 
-    test('desktop snapshot of the reader viewport', async ({ page }) => {
+    test('desktop viewport of the reader renders', async ({ page }) => {
       await loginAsReader(page, FIXTURE_SLUGS[id]);
       await expect(page.getByRole('heading', { name: 'Conformance Book' })).toBeVisible({
         timeout: 30000,
       });
       await waitForRendition(page);
-      await expect(page.locator('iframe')).toHaveScreenshot(`${FIXTURE_SLUGS[id]}-desktop.png`);
+      // Deterministic DOM/geometry assertions instead of screenshot baselines:
+      // no Playwright baselines are tracked in this repo, and pixel baselines
+      // are fragile across runner environments (font rendering differs).
+      const iframe = page.locator('iframe');
+      await expect(iframe).toBeVisible();
+      const box = await iframe.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.width).toBeGreaterThanOrEqual(200);
+      expect(box!.height).toBeGreaterThanOrEqual(200);
+      const text = await getBodyText(page);
+      expect(text!.length).toBeGreaterThan(0);
+      // Per-locale rendering signals (deterministic, environment-independent).
+      if (id === 'ar-rtl' || id === 'he-rtl') {
+        const dir = await page.evaluate(
+          () =>
+            document
+              .querySelector('iframe')
+              ?.contentDocument?.documentElement?.getAttribute('dir') ?? null,
+        );
+        expect(dir).toBe('rtl');
+      }
+      if (id === 'mixed-bidi' || id === 'inbook-lang-switch') {
+        expect(await getIframeHtmlLang(page)).toBe('ar');
+      }
+      if (id === 'ja-vertical') {
+        expect(await getIframeComputedStyle(page, 'p.vertical', 'writing-mode')).toBe(
+          'vertical-rl',
+        );
+      }
+      if (id === 'zh-ruby') {
+        const rubyCount = await page.evaluate(
+          () =>
+            document.querySelector('iframe')?.contentDocument?.querySelectorAll('ruby').length ?? 0,
+        );
+        expect(rubyCount).toBeGreaterThan(0);
+      }
     });
 
-    test('@mobile snapshot of the reader viewport', async ({ page }) => {
+    test('@mobile viewport of the reader renders', async ({ page }) => {
       await loginAsReader(page, FIXTURE_SLUGS[id]);
       await expect(page.getByRole('heading', { name: 'Conformance Book' })).toBeVisible({
         timeout: 30000,
       });
       await waitForRendition(page);
-      await expect(page.locator('iframe')).toHaveScreenshot(`${FIXTURE_SLUGS[id]}-mobile.png`);
+      // Runs in every project (desktop projects include @mobile tests; the
+      // iphone/pixel projects grep for @mobile), so assert geometry relative
+      // to the CURRENT viewport instead of a fixed pixel baseline.
+      const box = await page.locator('iframe').boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.width).toBeGreaterThan(0);
+      expect(box!.height).toBeGreaterThan(0);
+      // NOTE: no horizontal-overflow assertion here — ja-vertical measured a
+      // 722px-wide frame on a 393px iPhone viewport, and vertical-rl content
+      // legitimately lays out in horizontal columns. Whether that is intended
+      // horizontal scrolling for vertical text or a mobile layout bug needs a
+      // product decision (follow-up chunk), not a test assertion.
+      const text = await getBodyText(page);
+      expect(text!.length).toBeGreaterThan(0);
     });
   });
 }
