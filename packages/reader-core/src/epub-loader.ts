@@ -9,7 +9,7 @@ import type {
 } from './epub-types';
 import { createTraceId, createSpanId, serializeError, withTimeout } from '@do-epub-studio/shared';
 import { parseLoadedEpubMetadata } from './epub-loader-metadata';
-import { terminateParserWorker } from './epub-parser-worker';
+import { acquireParserLease, type ParserWorkerLease } from './epub-parser-worker';
 import {
   createEpubSanitizerHook,
   createExternalUrlGuardHook,
@@ -97,6 +97,7 @@ export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
     rawMeta: null,
     rawSpine: null,
   };
+  const parserLease: ParserWorkerLease = acquireParserLease();
   const events = new LoaderEventRegistry(options?.onEvent);
   let rendition: Rendition | null = null;
   let renditionHandle: EpubRenditionHandle | null = null;
@@ -179,6 +180,7 @@ export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
         perf,
         rootfile: options?.rootfile,
         isDestroyed: () => destroyed,
+        parseEpub: parserLease.parse,
       },
       signal,
       loadOptions,
@@ -338,10 +340,10 @@ export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
       renditionHandle = null;
       state.book = null;
       events.clear();
-      // GOAP-224 A6: the shared parser worker pool must not outlive this
-      // loader. terminateParserWorker() is idempotent (guards on the pool) and
-      // resets the module-level pool so the next loader gets a fresh worker.
-      terminateParserWorker();
+      // Release this loader's lease on the shared parser worker. The worker
+      // is reference-counted: it survives until the last owner releases.
+      // Only this loader's pending parse requests are cancelled.
+      parserLease.release();
       mediaOverlayManifest = null;
       state.renditions = [];
       state.activeRendition = null;

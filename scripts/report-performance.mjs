@@ -124,6 +124,7 @@ if (startupMetrics && startupMetrics.startupTime) {
 
   const metricsToReport = [
     { key: 'fcp', label: 'First Contentful Paint' },
+    { key: 'reader-fcp', label: 'Reader First Contentful Paint' },
     { key: 'chapter-switch', label: 'Chapter Switch Latency' },
     { key: 'offline-rehydrate', label: 'Offline Rehydrate Time' },
     { key: 'domInteractive', label: 'DOM Interactive', noLimit: true },
@@ -132,10 +133,18 @@ if (startupMetrics && startupMetrics.startupTime) {
 
   for (const m of metricsToReport) {
     const val = startupMetrics.startupTime[m.key];
-    if (val === undefined || val === null) continue;
+    if (val === undefined || val === null) {
+      if (!m.noLimit) {
+        markdown += `| ${m.label} | MISSING | ${budgets.startupTime[m.key] || '-'} | - | ❌ |\n`;
+      }
+      continue;
+    }
 
     const limit = budgets.startupTime[m.key];
-    const status = m.noLimit ? '-' : val <= limit ? '✅' : '⚠️';
+    // Issue #1711: over-budget values fail (❌), not warn (⚠️).
+    // Missing/NaN/Infinity values also fail — never treat as zero latency.
+    const isInvalid = typeof val !== 'number' || !Number.isFinite(val) || val < 0;
+    const status = m.noLimit ? '-' : isInvalid || val > limit ? '❌' : '✅';
 
     let trend = '-';
     if (baselineStartup && baselineStartup.startupTime && baselineStartup.startupTime[m.key]) {

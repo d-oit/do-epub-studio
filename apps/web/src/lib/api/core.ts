@@ -65,8 +65,35 @@ function isCredentialCheckEndpoint(endpoint: string): boolean {
 const DEFAULT_TIMEOUT_MS = 15000;
 const MAX_RETRIES = 3;
 const INITIAL_BACKOFF_MS = 200;
+const MAX_RETRY_AFTER_MS = 120_000;
 // Keep request handles, not bearer tokens, so an auth transition can abort stale work.
 const authenticatedRequests = new Set<AbortController>();
+
+/**
+ * Parses a `Retry-After` header value (seconds or HTTP-date per RFC 7231)
+ * into milliseconds. Returns null for absent/malformed values so callers
+ * fall back to exponential backoff. Clamped to MAX_RETRY_AFTER_MS so a
+ * malicious or broken server cannot lock the queue indefinitely.
+ */
+function parseRetryAfter(header: string | null): number | null {
+  if (!header) return null;
+  const trimmed = header.trim();
+  if (!trimmed) return null;
+
+  const seconds = Number(trimmed);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.min(seconds * 1000, MAX_RETRY_AFTER_MS);
+  }
+
+  const dateMs = Date.parse(trimmed);
+  if (Number.isFinite(dateMs)) {
+    const delta = dateMs - Date.now();
+    if (delta <= 0) return 0;
+    return Math.min(delta, MAX_RETRY_AFTER_MS);
+  }
+
+  return null;
+}
 
 useAuthStore.subscribe?.((state, previousState) => {
   if (state.sessionToken === previousState.sessionToken) return;
@@ -102,9 +129,11 @@ function isRetryable(error: unknown, status?: number): boolean {
   return error instanceof TypeError;
 }
 
-/** Exponential backoff: 200ms, 400ms, 800ms. */
-function backoff(attempt: number): Promise<void> {
-  const delay = INITIAL_BACKOFF_MS * 2 ** attempt;
+/** Exponential backoff: 200ms, 400ms, 800ms. Honors server Retry-After hint when provided. */
+function backoff(attempt: number, retryAfterMs?: number | null): Promise<void> {
+  const exponentialDelay = INITIAL_BACKOFF_MS * 2 ** attempt;
+  const delay =
+    retryAfterMs != null ? Math.max(retryAfterMs, exponentialDelay) : exponentialDelay;
   return new Promise((resolve) => setTimeout(resolve, delay));
 }
 
@@ -149,10 +178,12 @@ export async function apiRequest<T>(endpoint: string, options: ApiRequestOptions
   const { token, timeoutMs, responseType = 'json', ...requestInit } = options;
   const traceId = createTraceId();
   const spanId = createSpanId();
+  let lastRetryAfterMs: number | null = null;
 
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     if (attempt > 0) {
-      await backoff(attempt - 1);
+      await backoff(attempt - 1, lastRetryAfterMs);
+      lastRetryAfterMs = null;
     }
 
     const controller = new AbortController();
@@ -202,13 +233,19 @@ export async function apiRequest<T>(endpoint: string, options: ApiRequestOptions
         (err as Error & { status?: number }).status = 401;
         throw err;
       }
-      if (response.status >= 500 && attempt < MAX_RETRIES) {
+      if ((response.status >= 500 || response.status === 429) && attempt < MAX_RETRIES) {
+        lastRetryAfterMs = parseRetryAfter(response.headers.get('Retry-After'));
         logClientEvent({
           level: 'warn',
           event: 'api.retry',
           traceId,
           spanId,
-          metadata: { endpoint, status: response.status, attempt: attempt + 1 },
+          metadata: {
+            endpoint,
+            status: response.status,
+            attempt: attempt + 1,
+            retryAfterMs: lastRetryAfterMs,
+          },
         });
         continue;
       }
@@ -336,6 +373,12 @@ async function apiRaw(
   const spanId = createSpanId();
   const sentToken = requestToken(options?.headers);
   const controller = new AbortController();
+  let timedOut = false;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    controller.abort(new DOMException('Request timeout', 'TimeoutError'));
+  }, options?.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+
   if (options?.signal?.aborted) {
     controller.abort(options.signal.reason);
   } else if (options?.signal) {
@@ -361,7 +404,20 @@ async function apiRaw(
       ...options,
       signal: controller.signal,
     });
+  } catch (error) {
+    if (timedOut || (error as Error).name === 'TimeoutError') {
+      logClientEvent({
+        level: 'error',
+        event: 'api-raw.timeout',
+        traceId,
+        spanId,
+        metadata: { endpoint, method },
+        error: { name: (error as Error).name, message: (error as Error).message },
+      });
+    }
+    throw error;
   } finally {
+    clearTimeout(timeout);
     releaseSessionRequest();
   }
 

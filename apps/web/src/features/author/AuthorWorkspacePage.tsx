@@ -287,13 +287,19 @@ export function AuthorWorkspacePage() {
       if (!(await flushDraft())) throw new Error(t('author.publishSaveError'));
       const response = await apiRequest<PublishManuscriptResponse>(
         `/api/author/books/${bookId}/publish`,
-        { method: 'POST', token: sessionToken ?? undefined },
+        {
+          method: 'POST',
+          token: sessionToken ?? undefined,
+          body: JSON.stringify({ expectedVersion: draftVersionRef.current }),
+        },
       );
       setPublishResult(response);
     } catch (publishFailure) {
-      setPublishError(
-        publishFailure instanceof Error ? publishFailure.message : t('author.publishSaveError'),
-      );
+      const message =
+        publishFailure instanceof Error ? publishFailure.message : t('author.publishSaveError');
+      const isConflict =
+        message.includes('CONCURRENCY_CONFLICT') || message.includes('another session');
+      setPublishError(isConflict ? t('author.conflict.message') : message);
     } finally {
       setIsPublishing(false);
     }
@@ -367,13 +373,36 @@ export function AuthorWorkspacePage() {
         >
           <span>{conflictError}</span>
           {saveStatus === 'conflict' ? (
-            <button
-              type="button"
-              onClick={() => void fetchManuscript(true)}
-              className="touch-target min-h-11 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              {t('author.reloadDraft')}
-            </button>
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Issue #1698: offer a non-destructive recovery export before
+                  any remote reload replaces the local staged manuscript. */}
+              <button
+                type="button"
+                onClick={() => {
+                  const current = latestPublicationRef.current;
+                  if (!current) return;
+                  const blob = new Blob([JSON.stringify(current, null, 2)], {
+                    type: 'application/json',
+                  });
+                  const url = URL.createObjectURL(blob);
+                  const anchor = document.createElement('a');
+                  anchor.href = url;
+                  anchor.download = `manuscript-recovery-v${draftVersionRef.current}.json`;
+                  anchor.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="touch-target min-h-11 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                {t('author.downloadRecovery')}
+              </button>
+              <button
+                type="button"
+                onClick={() => void fetchManuscript(true)}
+                className="touch-target min-h-11 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                {t('author.reloadDraft')}
+              </button>
+            </div>
           ) : (
             <button
               type="button"
