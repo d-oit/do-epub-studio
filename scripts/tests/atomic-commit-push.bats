@@ -34,6 +34,11 @@ case "$*" in
             printf '%s\trefs/heads/%s\n' "$STUB_REMOTE_SHA" "$STUB_BRANCH"
         fi
         exit "${STUB_LSREMOTE_EXIT:-0}" ;;
+    "cherry HEAD "*)
+        [[ -n "${STUB_CHERRY_OUTPUT:-}" ]] && printf '%s\n' "$STUB_CHERRY_OUTPUT"
+        exit 0 ;;
+    "cat-file -e "*)
+        exit "${STUB_CATFILE_EXIT:-0}" ;;
     "merge-base --is-ancestor "*)
         if [[ -e "$REBASE_MARKER" ]]; then
             exit "${STUB_ANCESTOR_POST_EXIT:-0}"
@@ -73,6 +78,8 @@ STUB
     export STUB_PUSH_EXIT=0
     export STUB_LSREMOTE_EXIT=0
     export STUB_FETCH_BRANCH_EXIT=0
+    export STUB_CHERRY_OUTPUT=""
+    export STUB_CATFILE_EXIT=0
     : > "$GIT_LOG"
 }
 
@@ -98,14 +105,42 @@ STUB
     [[ "$output" == *"Pushed successfully"* ]]
 }
 
-@test "remote commits unknown to the local branch stop the flow before any rebase or push" {
-    export STUB_ANCESTOR_PRE_EXIT=1
+@test "remote patches unknown to the local branch stop the flow before any rebase or push" {
+    export STUB_CHERRY_OUTPUT="+ deadbeef"
 
     run "$PUSH"
 
     [ "$status" -eq 1 ]
     [[ "$output" == *"Refusing to rebase or force-push over remote work"* ]]
     ! grep -q '^rebase ' "$GIT_LOG"
+    ! grep -q '^push ' "$GIT_LOG"
+}
+
+@test "a locally rewritten branch whose remote patches are present lease-pushes" {
+    # The user rebased locally before running the tool: the remote tip is not
+    # a SHA ancestor of HEAD (no tool rebase happens, so the is-ancestor check
+    # reads the PRE exit), but every remote patch is present locally
+    # (git cherry marks them -), so the guard must allow the lease push.
+    export STUB_CHERRY_OUTPUT=$'- oldsha1\n- oldsha2'
+    export STUB_ANCESTOR_PRE_EXIT=1
+    export STUB_ANCESTOR_POST_EXIT=1
+
+    run "$PUSH"
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"pushing with lease"* ]]
+    grep -q '^push --force-with-lease=feat/push-test:remote111 -u origin feat/push-test$' "$GIT_LOG"
+    [[ "$output" == *"Pushed successfully"* ]]
+}
+
+@test "a missing remote tip object fails with the fetch error, not as divergence" {
+    export STUB_CATFILE_EXIT=1
+
+    run "$PUSH"
+
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"is not present locally"* ]]
+    [[ "$output" != *"Refusing to rebase or force-push over remote work"* ]]
     ! grep -q '^push ' "$GIT_LOG"
 }
 

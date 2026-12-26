@@ -61,15 +61,32 @@ if ! REMOTE_BRANCH_SHA=$(git ls-remote origin "refs/heads/$CURRENT_BRANCH" 2>/de
     exit 1
 fi
 
-# Guard (runs BEFORE any rebase): if the remote branch has commits the local
-# branch does not contain, a rebase + force-push would silently drop that work.
+# If the remote tip object is not present locally, the fetch above failed:
+# fail with that real error instead of letting the guard below misreport a
+# missing object as remote divergence.
+if [[ -n "$REMOTE_BRANCH_SHA" ]] && ! git cat-file -e "$REMOTE_BRANCH_SHA" 2>/dev/null; then
+    error "Remote tip ${REMOTE_BRANCH_SHA:0:8} is not present locally — the fetch of origin/$CURRENT_BRANCH failed"
+    error "Check network connection and remote URL, then retry"
+    exit 1
+fi
+
+# Guard (runs BEFORE any rebase): refuse only when the remote tip holds
+# commits whose PATCH is absent locally. SHA ancestry alone would also fire
+# for a branch the user already rewrote locally (old SHAs gone, patches
+# present) — which is exactly the authorized lease-push flow — so compare by
+# patch id (git cherry) instead of by ancestry. `git cherry HEAD <tip>` lists
+# commits reachable from the tip but not from HEAD, marking each + (patch
+# absent locally) or - (patch present); any + means unknown remote work.
 # STOP and reconcile manually instead (AGENTS.md TIER 1: never force over a
 # moved remote head, never auto-retry a rejected lease).
-if [[ -n "$REMOTE_BRANCH_SHA" ]] && ! git merge-base --is-ancestor "$REMOTE_BRANCH_SHA" HEAD 2>/dev/null; then
-    error "origin/$CURRENT_BRANCH has commits that are not in the local branch"
-    error "Refusing to rebase or force-push over remote work."
-    error "Reconcile manually first: git fetch origin $CURRENT_BRANCH && git log HEAD..origin/$CURRENT_BRANCH"
-    exit 1
+if [[ -n "$REMOTE_BRANCH_SHA" ]]; then
+    UNKNOWN_REMOTE_PATCHES=$(git cherry HEAD "$REMOTE_BRANCH_SHA" 2>/dev/null | grep -c '^+ ' || true)
+    if [[ "$UNKNOWN_REMOTE_PATCHES" -gt 0 ]]; then
+        error "origin/$CURRENT_BRANCH has $UNKNOWN_REMOTE_PATCHES commit(s) whose patch is not in the local branch"
+        error "Refusing to rebase or force-push over remote work."
+        error "Reconcile manually first: git fetch origin $CURRENT_BRANCH && git log HEAD..origin/$CURRENT_BRANCH"
+        exit 1
+    fi
 fi
 
 log "Checking branch sync status..."
@@ -117,9 +134,9 @@ if [[ "$MERGE_BASE" != "$ORIGIN_BASE_SHA" ]]; then
 fi
 
 # A rebase (or any local rewrite) can leave the remote tip outside the local
-# history; that push needs the TIER 1 lease. The pre-rebase ancestry guard
-# above already proved the remote tip contained no work absent locally, so the
-# guard plus the explicit-SHA lease replaces --force-if-includes, which would
+# history; that push needs the TIER 1 lease. The pre-rebase patch guard above
+# already proved the remote tip holds no patch absent locally, so the guard
+# plus the explicit-SHA lease replaces --force-if-includes, which would
 # false-reject rebases that drop commits whose patch is already upstream.
 NEEDS_FORCE=false
 if [[ -n "$REMOTE_BRANCH_SHA" ]] && ! git merge-base --is-ancestor "$REMOTE_BRANCH_SHA" HEAD 2>/dev/null; then
