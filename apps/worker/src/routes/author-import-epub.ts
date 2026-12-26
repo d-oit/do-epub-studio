@@ -60,7 +60,7 @@ function draftConflictResponse(
  */
 export async function handleImportEpub(
   c: AuthorContext,
-  body: { expectedVersion: number },
+  body: { expectedVersion: number; previewOnly?: boolean },
 ): Promise<Response> {
   const bookId = c.req.param('id');
   if (!bookId) throw new NotFoundError('Book');
@@ -138,6 +138,32 @@ export async function handleImportEpub(
       422,
     );
   }
+
+  // Issue #1699: preview mode returns the loss report without mutating
+  // draft, asset, or search records. The author sees exactly what would
+  // be lost before committing to the import.
+  if (body.previewOnly === true) {
+    const previewPublication = AuthorPublicationSchema.parse({
+      ...conversion.publication,
+      feedbackProvenance,
+    });
+    return c.json({
+      ok: true,
+      data: {
+        bookId,
+        preview: true,
+        publication: previewPublication,
+        warnings: conversion.warnings,
+        assetReferencesUnresolved: conversion.assetReferencesUnresolved,
+        assetsCandidate: conversion.assets.length,
+        chaptersImported: previewPublication.chapters.length,
+        truncatedChapters: previewPublication.chapters
+          .filter((ch) => ch.contentHtml.length > 0)
+          .map((ch) => ch.id),
+      },
+    });
+  }
+
   const imported = await importAssetsFromDraft(c.env, bookId, conversion);
   const publication = AuthorPublicationSchema.parse({
     ...imported.publication,
