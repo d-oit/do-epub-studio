@@ -75,7 +75,9 @@ test.describe('Reader export panel — mobile', () => {
   }) => {
     // Go offline after login; the reader surfaces the offline state.
     await context.setOffline(true);
-    await expect(page.getByText('Offline')).toBeVisible();
+    // Scope to the app-wide offline banner: the toolbar status badge also
+    // matches "Offline" and its text varies with the pending-sync count.
+    await expect(page.getByRole('alert').filter({ hasText: 'You are offline' })).toBeVisible();
 
     await openExportPanel(page);
     const htmlOption = page.locator('#reader-export-panel option[value="html"]');
