@@ -563,9 +563,11 @@ describe('Admin Routes', () => {
       expect(res.status).toBe(200);
       const body: { ok: boolean; data: { restored: boolean } } = await res.json();
       expect(body.data.restored).toBe(true);
-      expect(mockExecute).toHaveBeenCalledWith(env, 'UPDATE books SET archived_at = NULL WHERE id = ?', [
-        'book-1',
-      ]);
+      expect(mockExecute).toHaveBeenCalledWith(
+        env,
+        'UPDATE books SET archived_at = NULL WHERE id = ?',
+        ['book-1'],
+      );
     });
 
     it('returns restored false when the book is not archived', async () => {
