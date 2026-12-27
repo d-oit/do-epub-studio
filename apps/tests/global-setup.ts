@@ -14,8 +14,13 @@ import { resolve } from 'node:path';
  * The generator is deterministic, idempotent, and fast (~100ms, pure Node zip
  * building; no network, no Java), so running it on every invocation is cheap
  * and keeps fixtures in sync with the tracked generator script.
+ *
+ * Deliberately synchronous: execFileSync blocks until the fixtures exist, and
+ * Playwright awaits the hook's return value, so a returned non-promise is
+ * equivalent — while an `async` function without `await` trips the e2e
+ * package's @typescript-eslint/require-await lint (CI fast-check).
  */
-export default async function globalSetup(): Promise<void> {
+export default function globalSetup(): void {
   const generator = resolve(
     import.meta.dirname,
     '../../packages/reader-core/src/__tests__/fixtures/generate-capabilities.mjs',
