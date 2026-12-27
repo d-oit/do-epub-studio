@@ -391,11 +391,7 @@ booksRouter.delete('/:id/permanent', adminAuth, requireStepUp, async (c) => {
     throw new NotFoundError('Book');
   }
   if (!book.archived_at) {
-    throw new AppError(
-      'Book must be archived before permanent deletion',
-      'BOOK_NOT_ARCHIVED',
-      409,
-    );
+    throw new AppError('Book must be archived before permanent deletion', 'BOOK_NOT_ARCHIVED', 409);
   }
 
   // --- Cascade cleanup: delete R2 objects and all child DB rows ---

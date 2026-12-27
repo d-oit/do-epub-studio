@@ -132,8 +132,7 @@ function isRetryable(error: unknown, status?: number): boolean {
 /** Exponential backoff: 200ms, 400ms, 800ms. Honors server Retry-After hint when provided. */
 function backoff(attempt: number, retryAfterMs?: number | null): Promise<void> {
   const exponentialDelay = INITIAL_BACKOFF_MS * 2 ** attempt;
-  const delay =
-    retryAfterMs != null ? Math.max(retryAfterMs, exponentialDelay) : exponentialDelay;
+  const delay = retryAfterMs != null ? Math.max(retryAfterMs, exponentialDelay) : exponentialDelay;
   return new Promise((resolve) => setTimeout(resolve, delay));
 }
 
