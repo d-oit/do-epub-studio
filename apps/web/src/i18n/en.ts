@@ -1219,10 +1219,14 @@ export const en = {
   'portability.exportInProgress': 'Preparing export…',
   'portability.exportDone': 'Export ready — download started',
   'portability.exportFailed': 'Export failed. Please try again.',
-  'portability.exportPendingSync':
-    'You have {count} unsynced change(s). Please wait for them to sync before exporting.',
-  'portability.exportPartial':
-    'Export completed with {count} book file(s) missing. Some books could not be included.',
+  'portability.exportPendingSync': {
+    one: 'You have {count} unsynced change. Please wait for it to sync before exporting.',
+    other: 'You have {count} unsynced changes. Please wait for them to sync before exporting.',
+  },
+  'portability.exportPartial': {
+    one: 'Export completed with {count} book file missing. Some books could not be included.',
+    other: 'Export completed with {count} book files missing. Some books could not be included.',
+  },
   'portability.includeBookFiles': 'Include book files (EPUB) in the archive',
   'portability.includeBookFilesHint':
     'Book files are added only when you opt in. They are downloaded through the same signed, access-checked download path used by the reader.',

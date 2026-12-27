@@ -1,5 +1,9 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { parseEpubInWorker, terminateParserWorker } from '../epub-parser-worker';
+import {
+  acquireParserLease,
+  parseEpubInWorker,
+  terminateParserWorker,
+} from '../epub-parser-worker';
 import type { EpubParseResult } from '../epub-parser-worker';
 
 const mockArrayBuffer = new ArrayBuffer(8);
@@ -126,6 +130,34 @@ interface WorkerToMainMessage {
   id: string;
   result: unknown;
 }
+
+describe('parser worker leases', () => {
+  beforeEach(() => {
+    vi.stubGlobal('Worker', FakeWorker);
+  });
+
+  afterEach(() => {
+    terminateParserWorker();
+    vi.unstubAllGlobals();
+    FakeWorker.instances = [];
+  });
+
+  it('spawns a fresh worker after the last lease is released', async () => {
+    const firstLease = acquireParserLease();
+    await Promise.resolve();
+    expect(FakeWorker.instances).toHaveLength(1);
+    const firstWorker = FakeWorker.instances[0];
+
+    firstLease.release();
+    expect(firstWorker?.terminated).toBe(true);
+
+    const secondLease = acquireParserLease();
+    await Promise.resolve();
+    expect(FakeWorker.instances).toHaveLength(2);
+    expect(FakeWorker.instances[1]?.terminated).toBe(false);
+    secondLease.release();
+  });
+});
 
 describe('worker error recovery (GOAP-224 A8/A6)', () => {
   beforeEach(() => {

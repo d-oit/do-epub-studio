@@ -104,6 +104,8 @@ export interface EpubToDraftResult {
   assets: AssetCandidate[];
   warnings: string[];
   assetReferencesUnresolved: number;
+  /** IDs of publication chapters whose content was truncated to the limit. */
+  truncatedChapters: string[];
 }
 
 /** Walk and sanitize a node's children in place; image paths become draft asset refs. */
@@ -300,6 +302,7 @@ export async function convertEpubToDraft(
       .filter((path) => path.length > 0),
   );
   const chapters: ChapterDraft[] = [];
+  const truncatedChapters: string[] = [];
   const usedIds = new Set<string>();
   let assetReferencesUnresolved = 0;
 
@@ -339,13 +342,15 @@ export async function convertEpubToDraft(
       assetPathToId,
       xmlBudget,
     );
+    const chapterId = allocateChapterId(idref, index, usedIds);
     if (chapter.truncated) {
+      truncatedChapters.push(chapterId);
       addWarning(
         `Chapter "${safeRef(item.href)}" exceeded ${String(chapterLimit)} characters and was truncated`,
       );
     }
     chapters.push({
-      id: allocateChapterId(idref, index, usedIds),
+      id: chapterId,
       title: truncateToCodePoints(chapter.title || `Chapter ${index + 1}`, 255),
       order: index,
       contentHtml: chapter.contentHtml,
@@ -392,5 +397,6 @@ export async function convertEpubToDraft(
     assets,
     warnings,
     assetReferencesUnresolved,
+    truncatedChapters,
   };
 }

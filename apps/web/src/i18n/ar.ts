@@ -1079,8 +1079,12 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
   'portability.exportInProgress': 'Preparing export…',
   'portability.exportDone': 'Export ready — download started',
   'portability.exportFailed': 'Export failed. Please try again.',
-  'portability.exportPendingSync': 'You have {count} unsynced change(s). Please wait for them to sync before exporting.',
-  'portability.exportPartial': 'Export completed with {count} book file(s) missing. Some books could not be included.',
+  'portability.exportPendingSync': {
+    other: 'You have {count} unsynced changes. Please wait for them to sync before exporting.',
+  },
+  'portability.exportPartial': {
+    other: 'Export completed with {count} book files missing. Some books could not be included.',
+  },
   'portability.includeBookFiles': 'Include book files (EPUB) in the archive',
   'portability.includeBookFilesHint':
     'Book files are added only when you opt in. They are downloaded through the same signed, access-checked download path used by the reader.',
@@ -1130,6 +1134,7 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
   'author.metadata.a11y.summaryPlaceholder': 'صف التنقل البنيوي أو أوصاف الصور أو أي قيود معروفة.',
   'author.metadata.a11y.pageBreakSource': 'مصدر فواصل الصفحات المطبوعة (dc:source)',
   'author.metadata.a11y.pageBreakSourcePlaceholder': 'مثال: ISBN 978-0-00-000000-0',
+  'author.downloadRecovery': 'تنزيل نسخة الاسترداد',
   'author.publish.a11y.heading': 'تنبيهات إمكانية الوصول قبل النشر',
   'author.publish.a11y.notCertification':
     'فحوصات آلية فقط — ليست شهادة لإمكانية الوصول. المراجعة اليدوية مطلوبة.',

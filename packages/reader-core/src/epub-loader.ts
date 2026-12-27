@@ -180,7 +180,7 @@ export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
         perf,
         rootfile: options?.rootfile,
         isDestroyed: () => destroyed,
-        parseEpub: parserLease.parse,
+        parseEpub: (source) => parserLease.parse(source),
       },
       signal,
       loadOptions,

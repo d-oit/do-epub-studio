@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { buildExportEnvelope, collectPaged } from './service';
+import { describe, expect, it, vi } from 'vitest';
+import { apiRequest } from '../api/core';
+import { buildExportEnvelope, collectPaged, exportPortabilityArchive } from './service';
+
+vi.mock('../api/core', () => ({ apiRequest: vi.fn() }));
 
 describe('collectPaged', () => {
   it('fetches every page until a short one', async () => {
@@ -97,5 +100,40 @@ describe('buildExportEnvelope', () => {
       states,
     });
     expect(envelope.items.filter((i) => i.type === 'preferences')).toHaveLength(0);
+  });
+});
+
+describe('exportPortabilityArchive cancellation', () => {
+  it('rethrows AbortError during a book file download', async () => {
+    vi.mocked(apiRequest).mockResolvedValueOnce({ url: 'https://example.test/book.epub' });
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValueOnce(new DOMException('Aborted', 'AbortError'));
+    try {
+      await expect(
+        exportPortabilityArchive({
+          token: 'token',
+          scope: 'account',
+          books: [book],
+          states,
+          includeBookFiles: true,
+        }),
+      ).rejects.toHaveProperty('name', 'AbortError');
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('rethrows AbortError while resolving the signed file URL', async () => {
+    vi.mocked(apiRequest).mockRejectedValueOnce(new DOMException('Aborted', 'AbortError'));
+    await expect(
+      exportPortabilityArchive({
+        token: 'token',
+        scope: 'account',
+        books: [book],
+        states,
+        includeBookFiles: true,
+      }),
+    ).rejects.toHaveProperty('name', 'AbortError');
   });
 });

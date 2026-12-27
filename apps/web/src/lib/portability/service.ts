@@ -266,6 +266,7 @@ export async function exportPortabilityArchive(options: ExportOptions): Promise<
           status: 'included',
         });
       } catch (error) {
+        if (isAbortError(error)) throw error;
         completeness.push({
           bookId: book.id,
           slug: book.slug,
@@ -302,6 +303,15 @@ export async function exportPortabilityArchive(options: ExportOptions): Promise<
   };
 }
 
+function isAbortError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'name' in error &&
+    (error as { name?: unknown }).name === 'AbortError'
+  );
+}
+
 async function getBookFileUrl(
   bookId: string,
   token: string,
@@ -315,7 +325,8 @@ async function getBookFileUrl(
       signal,
     });
     return data.url;
-  } catch {
+  } catch (error) {
+    if (isAbortError(error)) throw error;
     return null;
   }
 }
