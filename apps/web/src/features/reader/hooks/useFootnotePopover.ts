@@ -123,6 +123,14 @@ export function useFootnotePopover({ rendition, book, bookId }: UseFootnotePopov
 
   useEffect(() => {
     if (!rendition) return;
+    // epub.js Rendition.destroy() sets `hooks` to undefined. A rendition
+    // switch destroys the old rendition while this effect still references
+    // it — both in the cleanup below and when a re-run starts before the new
+    // rendition exists — so bail out rather than touch a torn-down object.
+    // destroy() has already cleared every registered hook, so there is
+    // nothing to register or deregister; the next run with a live rendition
+    // registers again.
+    if (!rendition.hooks) return;
 
     const footnoteHook = (contents: Contents): void => {
       const document_ = contents.document;
@@ -272,9 +280,14 @@ export function useFootnotePopover({ rendition, book, bookId }: UseFootnotePopov
     rendition.on('relocated', handleRelocated);
 
     return () => {
-      rendition.hooks.content.deregister(footnoteHook);
-      rendition.hooks.content.deregister(glossaryHook);
-      rendition.off('relocated', handleRelocated);
+      // Same destroyed-rendition guard as above: after destroy() the hooks
+      // are already cleared, so deregistration is unnecessary and would
+      // throw on `hooks` being undefined.
+      if (rendition.hooks) {
+        rendition.hooks.content.deregister(footnoteHook);
+        rendition.hooks.content.deregister(glossaryHook);
+        rendition.off('relocated', handleRelocated);
+      }
     };
   }, [rendition, book, openPopover]);
 
@@ -290,6 +303,8 @@ export function useFootnotePopover({ rendition, book, bookId }: UseFootnotePopov
 
   useEffect(() => {
     if (!rendition) return;
+    // Destroyed-rendition guard, same reasoning as the footnote effect above.
+    if (!rendition.hooks) return;
 
     const escapeHook = (contents: Contents): void => {
       const document_ = contents.document;
@@ -304,7 +319,7 @@ export function useFootnotePopover({ rendition, book, bookId }: UseFootnotePopov
 
     rendition.hooks.content.register(escapeHook);
     return () => {
-      rendition.hooks.content.deregister(escapeHook);
+      if (rendition.hooks) rendition.hooks.content.deregister(escapeHook);
     };
   }, [rendition]);
 
