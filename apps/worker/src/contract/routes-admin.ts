@@ -132,6 +132,18 @@ export const adminRoutes: ApiContractEntry[] = [
     statusCodes: [200],
   },
   {
+    path: '/api/admin/books/:id/restore',
+    method: 'POST',
+    auth: 'admin-step-up',
+    statusCodes: [200],
+  },
+  {
+    path: '/api/admin/books/:id/permanent',
+    method: 'DELETE',
+    auth: 'admin-step-up',
+    statusCodes: [200, 409],
+  },
+  {
     path: '/api/admin/books/:id/grants',
     method: 'GET',
     auth: 'admin',

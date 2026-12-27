@@ -617,7 +617,8 @@ describe('Author API routes (/api/author/*)', () => {
       const res = await app.fetch(
         new Request('http://localhost/api/author/books/book-1/publish', {
           method: 'POST',
-          headers: authHeaders,
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
+          body: JSON.stringify({ expectedVersion: 2 }),
         }),
         env,
         makePassThroughContext(),
@@ -673,6 +674,36 @@ describe('Author API routes (/api/author/*)', () => {
         `books/book-1/author-revisions/${json.data.sha256}.epub`,
       );
     });
+    it('rejects publish when expectedVersion does not match the current draft', async () => {
+      mockQueryFirst
+        .mockResolvedValueOnce({ id: 'book-1', slug: 'my-book', title: 'My Book' })
+        .mockResolvedValueOnce({
+          draft_version: 3,
+          publication_json: JSON.stringify({
+            title: 'Draft',
+            creators: ['Author'],
+            language: 'en',
+            chapters: [{ id: 'ch-1', title: 'Ch 1', order: 0, contentHtml: '<p>Draft</p>' }],
+          }),
+        });
+
+      const res = await app.fetch(
+        new Request('http://localhost/api/author/books/book-1/publish', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
+          body: JSON.stringify({ expectedVersion: 2 }),
+        }),
+        env,
+        makePassThroughContext(),
+      );
+
+      expect(res.status).toBe(409);
+      const json = await res.json<{ error: { code: string; currentVersion: number } }>();
+      expect(json.error.code).toBe('CONCURRENCY_CONFLICT');
+      expect(json.error.currentVersion).toBe(3);
+      expect(mockTransaction).not.toHaveBeenCalled();
+    });
+
     it('rejects manuscripts that reference more than the per-book asset cap', async () => {
       const imageMarkup = Array.from({ length: MAX_AUTHOR_ASSET_COUNT + 1 }, (_, index) => {
         const suffix = index.toString(16).padStart(12, '0');
@@ -698,7 +729,8 @@ describe('Author API routes (/api/author/*)', () => {
       const res = await app.fetch(
         new Request('http://localhost/api/author/books/book-1/publish', {
           method: 'POST',
-          headers: authHeaders,
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
+          body: JSON.stringify({ expectedVersion: 2 }),
         }),
         env,
         makePassThroughContext(),
@@ -742,7 +774,8 @@ describe('Author API routes (/api/author/*)', () => {
       const missingRes = await app.fetch(
         new Request('http://localhost/api/author/books/book-1/publish', {
           method: 'POST',
-          headers: authHeaders,
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
+          body: JSON.stringify({ expectedVersion: 2 }),
         }),
         env,
         makePassThroughContext(),
@@ -799,7 +832,8 @@ describe('Author API routes (/api/author/*)', () => {
       const res = await app.fetch(
         new Request('http://localhost/api/author/books/book-1/publish', {
           method: 'POST',
-          headers: authHeaders,
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
+          body: JSON.stringify({ expectedVersion: 2 }),
         }),
         env,
         makePassThroughContext(),
