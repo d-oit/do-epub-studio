@@ -80,6 +80,7 @@ describe('ReaderPage Progress Loading', () => {
       error: null,
       isLoading: false,
       progress: { locator: null, progressPercent: 0, updatedAt: null },
+      progressRestored: false,
     });
   });
 
@@ -91,14 +92,25 @@ describe('ReaderPage Progress Loading', () => {
     };
     vi.mocked(fetchProgress).mockResolvedValue(mockProgress);
 
-    render(
+    const { container } = render(
       <MemoryRouter initialEntries={['/read/test-book']}>
         <ReaderPage />
       </MemoryRouter>,
     );
 
+    // E2E settle signal (reader toolbar's data-progress-restored): unset while
+    // the restore is in flight, set once it settles. Specs wait on this
+    // instead of info-level console telemetry, which production builds drop.
+    expect(
+      container.querySelector('[data-progress-restored]')?.getAttribute('data-progress-restored'),
+    ).toBe('false');
+
     await waitFor(() => {
       expect(useReaderStore.getState().progress).toEqual(mockProgress);
+    });
+
+    await waitFor(() => {
+      expect(container.querySelector('[data-progress-restored="true"]')).not.toBeNull();
     });
 
     expect(logClientEvent).toHaveBeenCalledWith(

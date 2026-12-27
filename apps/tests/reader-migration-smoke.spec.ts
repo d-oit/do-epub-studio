@@ -175,7 +175,21 @@ test.describe('Reader migration smoke', () => {
       await route.fallback();
     });
 
+    // The reader drops 'relocated' events until the initial progress load
+    // settles (useEpubProgress returns early while `progressRestored` is
+    // false, so the programmatic first display cannot overwrite the stored
+    // position). Navigating to Chapter 2 before that settlement means the
+    // move is never persisted and the `chapter2Cfi` wait below times out —
+    // the longer the load takes (parallel workers, Firefox), the more often
+    // this raced. Wait for the reader root's `data-progress-restored` settle
+    // signal (the reader toolbar binds it to the store flag). A DOM attribute is used
+    // instead of the info-level `reader.progress_loaded` console event
+    // because production builds drop info logs (VITE_LOG_LEVEL=warn), so a
+    // telemetry wait is born-red in the PR preview smoke lane.
     await loginAsReader(page, TEST_USER.bookSlug);
+    await expect(page.locator('[data-progress-restored="true"]')).toBeAttached({
+      timeout: 30000,
+    });
     await expect(page.getByRole('heading', { name: 'Smoke Test Book' })).toBeVisible({
       timeout: 30000,
     });

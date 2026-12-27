@@ -51,11 +51,21 @@ export function useReaderDataLoader({
      * path must reach it — including the offline load, which returns before
      * the online branch's `finally` — because the relocation handler ignores
      * (and therefore does not persist) relocations until the flag is set.
+     *
+     * Returns whether this generation actually settled the restore. A stale
+     * generation (superseded by a newer load, or cancelled on unmount) must
+     * NOT emit `reader.progress_loaded`: the event is the signal consumers
+     * and the reader's own tests wait on before navigating, and emitting it
+     * for a generation that did not set the flag reopens the very race the
+     * flag exists to close (a relocation right after the event is dropped,
+     * so the move is never persisted).
      */
-    function markRestoreSettled(currentGen: number): void {
+    function markRestoreSettled(currentGen: number): boolean {
       if (!isCancelled && currentGen === generationRef.current) {
         setProgressRestored(true);
+        return true;
       }
+      return false;
     }
 
     async function loadData() {
@@ -116,17 +126,20 @@ export function useReaderDataLoader({
               metadata: { durationMs: Math.round(rehydrateMs), bookId },
             });
           }
-          markRestoreSettled(currentGen);
           // Same settlement signal as the online path: consumers (and the
           // reader's own tests) use `reader.progress_loaded` to know when the
           // stored position is in the store and relocations persist again.
-          logClientEvent({
-            level: 'info',
-            event: 'reader.progress_loaded',
-            traceId: createTraceId(),
-            spanId: createSpanId(),
-            metadata: { bookId, source },
-          });
+          // Only the generation that actually settled the restore may emit
+          // it (see markRestoreSettled).
+          if (markRestoreSettled(currentGen)) {
+            logClientEvent({
+              level: 'info',
+              event: 'reader.progress_loaded',
+              traceId: createTraceId(),
+              spanId: createSpanId(),
+              metadata: { bookId, source },
+            });
+          }
         }
         return;
       }
@@ -301,14 +314,17 @@ export function useReaderDataLoader({
           });
         }
       } finally {
-        markRestoreSettled(currentGen);
-        logClientEvent({
-          level: 'info',
-          event: 'reader.progress_loaded',
-          traceId: createTraceId(),
-          spanId: createSpanId(),
-          metadata: { bookId, source },
-        });
+        // Only the generation that actually settled the restore emits the
+        // settlement event (see markRestoreSettled).
+        if (markRestoreSettled(currentGen)) {
+          logClientEvent({
+            level: 'info',
+            event: 'reader.progress_loaded',
+            traceId: createTraceId(),
+            spanId: createSpanId(),
+            metadata: { bookId, source },
+          });
+        }
       }
     }
 

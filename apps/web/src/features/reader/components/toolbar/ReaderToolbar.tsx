@@ -143,6 +143,7 @@ function useReaderToolbarState(
 
   const scrollDirection = useScrollDirection();
   const progressPercent = useReaderStore((s) => s.progress.progressPercent);
+  const progressRestored = useReaderStore((s) => s.progressRestored);
   const isOffline = useReaderStore((s) => s.isOffline);
   const pendingSyncCount = useReaderStore((s) => s.pendingSyncCount);
 
@@ -176,6 +177,7 @@ function useReaderToolbarState(
     setIsMenuOpen,
     menuRef,
     progressPercent,
+    progressRestored,
     isOffline,
     pendingSyncCount,
     openCommentsCount,
@@ -217,6 +219,7 @@ export function ReaderToolbar({
     setIsMenuOpen,
     menuRef,
     progressPercent,
+    progressRestored,
     isOffline,
     pendingSyncCount,
     openCommentsCount,
@@ -255,6 +258,13 @@ export function ReaderToolbar({
         aria-hidden={isHeaderVisible ? undefined : true}
         inert={isHeaderVisible ? undefined : true}
         data-container-name="reader-toolbar" /* eslint-disable-line i18next/no-literal-string -- internal container identifier */
+        // E2E settle signal: the reader drops 'relocated' events until the
+        // initial progress restore finishes (useEpubProgress), so specs must
+        // wait for "true" before navigating. A DOM attribute — not the
+        // info-level reader.progress_loaded console event — because
+        // production builds drop info logs (VITE_LOG_LEVEL defaults to warn).
+        // React stringifies the boolean, yielding "true" / "false".
+        data-progress-restored={progressRestored}
         className={`cq cq--reader-toolbar transition-transform duration-300 ${isHeaderVisible ? 'translate-y-0' : '-translate-y-full pointer-events-none'}`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

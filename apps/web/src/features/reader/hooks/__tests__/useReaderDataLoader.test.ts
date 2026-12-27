@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   apiRequest: vi.fn(),
   getProgress: vi.fn(),
   getAnnotations: vi.fn(),
-  subscribeAnnotationChanges: vi.fn(() => () => undefined),
+  subscribeAnnotationChanges: vi.fn((_cb?: (bookId: string) => void) => () => undefined),
   logClientEvent: vi.fn(),
   createPerformanceMark: vi.fn(),
   measurePerformance: vi.fn(() => undefined),
@@ -57,6 +57,13 @@ function renderLoader(bookId = 'book-1') {
   return { view, ...setters };
 }
 
+/** How many `reader.progress_loaded` events the loader has emitted so far. */
+function progressLoadedEventCount(): number {
+  return mocks.logClientEvent.mock.calls.filter(
+    (call) => (call[0] as { event?: string } | undefined)?.event === 'reader.progress_loaded',
+  ).length;
+}
+
 describe('useReaderDataLoader — progress restore gating', () => {
   beforeEach(() => {
     mocks.getProgress.mockReset().mockResolvedValue(undefined);
@@ -65,6 +72,8 @@ describe('useReaderDataLoader — progress restore gating', () => {
     mocks.fetchHighlights.mockReset().mockResolvedValue([]);
     mocks.fetchComments.mockReset().mockResolvedValue([]);
     mocks.apiRequest.mockReset().mockResolvedValue([]);
+    mocks.logClientEvent.mockReset();
+    mocks.subscribeAnnotationChanges.mockClear();
     useReaderStore.setState({
       progress: { locator: null, progressPercent: 0, updatedAt: null, revision: 0 },
       progressRestored: false,
@@ -149,5 +158,68 @@ describe('useReaderDataLoader — progress restore gating', () => {
       expect(useReaderStore.getState().progressRestored).toBe(true);
     });
     view.unmount();
+  });
+
+  it('emits reader.progress_loaded only for the generation that settled the restore', async () => {
+    setOnline(false);
+    let resolveFirst: (value: unknown) => void = () => undefined;
+    let resolveSecond: (value: unknown) => void = () => undefined;
+    mocks.getProgress
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveFirst = resolve;
+        }),
+      )
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveSecond = resolve;
+        }),
+      );
+
+    renderLoader();
+    // An annotation change starts a second load, superseding the first
+    // generation (React StrictMode's double effect does the same in dev).
+    const annotate = mocks.subscribeAnnotationChanges.mock.calls[0]?.[0];
+    expect(annotate).toBeDefined();
+    act(() => annotate?.('book-1'));
+
+    // The current generation settles first: the flag is set and exactly one
+    // settlement event is emitted.
+    await act(async () => {
+      resolveSecond(null);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(useReaderStore.getState().progressRestored).toBe(true);
+    expect(progressLoadedEventCount()).toBe(1);
+
+    // The stale generation settles afterwards. It must not emit the event
+    // again: consumers (and the reader's E2E specs) wait on this signal
+    // before navigating, and a stale emission claims "relocations persist
+    // again" for a restore that never happened.
+    await act(async () => {
+      resolveFirst(null);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(progressLoadedEventCount()).toBe(1);
+  });
+
+  it('does not emit reader.progress_loaded for a load cancelled by unmount', async () => {
+    setOnline(false);
+    let resolveProgress: (value: unknown) => void = () => undefined;
+    mocks.getProgress.mockReturnValue(
+      new Promise((resolve) => {
+        resolveProgress = resolve;
+      }),
+    );
+
+    const { view } = renderLoader();
+    view.unmount();
+
+    await act(async () => {
+      resolveProgress(null);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(useReaderStore.getState().progressRestored).toBe(false);
+    expect(progressLoadedEventCount()).toBe(0);
   });
 });
