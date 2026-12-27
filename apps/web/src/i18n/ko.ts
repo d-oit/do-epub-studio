@@ -512,8 +512,10 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'asst.dispatching': 'Dispatching…',
   'asst.cloudDispatchFailed': 'Cloud dispatch failed. Please try again.',
   'asst.cloudDispatchConfirmTitle': 'Confirm cloud dispatch',
-  'asst.cloudDispatchConfirmBody': 'The following chapters will be sent to the qualified cloud provider for review:',
-  'asst.cloudDispatchConfirmNote': 'This text leaves your browser. The provider is zero-retention and does not train on your content. This confirmation applies to this single dispatch only.',
+  'asst.cloudDispatchConfirmBody':
+    'The following chapters will be sent to the qualified cloud provider for review:',
+  'asst.cloudDispatchConfirmNote':
+    'This text leaves your browser. The provider is zero-retention and does not train on your content. This confirmation applies to this single dispatch only.',
   'asst.cloudDispatchConfirmSend': 'Send to cloud',
   'asst.rejected': '근거 없음으로 거부',
   'asst.staleCitation': '인용 후 원고가 변경됨',
