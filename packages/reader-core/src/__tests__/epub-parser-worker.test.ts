@@ -144,18 +144,22 @@ describe('parser worker leases', () => {
 
   it('spawns a fresh worker after the last lease is released', async () => {
     const firstLease = acquireParserLease();
-    await Promise.resolve();
+    expect(FakeWorker.instances).toHaveLength(0);
+
+    const firstParse = firstLease.parse('https://example.com/book.epub');
     expect(FakeWorker.instances).toHaveLength(1);
     const firstWorker = FakeWorker.instances[0];
 
     firstLease.release();
     expect(firstWorker?.terminated).toBe(true);
+    await expect(firstParse).rejects.toThrow('Parser lease released');
 
     const secondLease = acquireParserLease();
-    await Promise.resolve();
+    const secondParse = secondLease.parse('https://example.com/book.epub');
     expect(FakeWorker.instances).toHaveLength(2);
     expect(FakeWorker.instances[1]?.terminated).toBe(false);
     secondLease.release();
+    await expect(secondParse).rejects.toThrow('Parser lease released');
   });
 });
 
