@@ -168,8 +168,10 @@ export function LoginPage() {
         </aside>
 
         {/* Gutters tighten at lg: with 44px form controls the card needs the
-            full 900px budget (geometry guard: login-responsive-controls). */}
-        <section className="flex flex-col items-center justify-center px-4 py-10 sm:px-6 lg:py-4">
+            full 900px budget (geometry guard: login-responsive-controls).
+            #1667's legal-links footer added ~24px, so lg spacing trims below
+            reclaim it and keep 1440x900 scrollbar-free. */}
+        <section className="flex flex-col items-center justify-center px-4 py-10 sm:px-6 lg:py-2">
           <div className="w-full max-w-md">
             <LoginMobileInfo />
 
@@ -211,7 +213,7 @@ export function LoginPage() {
                 />
               )}
 
-              <div className="mt-6 pt-4 border-t border-border text-center space-y-2">
+              <div className="mt-6 pt-4 border-t border-border text-center space-y-2 lg:mt-4 lg:pt-3">
                 <Button
                   variant="ghost"
                   size="sm"
@@ -237,7 +239,7 @@ export function LoginPage() {
                 </div>
               )}
 
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-foreground-muted">
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-foreground-muted lg:mt-2">
                 {/* eslint-disable-next-line i18next/no-literal-string -- route path */}
                 <Link to="/legal" className="underline underline-offset-2 hover:text-foreground">
                   {t('legal.link.privacy')}

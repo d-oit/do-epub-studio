@@ -15,6 +15,12 @@ import {
 } from './fixtures';
 import { I18N_E2E_STRINGS } from './i18n-e2e-helpers';
 
+// Target-size policy threshold (44px, WCAG 2.5.5 / platform HIG) minus a
+// subpixel epsilon: Firefox lays out in 1/60px app units, so a CSS 44px box
+// can measure 43.99997px (observed on the password toggle at several
+// viewports). The policy threshold stays 44px; only the comparison relaxes.
+const MIN_TARGET_SIZE_PX = 44 - 0.02;
+
 test.describe('Responsive Login Controls & Layout Matrix', () => {
   test.beforeEach(async ({ page }) => {
     suppressWorkboxErrors(page);
@@ -53,11 +59,11 @@ test.describe('Responsive Login Controls & Layout Matrix', () => {
         expect(
           toggleBox!.width,
           `${errorCtx}: toggle meets 44px target width`,
-        ).toBeGreaterThanOrEqual(44);
+        ).toBeGreaterThanOrEqual(MIN_TARGET_SIZE_PX);
         expect(
           toggleBox!.height,
           `${errorCtx}: toggle meets 44px target height`,
-        ).toBeGreaterThanOrEqual(44);
+        ).toBeGreaterThanOrEqual(MIN_TARGET_SIZE_PX);
 
         // Toggle button must be contained inside password input field bounds
         expect(
@@ -112,15 +118,15 @@ test.describe('Responsive Login Controls & Layout Matrix', () => {
         expect(
           themeBox!.width,
           `${errorCtx}: theme toggle meets 44px target width`,
-        ).toBeGreaterThanOrEqual(44);
+        ).toBeGreaterThanOrEqual(MIN_TARGET_SIZE_PX);
         expect(
           themeBox!.height,
           `${errorCtx}: theme toggle meets 44px target height`,
-        ).toBeGreaterThanOrEqual(44);
+        ).toBeGreaterThanOrEqual(MIN_TARGET_SIZE_PX);
         expect(
           localeBox!.height,
           `${errorCtx}: locale selector meets 44px target height`,
-        ).toBeGreaterThanOrEqual(44);
+        ).toBeGreaterThanOrEqual(MIN_TARGET_SIZE_PX);
 
         // Header controls must not intersect each other
         expect(
@@ -193,7 +199,7 @@ test.describe('Responsive Login Controls & Layout Matrix', () => {
         expect(
           submitBox!.height,
           `${errorCtx}: submit button meets 44px target height`,
-        ).toBeGreaterThanOrEqual(44);
+        ).toBeGreaterThanOrEqual(MIN_TARGET_SIZE_PX);
 
         // Horizontal viewport containment
         expect(
