@@ -3,6 +3,12 @@ import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { loginAsReader, mockReaderApi } from './fixtures';
 
+// These .epub fixtures are gitignored (binary fixtures are generated, never
+// tracked). playwright.config.ts globalSetup (apps/tests/global-setup.ts)
+// runs packages/reader-core/src/__tests__/fixtures/generate-capabilities.mjs
+// once per invocation before workers spawn, so CI and fresh clones always
+// have them; run that script manually only when invoking Playwright in a way
+// that bypasses the config.
 const CORPUS_DIR = resolve(
   import.meta.dirname,
   '../../packages/reader-core/src/__tests__/fixtures/capability-corpus',
