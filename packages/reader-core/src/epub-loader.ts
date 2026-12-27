@@ -97,7 +97,11 @@ export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
     rawMeta: null,
     rawSpine: null,
   };
-  const parserLease: ParserWorkerLease = acquireParserLease();
+  let parserLease: ParserWorkerLease | null = null;
+  const getParserLease = (): ParserWorkerLease => {
+    parserLease ??= acquireParserLease();
+    return parserLease;
+  };
   const events = new LoaderEventRegistry(options?.onEvent);
   let rendition: Rendition | null = null;
   let renditionHandle: EpubRenditionHandle | null = null;
@@ -180,7 +184,10 @@ export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
         perf,
         rootfile: options?.rootfile,
         isDestroyed: () => destroyed,
-        parseEpub: (source) => parserLease.parse(source),
+        parseEpub: (source) =>
+          destroyed
+            ? Promise.reject(new Error('Loader has been destroyed'))
+            : getParserLease().parse(source),
       },
       signal,
       loadOptions,
@@ -343,7 +350,8 @@ export function createEpubLoader(options?: EpubLoaderOptions): EpubLoader {
       // Release this loader's lease on the shared parser worker. The worker
       // is reference-counted: it survives until the last owner releases.
       // Only this loader's pending parse requests are cancelled.
-      parserLease.release();
+      parserLease?.release();
+      parserLease = null;
       mediaOverlayManifest = null;
       state.renditions = [];
       state.activeRendition = null;

@@ -176,14 +176,18 @@ class EpubParserWorkerPool {
 
   acquireLease(): ParserWorkerLease {
     const ownerId = `lease_${++this.leaseCounter}`;
-    this.leases.set(ownerId, { pendingIds: new Set() });
-    // A previous last-lease release terminated the shared worker; a new lease
-    // must be able to spawn a fresh one instead of staying on the fallback.
-    this.terminated = false;
-    // Eagerly start the worker so it is warm when the first parse arrives.
-    this.getWorker();
-
     let released = false;
+
+    // Register lazily: creating a loader must stay cheap, and a lease that
+    // never parses must not start a worker or grow the pool state.
+    const ensureRegistered = (): void => {
+      if (!this.leases.has(ownerId)) {
+        this.leases.set(ownerId, { pendingIds: new Set() });
+        // A previous last-lease release terminated the shared worker; a new
+        // parse must be able to spawn a fresh one instead of using fallback.
+        this.terminated = false;
+      }
+    };
 
     return {
       ownerId,
@@ -191,12 +195,15 @@ class EpubParserWorkerPool {
         if (released) {
           return Promise.reject(new Error('Parser lease has been released'));
         }
+        ensureRegistered();
         return this.parseForOwner(ownerId, source);
       },
       release: (): void => {
         if (released) return;
         released = true;
-        this.releaseLease(ownerId);
+        if (this.leases.has(ownerId)) {
+          this.releaseLease(ownerId);
+        }
       },
     };
   }
