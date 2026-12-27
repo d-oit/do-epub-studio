@@ -157,9 +157,7 @@ export async function handleImportEpub(
         assetReferencesUnresolved: conversion.assetReferencesUnresolved,
         assetsCandidate: conversion.assets.length,
         chaptersImported: previewPublication.chapters.length,
-        truncatedChapters: previewPublication.chapters
-          .filter((ch) => ch.contentHtml.length > 0)
-          .map((ch) => ch.id),
+        truncatedChapters: conversion.truncatedChapters,
       },
     });
   }

@@ -1057,8 +1057,12 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'portability.exportInProgress': 'Preparing export…',
   'portability.exportDone': 'Export ready — download started',
   'portability.exportFailed': 'Export failed. Please try again.',
-  'portability.exportPendingSync': 'You have {count} unsynced change(s). Please wait for them to sync before exporting.',
-  'portability.exportPartial': 'Export completed with {count} book file(s) missing. Some books could not be included.',
+  'portability.exportPendingSync': {
+    other: 'You have {count} unsynced changes. Please wait for them to sync before exporting.',
+  },
+  'portability.exportPartial': {
+    other: 'Export completed with {count} book files missing. Some books could not be included.',
+  },
   'portability.includeBookFiles': 'Include book files (EPUB) in the archive',
   'portability.includeBookFilesHint':
     'Book files are added only when you opt in. They are downloaded through the same signed, access-checked download path used by the reader.',
@@ -1109,6 +1113,7 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
     '구조적 탐색, 이미지 설명 또는 알려진 제한 사항을 설명하세요.',
   'author.metadata.a11y.pageBreakSource': '인쇄본 페이지 구분 출처 (dc:source)',
   'author.metadata.a11y.pageBreakSourcePlaceholder': '예: ISBN 978-0-00-000000-0',
+  'author.downloadRecovery': '복구 사본 다운로드',
   'author.publish.a11y.heading': '게시 전 접근성 권고 사항',
   'author.publish.a11y.notCertification':
     '자동 검사 결과일 뿐이며 접근성 인증이 아닙니다. 수동 검토가 필요합니다.',

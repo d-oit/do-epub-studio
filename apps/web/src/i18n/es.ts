@@ -1083,8 +1083,12 @@ export const es: Record<TranslationKeys, TranslationValue> = {
   'portability.exportInProgress': 'Preparing export…',
   'portability.exportDone': 'Export ready — download started',
   'portability.exportFailed': 'Export failed. Please try again.',
-  'portability.exportPendingSync': 'You have {count} unsynced change(s). Please wait for them to sync before exporting.',
-  'portability.exportPartial': 'Export completed with {count} book file(s) missing. Some books could not be included.',
+  'portability.exportPendingSync': {
+    other: 'You have {count} unsynced changes. Please wait for them to sync before exporting.',
+  },
+  'portability.exportPartial': {
+    other: 'Export completed with {count} book files missing. Some books could not be included.',
+  },
   'portability.includeBookFiles': 'Include book files (EPUB) in the archive',
   'portability.includeBookFilesHint':
     'Book files are added only when you opt in. They are downloaded through the same signed, access-checked download path used by the reader.',
@@ -1135,6 +1139,7 @@ export const es: Record<TranslationKeys, TranslationValue> = {
     'Describe la navegación estructural, las descripciones de imágenes o cualquier limitación conocida.',
   'author.metadata.a11y.pageBreakSource': 'Fuente de saltos de página impresos (dc:source)',
   'author.metadata.a11y.pageBreakSourcePlaceholder': 'p. ej. ISBN 978-0-00-000000-0',
+  'author.downloadRecovery': 'Descargar copia de recuperación',
   'author.publish.a11y.heading': 'Avisos de accesibilidad previos a la publicación',
   'author.publish.a11y.notCertification':
     'Solo comprobaciones automatizadas — no es una certificación de accesibilidad. Se requiere revisión manual.',

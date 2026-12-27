@@ -425,7 +425,7 @@ export const de: Record<TranslationKeys, TranslationValue> = {
       'Beim Veröffentlichen werden deine {count} Kapitel in ein deterministisches, EPUB-3-konformes Archiv kompiliert und als unveränderliche Revision veröffentlicht.',
   },
   'author.reloadDraft': 'Neueste Version laden',
-  'author.downloadRecovery': 'Download recovery copy',
+  'author.downloadRecovery': 'Wiederherstellungskopie herunterladen',
   'author.errorTitle': 'Manuskript konnte nicht geladen werden',
   'author.notFound': 'Veröffentlichung nicht gefunden',
   'author.chapter.title': 'Kapiteltitel',
@@ -1196,8 +1196,12 @@ export const de: Record<TranslationKeys, TranslationValue> = {
   'portability.exportInProgress': 'Preparing export…',
   'portability.exportDone': 'Export ready — download started',
   'portability.exportFailed': 'Export failed. Please try again.',
-  'portability.exportPendingSync': 'You have {count} unsynced change(s). Please wait for them to sync before exporting.',
-  'portability.exportPartial': 'Export completed with {count} book file(s) missing. Some books could not be included.',
+  'portability.exportPendingSync': {
+    other: 'You have {count} unsynced changes. Please wait for them to sync before exporting.',
+  },
+  'portability.exportPartial': {
+    other: 'Export completed with {count} book files missing. Some books could not be included.',
+  },
   'portability.includeBookFiles': 'Include book files (EPUB) in the archive',
   'portability.includeBookFilesHint':
     'Book files are added only when you opt in. They are downloaded through the same signed, access-checked download path used by the reader.',

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from '../lib/env';
 import { buildEpubFromSpec, generatePng, xhtmlDoc } from '@do-epub-studio/testkit';
@@ -252,6 +253,43 @@ describe('POST /api/author/books/:bookId/import-epub', () => {
     expect(json.ok).toBe(false);
     expect(json.error.code).toBe('CONCURRENCY_CONFLICT');
     expect(json.error.currentVersion).toBe(3);
+  });
+
+  it('reports only chapters truncated during preview import', async () => {
+    const longParagraph = `<p>${randomBytes(400_000).toString('base64')}</p>`;
+    const longArchive = buildEpubFromSpec({
+      version: '3.0',
+      title: 'Long Book',
+      language: 'en',
+      uniqueId: 'book-long',
+      includeNavDoc: true,
+      chapters: [
+        {
+          href: 'chapters/long.xhtml',
+          title: 'Long',
+          body: xhtmlDoc(longParagraph),
+        },
+        {
+          href: 'chapters/short.xhtml',
+          title: 'Short',
+          body: xhtmlDoc('<h2>Short</h2><p>Small chapter.</p>'),
+        },
+      ],
+    });
+    env.BOOKS_BUCKET = makeR2Returning(longArchive);
+    mockQueryFirst
+      .mockResolvedValueOnce(bookRow)
+      .mockResolvedValueOnce(draftRow)
+      .mockResolvedValueOnce(fileRow);
+
+    const res = await post({ expectedVersion: 1, previewOnly: true });
+    expect(res.status).toBe(200);
+    const json = await res.json<{
+      data: { chaptersImported: number; truncatedChapters: string[] };
+    }>();
+    expect(json.data.chaptersImported).toBe(2);
+    expect(json.data.truncatedChapters).toEqual(['ch1']);
+    expect(mockLogAudit).not.toHaveBeenCalled();
   });
 
   it('returns a stable 422 archive code for a hostile archive', async () => {

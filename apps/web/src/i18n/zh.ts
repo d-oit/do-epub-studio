@@ -1017,8 +1017,12 @@ export const zh: Record<TranslationKeys, TranslationValue> = {
   'portability.exportInProgress': 'Preparing export…',
   'portability.exportDone': 'Export ready — download started',
   'portability.exportFailed': 'Export failed. Please try again.',
-  'portability.exportPendingSync': 'You have {count} unsynced change(s). Please wait for them to sync before exporting.',
-  'portability.exportPartial': 'Export completed with {count} book file(s) missing. Some books could not be included.',
+  'portability.exportPendingSync': {
+    other: 'You have {count} unsynced changes. Please wait for them to sync before exporting.',
+  },
+  'portability.exportPartial': {
+    other: 'Export completed with {count} book files missing. Some books could not be included.',
+  },
   'portability.includeBookFiles': 'Include book files (EPUB) in the archive',
   'portability.includeBookFilesHint':
     'Book files are added only when you opt in. They are downloaded through the same signed, access-checked download path used by the reader.',
@@ -1068,6 +1072,7 @@ export const zh: Record<TranslationKeys, TranslationValue> = {
   'author.metadata.a11y.summaryPlaceholder': '说明结构导航、图像替代描述或已知限制。',
   'author.metadata.a11y.pageBreakSource': '印刷分页来源 (dc:source)',
   'author.metadata.a11y.pageBreakSourcePlaceholder': '例如：ISBN 978-0-00-000000-0',
+  'author.downloadRecovery': '下载恢复副本',
   'author.publish.a11y.heading': '发布前无障碍建议',
   'author.publish.a11y.notCertification': '仅限自动化检查，不构成无障碍认证。仍需人工审查。',
   'author.publish.a11y.clean': '未发现自动化无障碍建议。',

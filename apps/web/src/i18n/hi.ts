@@ -1066,8 +1066,12 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
   'portability.exportInProgress': 'Preparing export…',
   'portability.exportDone': 'Export ready — download started',
   'portability.exportFailed': 'Export failed. Please try again.',
-  'portability.exportPendingSync': 'You have {count} unsynced change(s). Please wait for them to sync before exporting.',
-  'portability.exportPartial': 'Export completed with {count} book file(s) missing. Some books could not be included.',
+  'portability.exportPendingSync': {
+    other: 'You have {count} unsynced changes. Please wait for them to sync before exporting.',
+  },
+  'portability.exportPartial': {
+    other: 'Export completed with {count} book files missing. Some books could not be included.',
+  },
   'portability.includeBookFiles': 'Include book files (EPUB) in the archive',
   'portability.includeBookFilesHint':
     'Book files are added only when you opt in. They are downloaded through the same signed, access-checked download path used by the reader.',
@@ -1117,6 +1121,7 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
   'author.metadata.a11y.summaryPlaceholder': 'संरचनात्मक नेविगेशन, छवि विवरण या ज्ञात सीमाओं का वर्णन करें।',
   'author.metadata.a11y.pageBreakSource': 'मुद्रित पृष्ठ-विराम स्रोत (dc:source)',
   'author.metadata.a11y.pageBreakSourcePlaceholder': 'उदा. ISBN 978-0-00-000000-0',
+  'author.downloadRecovery': 'रिकवरी प्रति डाउनलोड करें',
   'author.publish.a11y.heading': 'प्रकाशन-पूर्व सुगम्यता सुझाव',
   'author.publish.a11y.notCertification':
     'केवल स्वचालित जाँच — यह सुगम्यता प्रमाणन नहीं है। मैन्युअल समीक्षा आवश्यक है।',
