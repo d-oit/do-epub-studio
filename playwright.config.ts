@@ -31,6 +31,9 @@ export default defineConfig({
   testDir: './apps',
   testMatch: ['**/*.spec.ts'],
   testIgnore: LOCAL_MOCK_TEST_IGNORE,
+  // Generates the gitignored capability-corpus .epub fixtures once in the
+  // dispatcher before workers spawn (binary fixtures are never tracked).
+  globalSetup: './apps/tests/global-setup.ts',
   timeout: 60_000,
   expect: {
     timeout: 10_000,
