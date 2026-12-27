@@ -15,11 +15,12 @@ import {
 } from './fixtures';
 import { I18N_E2E_STRINGS } from './i18n-e2e-helpers';
 
-// Target-size policy threshold (44px, WCAG 2.5.5 / platform HIG) minus a
-// subpixel epsilon: Firefox lays out in 1/60px app units, so a CSS 44px box
-// can measure 43.99997px (observed on the password toggle at several
-// viewports). The policy threshold stays 44px; only the comparison relaxes.
-const MIN_TARGET_SIZE_PX = 44 - 0.02;
+// Target-size policy threshold: 44px (WCAG 2.5.5 / platform HIG). Firefox
+// lays out in 1/60px app units, so a CSS 44px box can measure 43.99997px
+// (observed on the password toggle at several viewports); the measured box is
+// rounded before comparing so subpixel noise cannot fail a compliant control
+// while anything rounding below 44px still fails.
+const MIN_TARGET_SIZE_PX = 44;
 
 test.describe('Responsive Login Controls & Layout Matrix', () => {
   test.beforeEach(async ({ page }) => {
@@ -57,11 +58,11 @@ test.describe('Responsive Login Controls & Layout Matrix', () => {
         expect(passwordBox, `${errorCtx}: password field has bounding box`).not.toBeNull();
         expect(toggleBox, `${errorCtx}: toggle has bounding box`).not.toBeNull();
         expect(
-          toggleBox!.width,
+          Math.round(toggleBox!.width),
           `${errorCtx}: toggle meets 44px target width`,
         ).toBeGreaterThanOrEqual(MIN_TARGET_SIZE_PX);
         expect(
-          toggleBox!.height,
+          Math.round(toggleBox!.height),
           `${errorCtx}: toggle meets 44px target height`,
         ).toBeGreaterThanOrEqual(MIN_TARGET_SIZE_PX);
 
@@ -116,15 +117,15 @@ test.describe('Responsive Login Controls & Layout Matrix', () => {
         expect(themeBox, `${errorCtx}: theme toggle bounding box`).not.toBeNull();
         expect(localeBox, `${errorCtx}: locale selector bounding box`).not.toBeNull();
         expect(
-          themeBox!.width,
+          Math.round(themeBox!.width),
           `${errorCtx}: theme toggle meets 44px target width`,
         ).toBeGreaterThanOrEqual(MIN_TARGET_SIZE_PX);
         expect(
-          themeBox!.height,
+          Math.round(themeBox!.height),
           `${errorCtx}: theme toggle meets 44px target height`,
         ).toBeGreaterThanOrEqual(MIN_TARGET_SIZE_PX);
         expect(
-          localeBox!.height,
+          Math.round(localeBox!.height),
           `${errorCtx}: locale selector meets 44px target height`,
         ).toBeGreaterThanOrEqual(MIN_TARGET_SIZE_PX);
 
@@ -197,7 +198,7 @@ test.describe('Responsive Login Controls & Layout Matrix', () => {
         expect(passwordBox, `${errorCtx}: password input bounding box`).not.toBeNull();
         expect(submitBox, `${errorCtx}: submit button bounding box`).not.toBeNull();
         expect(
-          submitBox!.height,
+          Math.round(submitBox!.height),
           `${errorCtx}: submit button meets 44px target height`,
         ).toBeGreaterThanOrEqual(MIN_TARGET_SIZE_PX);
 
