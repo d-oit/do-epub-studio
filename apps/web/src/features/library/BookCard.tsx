@@ -11,7 +11,7 @@ function OfflineControl({ bookId }: { bookId: string }) {
 
   if (status.kind === 'ready') {
     return (
-      <span className="mt-3 flex items-center gap-2 text-xs text-semantic-success">
+      <span className="mt-3 flex items-center gap-2 text-xs text-semantic-success-text">
         <svg
           className="size-4"
           fill="none"
@@ -45,7 +45,7 @@ function OfflineControl({ bookId }: { bookId: string }) {
 
   if (status.kind === 'remove-failed') {
     return (
-      <span className="mt-3 flex items-center gap-2 text-xs text-semantic-error" role="alert">
+      <span className="mt-3 flex items-center gap-2 text-xs text-semantic-error-text" role="alert">
         <span>{t('library.offline.removeFailed')}</span>
         <button
           type="button"

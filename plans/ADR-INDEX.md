@@ -146,7 +146,7 @@
 | 296 | GOAP-296 insights proof + deployment acceptance record | `plans/296-goap-insights-proof-and-csp-acceptance.md` | DONE (implemented + verified 2026-09-30) |
 | 305 | GOAP-305 telemetry retention that actually runs (A8) | `plans/305-goap-telemetry-retention.md` | DONE (implementation + standalone Worker CI deploy workflow wired via #1542; awaiting operator production run & first live cron firing per ADR-310 §5) |
 | 316 | Adapt do-harness release governance for d.o.EPUB Studio (GOAP-316) | `plans/316-goap-harness-release-governance.md` | DONE — #1525 closed via #1530 with proposal automation in #1594 |
-| 317 | Impeccable reader/library P0/P1 fixes (GOAP-317) | `plans/317-goap-impeccable-p0-p1-fixes.md` | IN PROGRESS — step 1 (harden: F1/F3/F4/F5/F7) implemented and gated; steps 2–5 (layout, colorize, distill, polish) pending |
+| 317 | Impeccable reader/library P0/P1 fixes (GOAP-317) | `plans/317-goap-impeccable-p0-p1-fixes.md` | DONE — steps 1–5 complete on PR #1735 (step 1 = 6b19463b, distill + layout/colorize in follow-up commits); critique backlog auto-closed on fingerprint change; pre-existing storage-quota @pwa flake proven via stash A/B and documented in agents-docs/LEARNINGS.md |
 
 ## Proposed
 

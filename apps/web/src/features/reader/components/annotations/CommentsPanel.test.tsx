@@ -121,6 +121,14 @@ describe('CommentsPanel', () => {
       expect(screen.getByRole('button', { name: 'a11y.close' })).toBeInTheDocument();
     });
 
+    it('layers above the reader toolbar so the title row and close button stay clickable (F2)', () => {
+      render(<CommentsPanel {...defaultProps} />);
+
+      const panel = screen.getByRole('dialog');
+      expect(panel).toHaveClass('z-50');
+      expect(panel).not.toHaveClass('z-40');
+    });
+
     it('renders tabs for comments and highlights', () => {
       render(<CommentsPanel {...defaultProps} />);
 

@@ -75,6 +75,14 @@
        WCAG 2 AA (1.99:1). Used where the semantic colour is the TEXT, never
        for fills/borders (axe audit: accessibility-audit.spec.ts). */
     --color-semantic-info-text: oklch(48% 0.1 215.2);
+    /* Text-safe variants, same mechanism as the info-text one above: the raw
+       success/error colours fail WCAG 1.4.3 as TEXT on light surfaces
+       (success 2.50:1 light, 2.62:1 sepia; error 3.76:1 sepia, 3.81:1
+       P3-light). Used where the semantic colour is the text, never for
+       fills/borders. Computed >= 4.5:1 on surface and page background in
+       every theme (design-tokens.test.ts re-verifies the ratios). */
+    --color-semantic-success-text: oklch(52% 0.11 162.5);
+    --color-semantic-error-text: oklch(53% 0.208 25.3);
 
     /* Border variants */
     --color-border-light: oklch(96% 0.014 84);
@@ -171,9 +179,14 @@
       --color-primary-700: oklch(42% 0.145 58);
       --color-semantic-success: oklch(69.6% 0.18 162.5);
       --color-semantic-warning: oklch(76.9% 0.2 70.1);
-      --color-semantic-error: oklch(63.7% 0.25 25.3);
+      /* Lightness stays at the base 53%: the previous 63.7% override dropped
+         light-surface contrast to 3.81:1 (WCAG 1.4.3). Chroma 0.22 keeps a
+         wide-gamut boost while staying inside the P3 gamut. */
+      --color-semantic-error: oklch(53% 0.22 25.3);
       --color-semantic-info: oklch(71.5% 0.16 215.2);
       --color-semantic-info-text: oklch(48% 0.1 215.2);
+      --color-semantic-success-text: oklch(52% 0.11 162.5);
+      --color-semantic-error-text: oklch(53% 0.208 25.3);
       --color-border: oklch(92% 0.01 0);
     }
   }
@@ -219,6 +232,10 @@
     --color-semantic-error: oklch(70% 0.22 25.3);
     --color-semantic-info: oklch(75% 0.16 215.2);
     --color-semantic-info-text: oklch(80% 0.13 215.2);
+    /* Dark raw values already pass as text (8.21:1 / 5.73:1), so the -text
+       variants intentionally match them: no visual change in dark theme. */
+    --color-semantic-success-text: oklch(75% 0.18 162.5);
+    --color-semantic-error-text: oklch(70% 0.22 25.3);
 
     /* Border variants */
     --color-border-light: oklch(23% 0.013 70);
@@ -263,6 +280,8 @@
     --color-semantic-error: oklch(60% 0.2 25);
     --color-semantic-info: oklch(65% 0.12 215);
     --color-semantic-info-text: oklch(45% 0.1 215);
+    --color-semantic-success-text: oklch(45% 0.12 150);
+    --color-semantic-error-text: oklch(50% 0.2 25);
 
     /* Border variants */
     --color-border-light: oklch(95% 0.04 85);
@@ -729,6 +748,8 @@
   --color-semantic-error: var(--color-semantic-error);
   --color-semantic-info: var(--color-semantic-info);
   --color-semantic-info-text: var(--color-semantic-info-text);
+  --color-semantic-success-text: var(--color-semantic-success-text);
+  --color-semantic-error-text: var(--color-semantic-error-text);
   --font-display: var(--font-display);
   --text-xs: var(--text-xs);
   --text-sm: var(--text-sm);

@@ -399,7 +399,7 @@ export function CommentsPanel({
       role="dialog"
       aria-modal="true"
       aria-labelledby="comments-title"
-      className="fixed inset-y-0 right-0 w-80 bg-background border-l border-border z-40 flex flex-col shadow-xl"
+      className="fixed inset-y-0 right-0 w-80 bg-background border-l border-border z-50 flex flex-col shadow-xl"
     >
       <div className="p-4 border-b border-border flex justify-between items-center shrink-0">
         <h2 id="comments-title" className="font-semibold">

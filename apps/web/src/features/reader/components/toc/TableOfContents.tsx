@@ -214,6 +214,11 @@ export function TableOfContents({
 
   const isRtl = direction === 'rtl';
 
+  // F2 layering: z-50 matches the reader toolbar (packages/ui/src/header.tsx);
+  // at equal z-50 DOM order decides, and ReaderPage mounts every panel after
+  // <ReaderToolbar>, so this panel paints over the toolbar and its title row
+  // and close button stay visible and clickable. Keep in sync with the other
+  // full-height side panels (Comments/Info/Bookmarks/Search/Export).
   return (
     <aside
       ref={panelRef}
@@ -222,7 +227,7 @@ export function TableOfContents({
       aria-labelledby="toc-title"
       dir={direction}
       data-container-name="toc-panel"
-      className={`cq cq--toc-panel fixed inset-y-0 w-64 bg-background border-border z-40 flex flex-col ${
+      className={`cq cq--toc-panel fixed inset-y-0 w-64 bg-background border-border z-50 flex flex-col ${
         isRtl ? 'right-0 border-l' : 'left-0 border-r'
       }`}
     >
