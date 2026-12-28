@@ -173,6 +173,7 @@ export function useHighlightHandlers(): HighlightHandlersReturn {
           event: 'annotation.edit-highlight.failed',
           error: { name: (err as Error).name, message: (err as Error).message },
         });
+        throw err;
       }
     },
     [sessionToken, bookId, updateHighlightInStore],
@@ -191,6 +192,7 @@ export function useHighlightHandlers(): HighlightHandlersReturn {
           event: 'annotation.delete-highlight.failed',
           error: { name: (err as Error).name, message: (err as Error).message },
         });
+        throw err;
       }
     },
     [sessionToken, bookId, removeHighlight],

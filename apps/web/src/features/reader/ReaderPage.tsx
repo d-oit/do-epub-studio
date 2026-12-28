@@ -39,6 +39,7 @@ const MediaOverlayBar = lazy(() =>
 import { AnnotationInterchangeBar } from './components/toolbar/AnnotationInterchangeBar';
 import { FootnotePopover } from './components/footnotes/FootnotePopover';
 import { PortabilityDialog } from '../../components/portability/PortabilityDialog';
+import { SignOutConfirmDialog } from './components/SignOutConfirmDialog';
 import { NotificationPanel } from './components/notifications/NotificationPanel';
 import { ConflictResolutionPanel } from './components/conflicts/ConflictResolutionPanel';
 import { initAiPlugins } from '../../lib/ai-plugins';
@@ -242,6 +243,9 @@ export function ReaderPage() {
   const openInfoPanel = useOpenInfoPanel(flushInsights, togglePanel);
 
   const handleLogout = useReaderLogout();
+  // F4: sign-out erases device-local data, so it is gated behind a
+  // confirmation dialog instead of firing straight from the toolbar.
+  const [isSignOutConfirmOpen, setIsSignOutConfirmOpen] = useState(false);
   const pageWidthClass = READER_PAGE_WIDTH_CLASSES[readerPageWidth] ?? 'max-w-3xl';
   const tFn = t as (key: string) => string;
 
@@ -266,7 +270,7 @@ export function ReaderPage() {
         onToggleInfo={openInfoPanel}
         onToggleNotifications={() => togglePanel('notifications')}
         onToggleExport={() => togglePanel('export')}
-        onLogout={() => void handleLogout()}
+        onLogout={() => setIsSignOutConfirmOpen(true)}
         t={tFn}
         isFixedLayout={isFixedLayout}
         onToggleFixedLayoutControls={() => togglePanel('fl-controls')}
@@ -285,6 +289,14 @@ export function ReaderPage() {
         bookTitle={bookTitle}
         bookSlug={bookSlug ?? null}
         onClose={() => setIsPortabilityOpen(false)}
+      />
+      <SignOutConfirmDialog
+        isOpen={isSignOutConfirmOpen}
+        onConfirm={() => {
+          setIsSignOutConfirmOpen(false);
+          void handleLogout();
+        }}
+        onCancel={() => setIsSignOutConfirmOpen(false)}
       />
       {mediaOverlay.hasMediaOverlays && (isMediaOverlayOpen || mediaOverlay.isPlaying) && (
         <Suspense fallback={null}>
@@ -423,7 +435,7 @@ export function ReaderPage() {
           bookmarks={optimisticState.bookmarks}
           onClose={() => setActivePanel(null)}
           onAddBookmark={() => void handleCreateBookmark(currentChapterRef, toc)}
-          onDeleteBookmark={(id) => handleDeleteBookmark(id)}
+          onDeleteBookmark={handleDeleteBookmark}
           onNavigate={navigateToBookmark}
         />
       )}
@@ -440,17 +452,18 @@ export function ReaderPage() {
           onReplyFeedback={(id, text) => void feedback.reply(id, text)}
           currentChapter={currentChapter}
           locale={locale}
-          onResolveComment={(id) => void handleResolveComment(id)}
-          onReplyToComment={(id, text) => void handleReplyToComment(id, text)}
-          onEditComment={(id, text) => void handleEditComment(id, text)}
-          onDeleteComment={(id) => void handleDeleteComment(id)}
-          onEditHighlight={(id, note) => void handleEditHighlight(id, note)}
-          onDeleteHighlight={(id) => void handleDeleteHighlight(id)}
+          onResolveComment={handleResolveComment}
+          onReplyToComment={handleReplyToComment}
+          onEditComment={handleEditComment}
+          onDeleteComment={handleDeleteComment}
+          onEditHighlight={handleEditHighlight}
+          onDeleteHighlight={handleDeleteHighlight}
           onNavigateToAnnotation={(ref, cfi) => void handleNavigateToAnnotation(ref, cfi)}
         />
       )}
       {activePanel === 'notifications' && (
         <NotificationPanel
+          isOpen
           onNavigateToComment={() => setActivePanel('comments')}
           t={tFn}
           onClose={() => setActivePanel(null)}

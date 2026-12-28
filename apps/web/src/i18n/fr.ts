@@ -1014,6 +1014,26 @@ export const fr: Record<TranslationKeys, TranslationValue> = {
   'notifications.markAllRead': 'Tout marquer comme lu',
   'notifications.unread': 'non lu',
   'common.close': 'Fermer',
+  'common.cancel': 'Annuler',
+  'reader.signOutConfirm.title': 'Se déconnecter ?',
+  'reader.signOutConfirm.description':
+    'La déconnexion efface toutes les données stockées sur cet appareil, y compris les annotations chiffrées et les livres hors ligne. Cette action est irréversible.',
+  'reader.bookmarks.confirmDeleteTitle': 'Supprimer le signet ?',
+  'reader.bookmarks.confirmDeleteDescription':
+    'Cette action supprime le signet de cet appareil et de votre compte.',
+  'reader.bookmarks.confirmDelete': 'Supprimer',
+  'reader.bookmarks.deleteFailed':
+    'Impossible de supprimer le signet. Il a été restauré — veuillez réessayer.',
+  'comment.error.resolveFailed':
+    'Impossible de mettre à jour le statut du commentaire. Veuillez réessayer.',
+  'comment.error.replyFailed':
+    'Impossible de publier votre réponse. Votre texte est conservé — veuillez réessayer.',
+  'comment.error.editFailed':
+    "Impossible d'enregistrer votre modification. Votre texte est conservé — veuillez réessayer.",
+  'comment.error.deleteFailed': 'Impossible de supprimer le commentaire. Veuillez réessayer.',
+  'highlight.error.editFailed':
+    "Impossible d'enregistrer la note. Votre texte est conservé — veuillez réessayer.",
+  'highlight.error.deleteFailed': 'Impossible de supprimer le surlignage. Veuillez réessayer.',
   'search.serverResults': 'Résultats de recherche plein texte',
   'search.serverResultsDescription': 'Recherche dans tous les chapitres de ce livre',
   'search.notIndexed': "Le contenu du livre n'est pas encore indexé pour la recherche plein texte",

@@ -17,7 +17,7 @@ interface UseBookmarkHandlersReturn {
     currentChapterRef: React.MutableRefObject<string | null>,
     toc: TocItem[],
   ) => Promise<void>;
-  handleDeleteBookmark: (bookmarkId: string) => void;
+  handleDeleteBookmark: (bookmarkId: string) => Promise<void>;
 }
 
 /**
@@ -134,15 +134,23 @@ export function useBookmarkHandlers(): UseBookmarkHandlersReturn {
   );
 
   const handleDeleteBookmark = useCallback(
-    (bookmarkId: string) => {
+    async (bookmarkId: string): Promise<void> => {
+      // F3: capture the bookmark before removing it so a failed server DELETE
+      // can restore it instead of losing it silently.
+      const bookmark = useReaderStore.getState().bookmarks.find((b) => b.id === bookmarkId) ?? null;
       removeBookmark(bookmarkId);
       removeOptimistic(bookmarkId, 'bookmark');
 
       if (navigator.onLine && sessionToken && bookId) {
-        void apiRequest(`/api/books/${bookId}/bookmarks/${bookmarkId}`, {
-          method: 'DELETE',
-          token: sessionToken,
-        }).catch((err) => {
+        try {
+          await apiRequest(`/api/books/${bookId}/bookmarks/${bookmarkId}`, {
+            method: 'DELETE',
+            token: sessionToken,
+          });
+        } catch (err) {
+          if (bookmark) {
+            addBookmark(bookmark);
+          }
           const errorObj = err instanceof Error ? err : new Error(String(err));
           logClientEvent({
             level: 'error',
@@ -151,10 +159,15 @@ export function useBookmarkHandlers(): UseBookmarkHandlersReturn {
             metadata: { bookId, bookmarkId },
             error: { name: errorObj.name, message: errorObj.message, stack: errorObj.stack },
           });
-        });
+          throw err;
+        }
       }
 
-      void deleteLocalBookmark(bookmarkId).catch((err) => {
+      try {
+        await deleteLocalBookmark(bookmarkId);
+      } catch (err) {
+        // The server copy is already gone at this point, so the bookmark stays
+        // deleted; only the local row may linger until the next sync.
         const errorObj = err instanceof Error ? err : new Error(String(err));
         logClientEvent({
           level: 'error',
@@ -163,9 +176,9 @@ export function useBookmarkHandlers(): UseBookmarkHandlersReturn {
           metadata: { bookmarkId },
           error: { name: errorObj.name, message: errorObj.message, stack: errorObj.stack },
         });
-      });
+      }
     },
-    [removeBookmark, removeOptimistic, sessionToken, bookId],
+    [removeBookmark, removeOptimistic, addBookmark, sessionToken, bookId],
   );
 
   return {

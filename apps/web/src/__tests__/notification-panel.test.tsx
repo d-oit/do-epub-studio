@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, act } from '@testing-library/react';
+import { render, screen, waitFor, act, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NotificationPanel } from '../features/reader/components/notifications/NotificationPanel';
 import { useAuthStore } from '../stores/auth';
@@ -62,17 +62,86 @@ describe('NotificationPanel', () => {
   });
 
   it('renders dialog with accessible label', async () => {
-    render(<NotificationPanel t={t} onNavigateToComment={onNavigateToComment} onClose={onClose} />);
+    render(
+      <NotificationPanel
+        isOpen
+        t={t}
+        onNavigateToComment={onNavigateToComment}
+        onClose={onClose}
+      />,
+    );
     await waitFor(() => {
-      expect(screen.getByRole('dialog', { name: 'notifications.title' })).toBeInTheDocument();
+      // Labelled by the panel heading ("notifications.title (total)").
+      expect(screen.getByRole('dialog', { name: /notifications\.title/ })).toBeInTheDocument();
       expect(screen.getByText('Alice replied to your comment')).toBeInTheDocument();
+    });
+  });
+
+  it('renders nothing when isOpen is false', () => {
+    const { container } = render(
+      <NotificationPanel
+        isOpen={false}
+        t={t}
+        onNavigateToComment={onNavigateToComment}
+        onClose={onClose}
+      />,
+    );
+    expect(container.innerHTML).toBe('');
+  });
+
+  it('is anchored as a fixed panel instead of rendering in normal flow (F1)', async () => {
+    render(
+      <NotificationPanel
+        isOpen
+        t={t}
+        onNavigateToComment={onNavigateToComment}
+        onClose={onClose}
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', { name: /notifications\.title/ })).toBeInTheDocument();
+    });
+    const dialog = screen.getByRole('dialog', { name: /notifications\.title/ });
+    expect(dialog.className).toContain('fixed');
+    expect(dialog.className).toContain('top-16');
+    expect(dialog.className).toContain('z-50');
+  });
+
+  it('calls onClose on Escape and returns focus to the toolbar bell (F1)', async () => {
+    render(
+      <div>
+        <button type="button" id="reader-notifications-trigger">
+          bell
+        </button>
+        <NotificationPanel
+          isOpen
+          t={t}
+          onNavigateToComment={onNavigateToComment}
+          onClose={onClose}
+        />
+      </div>,
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Alice replied to your comment')).toBeInTheDocument();
+    });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledOnce();
+    await waitFor(() => {
+      expect(document.getElementById('reader-notifications-trigger')).toHaveFocus();
     });
   });
 
   it('shows loading state initially', () => {
     // Uses Promise constructor because apps/web compiles against the ES2022 lib (LEARNINGS.md).
     mockFetch.mockImplementation(() => new Promise<Response>(() => {}));
-    render(<NotificationPanel t={t} onNavigateToComment={onNavigateToComment} onClose={onClose} />);
+    render(
+      <NotificationPanel
+        isOpen
+        t={t}
+        onNavigateToComment={onNavigateToComment}
+        onClose={onClose}
+      />,
+    );
     expect(screen.getByText('common.loading')).toBeInTheDocument();
   });
 
@@ -90,14 +159,28 @@ describe('NotificationPanel', () => {
       }
       return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
     });
-    render(<NotificationPanel t={t} onNavigateToComment={onNavigateToComment} onClose={onClose} />);
+    render(
+      <NotificationPanel
+        isOpen
+        t={t}
+        onNavigateToComment={onNavigateToComment}
+        onClose={onClose}
+      />,
+    );
     await waitFor(() => {
       expect(screen.getByText('notifications.empty')).toBeInTheDocument();
     });
   });
 
   it('renders notification messages', async () => {
-    render(<NotificationPanel t={t} onNavigateToComment={onNavigateToComment} onClose={onClose} />);
+    render(
+      <NotificationPanel
+        isOpen
+        t={t}
+        onNavigateToComment={onNavigateToComment}
+        onClose={onClose}
+      />,
+    );
     await waitFor(() => {
       expect(screen.getByText('Alice replied to your comment')).toBeInTheDocument();
       expect(screen.getByText('Bob replied')).toBeInTheDocument();
@@ -105,7 +188,14 @@ describe('NotificationPanel', () => {
   });
 
   it('shows mark all read button when unread notifications exist', async () => {
-    render(<NotificationPanel t={t} onNavigateToComment={onNavigateToComment} onClose={onClose} />);
+    render(
+      <NotificationPanel
+        isOpen
+        t={t}
+        onNavigateToComment={onNavigateToComment}
+        onClose={onClose}
+      />,
+    );
     await waitFor(() => {
       expect(screen.getByText('notifications.markAllRead')).toBeInTheDocument();
     });
@@ -113,7 +203,14 @@ describe('NotificationPanel', () => {
 
   it('calls onClose when close button clicked', async () => {
     const user = userEvent.setup();
-    render(<NotificationPanel t={t} onNavigateToComment={onNavigateToComment} onClose={onClose} />);
+    render(
+      <NotificationPanel
+        isOpen
+        t={t}
+        onNavigateToComment={onNavigateToComment}
+        onClose={onClose}
+      />,
+    );
     await waitFor(() => {
       expect(screen.getByText('Alice replied to your comment')).toBeInTheDocument();
     });
@@ -123,7 +220,14 @@ describe('NotificationPanel', () => {
 
   it('navigates to comment when notification clicked', async () => {
     const user = userEvent.setup();
-    render(<NotificationPanel t={t} onNavigateToComment={onNavigateToComment} onClose={onClose} />);
+    render(
+      <NotificationPanel
+        isOpen
+        t={t}
+        onNavigateToComment={onNavigateToComment}
+        onClose={onClose}
+      />,
+    );
     await waitFor(() => {
       expect(screen.getByText('Alice replied to your comment')).toBeInTheDocument();
     });

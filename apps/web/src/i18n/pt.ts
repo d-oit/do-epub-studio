@@ -901,6 +901,26 @@ export const pt: Record<TranslationKeys, TranslationValue> = {
   'notifications.markAllRead': 'Marcar todas como lidas',
   'notifications.unread': 'não lido',
   'common.close': 'Fechar',
+  'common.cancel': 'Cancelar',
+  'reader.signOutConfirm.title': 'Sair?',
+  'reader.signOutConfirm.description':
+    'Sair apaga todos os dados armazenados neste dispositivo, incluindo anotações cifradas e livros offline. Esta ação não pode ser anulada.',
+  'reader.bookmarks.confirmDeleteTitle': 'Eliminar marcador?',
+  'reader.bookmarks.confirmDeleteDescription':
+    'Isto remove o marcador deste dispositivo e da sua conta.',
+  'reader.bookmarks.confirmDelete': 'Eliminar',
+  'reader.bookmarks.deleteFailed':
+    'Não foi possível eliminar o marcador. Foi restaurado — tente novamente.',
+  'comment.error.resolveFailed':
+    'Não foi possível atualizar o estado do comentário. Tente novamente.',
+  'comment.error.replyFailed':
+    'Não foi possível publicar a sua resposta. O seu texto foi preservado — tente novamente.',
+  'comment.error.editFailed':
+    'Não foi possível guardar a sua edição. O seu texto foi preservado — tente novamente.',
+  'comment.error.deleteFailed': 'Não foi possível eliminar o comentário. Tente novamente.',
+  'highlight.error.editFailed':
+    'Não foi possível guardar a nota. O seu texto foi preservado — tente novamente.',
+  'highlight.error.deleteFailed': 'Não foi possível eliminar o destaque. Tente novamente.',
   'search.serverResults': 'Resultados de busca em texto completo',
   'search.serverResultsDescription': 'Pesquisa em todos os capítulos deste livro',
   'search.notIndexed': 'O conteúdo do livro ainda não foi indexado para busca em texto completo',

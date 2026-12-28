@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { BookmarksPanel } from './BookmarksPanel';
 import type { Bookmark } from '../../../../stores';
 import { defined } from '../../../../__tests__/helpers';
@@ -60,11 +60,48 @@ describe('BookmarksPanel', () => {
     expect(defaultProps.onAddBookmark).toHaveBeenCalled();
   });
 
-  it('calls onDeleteBookmark when delete clicked', () => {
+  it('asks for confirmation before deleting instead of deleting instantly (F3)', () => {
     render(<BookmarksPanel {...defaultProps} />);
     const deleteButtons = screen.getAllByLabelText('a11y.delete_bookmark');
     fireEvent.click(defined(deleteButtons[0]));
+    expect(defaultProps.onDeleteBookmark).not.toHaveBeenCalled();
+    expect(screen.getByText('reader.bookmarks.confirmDeleteTitle')).toBeInTheDocument();
+  });
+
+  it('calls onDeleteBookmark when the deletion is confirmed', () => {
+    render(<BookmarksPanel {...defaultProps} />);
+    fireEvent.click(defined(screen.getAllByLabelText('a11y.delete_bookmark')[0]));
+    fireEvent.click(screen.getByRole('button', { name: 'reader.bookmarks.confirmDelete' }));
     expect(defaultProps.onDeleteBookmark).toHaveBeenCalledWith('bm-1');
+  });
+
+  it('does not delete when the confirmation is cancelled', async () => {
+    render(<BookmarksPanel {...defaultProps} />);
+    fireEvent.click(defined(screen.getAllByLabelText('a11y.delete_bookmark')[0]));
+    fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByText('reader.bookmarks.confirmDeleteTitle')).not.toBeInTheDocument(),
+    );
+    expect(defaultProps.onDeleteBookmark).not.toHaveBeenCalled();
+  });
+
+  it('Escape dismisses the confirmation dialog without closing the panel (F3)', async () => {
+    render(<BookmarksPanel {...defaultProps} />);
+    fireEvent.click(defined(screen.getAllByLabelText('a11y.delete_bookmark')[0]));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(defaultProps.onClose).not.toHaveBeenCalled();
+    expect(defaultProps.onDeleteBookmark).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(screen.queryByText('reader.bookmarks.confirmDeleteTitle')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('shows a localized error when the deletion fails (F3)', async () => {
+    const onDeleteBookmark = vi.fn().mockRejectedValue(new Error('network'));
+    render(<BookmarksPanel {...defaultProps} onDeleteBookmark={onDeleteBookmark} />);
+    fireEvent.click(defined(screen.getAllByLabelText('a11y.delete_bookmark')[0]));
+    fireEvent.click(screen.getByRole('button', { name: 'reader.bookmarks.confirmDelete' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('reader.bookmarks.deleteFailed');
   });
 
   it('calls onClose when close button clicked', () => {

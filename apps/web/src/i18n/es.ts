@@ -903,6 +903,26 @@ export const es: Record<TranslationKeys, TranslationValue> = {
   'notifications.markAllRead': 'Marcar todo como leído',
   'notifications.unread': 'no leído',
   'common.close': 'Cerrar',
+  'common.cancel': 'Cancelar',
+  'reader.signOutConfirm.title': '¿Cerrar sesión?',
+  'reader.signOutConfirm.description':
+    'Al cerrar sesión se borran todos los datos almacenados en este dispositivo, incluidas las anotaciones cifradas y los libros sin conexión. Esta acción no se puede deshacer.',
+  'reader.bookmarks.confirmDeleteTitle': '¿Eliminar marcador?',
+  'reader.bookmarks.confirmDeleteDescription':
+    'Esta acción elimina el marcador de este dispositivo y de tu cuenta.',
+  'reader.bookmarks.confirmDelete': 'Eliminar',
+  'reader.bookmarks.deleteFailed':
+    'No se pudo eliminar el marcador. Se ha restaurado — inténtalo de nuevo.',
+  'comment.error.resolveFailed':
+    'No se pudo actualizar el estado del comentario. Inténtalo de nuevo.',
+  'comment.error.replyFailed':
+    'No se pudo publicar tu respuesta. Tu texto se conserva — inténtalo de nuevo.',
+  'comment.error.editFailed':
+    'No se pudo guardar tu edición. Tu texto se conserva — inténtalo de nuevo.',
+  'comment.error.deleteFailed': 'No se pudo eliminar el comentario. Inténtalo de nuevo.',
+  'highlight.error.editFailed':
+    'No se pudo guardar la nota. Tu texto se conserva — inténtalo de nuevo.',
+  'highlight.error.deleteFailed': 'No se pudo eliminar el resaltado. Inténtalo de nuevo.',
   'search.serverResults': 'Resultados de búsqueda de texto completo',
   'search.serverResultsDescription': 'Busca en todos los capítulos de este libro',
   'search.notIndexed':
