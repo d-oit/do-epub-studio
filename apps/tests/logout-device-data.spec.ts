@@ -511,13 +511,17 @@ async function readReaderFrameText(page: Page): Promise<string> {
 }
 
 /**
- * Activate the reader's visible "Sign Out" control.
+ * Activate the reader's visible "Sign Out" control and confirm the dialog.
  *
  * Wide viewports render it as a toolbar button; narrow viewports hide the
  * desktop action row behind the container-query overflow menu, where the
  * entry is a `menuitem`. Only a visible control is activated — dispatching on
  * the hidden desktop button would prove the handler, not the accessible
  * control a reader actually operates.
+ *
+ * Since plan 317 (F4) the control opens a confirmation dialog stating that
+ * device-local data will be erased; sign-out only proceeds on confirm, so
+ * this helper confirms it and callers observe the post-sign-out state.
  */
 async function clickVisibleSignOut(page: Page): Promise<void> {
   // The toolbar slides away when the page is scrolled down and becomes
@@ -530,21 +534,27 @@ async function clickVisibleSignOut(page: Page): Promise<void> {
     .first();
   if (await wideSignOut.isVisible().catch(() => false)) {
     await wideSignOut.click();
-    return;
+  } else {
+    const moreOptions = page
+      .locator('.cq-reader-toolbar-overflow')
+      .getByRole('button', { name: /more options/i })
+      .first();
+    await expect(moreOptions).toBeVisible({ timeout: 20000 });
+    await moreOptions.click();
+    const signOutMenuItem = page
+      .locator('.cq-reader-toolbar-overflow')
+      .getByRole('menuitem', { name: 'Sign Out' })
+      .first();
+    await expect(signOutMenuItem).toBeVisible({ timeout: 20000 });
+    await signOutMenuItem.click();
   }
 
-  const moreOptions = page
-    .locator('.cq-reader-toolbar-overflow')
-    .getByRole('button', { name: /more options/i })
-    .first();
-  await expect(moreOptions).toBeVisible({ timeout: 20000 });
-  await moreOptions.click();
-  const signOutMenuItem = page
-    .locator('.cq-reader-toolbar-overflow')
-    .getByRole('menuitem', { name: 'Sign Out' })
-    .first();
-  await expect(signOutMenuItem).toBeVisible({ timeout: 20000 });
-  await signOutMenuItem.click();
+  // The dialog's confirm button shares the "Sign Out" name with the toolbar
+  // control, so scope the click to the dialog (named by its title) to avoid
+  // strict-mode ambiguity.
+  const confirmDialog = page.getByRole('dialog', { name: 'Sign out?' });
+  await expect(confirmDialog).toBeVisible({ timeout: 20000 });
+  await confirmDialog.getByRole('button', { name: 'Sign Out' }).click();
 }
 
 // ---------------------------------------------------------------------------

@@ -108,7 +108,7 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   'reader.exportNotes': 'Notities exporteren',
   'reader.export.title': 'Aantekeningen exporteren',
   'reader.export.description':
-    'Kies een formaat. Markdown werkt offline; HTML en EPUB vereisen een internetverbinding.',
+    'Kies een formaat. Markdown en de JSON-back-up werken offline; HTML en EPUB vereisen een internetverbinding.',
   'reader.export.formatLabel': 'Formaat',
   'reader.export.markdown': 'Markdown',
   'reader.export.html': 'HTML',
@@ -118,11 +118,9 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   'reader.export.cancel': 'Download annuleren',
   'reader.export.onlineRequired': 'HTML en EPUB vereisen een internetverbinding.',
   'reader.export.sessionRequired':
-    'Voor het exporteren van HTML of EPUB is een actieve leessessie vereist.',
+    'Voor het exporteren van HTML, EPUB of een JSON-back-up is een actieve leessessie vereist.',
   'reader.export.error': 'Exporteren is mislukt. Probeer het opnieuw.',
-  'reader.annotationInterchangeDraft': 'EPUB Annotations 1.0 Working Draft (concept)',
-  'reader.exportInterchangeDraft': 'Annotatieconcept als JSON exporteren',
-  'reader.importInterchangeDraft': 'Annotatieconcept als JSON importeren',
+  'reader.export.jsonDraft': 'JSON-back-up',
   'reader.chapterProgress': 'Hoofdstuk {current} van {total}',
   'reader.noChapters': 'Geen hoofdstukken beschikbaar',
   'reader.loading': 'EPUB-lezer laden...',
@@ -898,6 +896,25 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   'notifications.markAllRead': 'Alles als gelezen markeren',
   'notifications.unread': 'ongelezen',
   'common.close': 'Sluiten',
+  'common.cancel': 'Annuleren',
+  'reader.signOutConfirm.title': 'Afmelden?',
+  'reader.signOutConfirm.description':
+    'Bij afmelden worden alle gegevens op dit apparaat gewist, inclusief versleutelde annotaties en offline boeken. Dit kan niet ongedaan worden gemaakt.',
+  'reader.bookmarks.confirmDeleteTitle': 'Bladwijzer verwijderen?',
+  'reader.bookmarks.confirmDeleteDescription':
+    'Hiermee wordt de bladwijzer van dit apparaat en uit je account verwijderd.',
+  'reader.bookmarks.confirmDelete': 'Verwijderen',
+  'reader.bookmarks.deleteFailed':
+    'Kan bladwijzer niet verwijderen. Deze is hersteld — probeer het opnieuw.',
+  'comment.error.resolveFailed': 'Kan reactiestatus niet bijwerken. Probeer het opnieuw.',
+  'comment.error.replyFailed':
+    'Kan je reactie niet plaatsen. Je tekst is bewaard — probeer het opnieuw.',
+  'comment.error.editFailed':
+    'Kan je bewerking niet opslaan. Je tekst is bewaard — probeer het opnieuw.',
+  'comment.error.deleteFailed': 'Kan reactie niet verwijderen. Probeer het opnieuw.',
+  'highlight.error.editFailed':
+    'Kan notitie niet opslaan. Je tekst is bewaard — probeer het opnieuw.',
+  'highlight.error.deleteFailed': 'Kan markering niet verwijderen. Probeer het opnieuw.',
   'search.serverResults': 'Volledige tekst zoekresultaten',
   'search.serverResultsDescription': 'Doorzoekt alle hoofdstukken in dit boek',
   'search.notIndexed': 'Boekinhalt is nog niet geïndexeerd voor volledige tekst zoeken',
@@ -1109,7 +1126,7 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
     one: '{count} waarschuwing moet vóór publicatie worden nagekeken.',
     other: '{count} waarschuwingen moeten vóór publicatie worden nagekeken.',
   },
-  'reader.import.tab': 'Markdown importeren',
+  'reader.import.tab': 'Importeren',
   'reader.import.description':
     'Zet notities terug vanuit een Markdown-export. Controleer het voorbeeld en bevestig daarna: er wordt niets weggeschreven vóór die tijd.',
   'reader.import.chooseFile': 'Markdown-bestand kiezen',
@@ -1151,4 +1168,13 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   'reader.import.sessionRequired': 'Een actieve leessessie is vereist om notities te importeren.',
   'reader.import.readError':
     'Het bestand kon niet worden gelezen. Controleer het bestand en probeer het opnieuw.',
+  'reader.import.jsonDescription':
+    'Zet markeringen, notities en bladwijzers terug vanuit een JSON-back-upbestand.',
+  'reader.import.jsonChooseFile': 'JSON-back-upbestand kiezen',
+  'reader.import.jsonOnlineRequired':
+    'Voor het importeren van een JSON-back-up is een internetverbinding vereist.',
+  'reader.import.jsonInvalidFormat':
+    'Dit bestand is geen geldige back-up van aantekeningen. Kies een JSON-back-up die uit deze app is geëxporteerd.',
+  'reader.import.jsonError':
+    'Importeren is mislukt. Controleer het bestand en probeer het opnieuw.',
 };

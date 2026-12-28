@@ -112,7 +112,7 @@ export const en = {
   'reader.exportNotes': 'Export Notes',
   'reader.export.title': 'Export annotations',
   'reader.export.description':
-    'Choose a format. Markdown works offline; HTML and EPUB need an internet connection.',
+    'Choose a format. Markdown and JSON backup work offline; HTML and EPUB need an internet connection.',
   'reader.export.formatLabel': 'Format',
   'reader.export.markdown': 'Markdown',
   'reader.export.html': 'HTML',
@@ -121,11 +121,10 @@ export const en = {
   'reader.export.downloading': 'Preparing download…',
   'reader.export.cancel': 'Cancel download',
   'reader.export.onlineRequired': 'HTML and EPUB require an internet connection.',
-  'reader.export.sessionRequired': 'An active reading session is required to export HTML or EPUB.',
+  'reader.export.sessionRequired':
+    'An active reading session is required to export HTML, EPUB, or a JSON backup.',
   'reader.export.error': 'Export failed. Please try again.',
-  'reader.annotationInterchangeDraft': 'EPUB Annotations 1.0 Working Draft (experimental)',
-  'reader.exportInterchangeDraft': 'Export draft annotations JSON',
-  'reader.importInterchangeDraft': 'Import draft annotations JSON',
+  'reader.export.jsonDraft': 'JSON backup',
   'reader.chapterProgress': 'Chapter {current} of {total}',
   'reader.noChapters': 'No chapters available',
   'reader.loading': 'EPUB reader loading...',
@@ -1040,6 +1039,25 @@ export const en = {
   'notifications.markAllRead': 'Mark all read',
   'notifications.unread': 'unread',
   'common.close': 'Close',
+  'common.cancel': 'Cancel',
+  'reader.signOutConfirm.title': 'Sign out?',
+  'reader.signOutConfirm.description':
+    'Signing out erases all data stored on this device, including encrypted annotations and offline books. This cannot be undone.',
+  'reader.bookmarks.confirmDeleteTitle': 'Delete bookmark?',
+  'reader.bookmarks.confirmDeleteDescription':
+    'This removes the bookmark from this device and your account.',
+  'reader.bookmarks.confirmDelete': 'Delete',
+  'reader.bookmarks.deleteFailed':
+    'Could not delete the bookmark. It has been restored — please try again.',
+  'comment.error.resolveFailed': 'Could not update the comment status. Please try again.',
+  'comment.error.replyFailed':
+    'Could not post your reply. Your text is preserved — please try again.',
+  'comment.error.editFailed':
+    'Could not save your edit. Your text is preserved — please try again.',
+  'comment.error.deleteFailed': 'Could not delete the comment. Please try again.',
+  'highlight.error.editFailed':
+    'Could not save the note. Your text is preserved — please try again.',
+  'highlight.error.deleteFailed': 'Could not delete the highlight. Please try again.',
   'search.serverResults': 'Full-text search results',
   'search.serverResultsDescription': 'Searches across all chapters in this book',
   'search.notIndexed': 'Book content not yet indexed for full-text search',
@@ -1226,7 +1244,7 @@ export const en = {
   'portability.skippedBooks': 'Skipped books',
   'portability.skippedBookBadge': 'Not in your library',
   'portability.helpLink': 'Data portability help',
-  'reader.import.tab': 'Import Markdown',
+  'reader.import.tab': 'Import',
   'reader.import.description':
     'Restore notes from a Markdown export. Review the preview, then confirm: nothing is written before that.',
   'reader.import.chooseFile': 'Choose Markdown file',
@@ -1263,6 +1281,13 @@ export const en = {
     'This export uses a newer format version. Update the app to import it.',
   'reader.import.sessionRequired': 'An active reading session is required to import notes.',
   'reader.import.readError': 'The file could not be read. Check the file and try again.',
+  'reader.import.jsonDescription':
+    'Restore highlights, notes, and bookmarks from a JSON backup file.',
+  'reader.import.jsonChooseFile': 'Choose JSON backup file',
+  'reader.import.jsonOnlineRequired': 'Importing a JSON backup needs an internet connection.',
+  'reader.import.jsonInvalidFormat':
+    'This file is not a valid annotation backup. Choose a JSON backup exported from this app.',
+  'reader.import.jsonError': 'Import failed. Check the file and try again.',
 } as const;
 
 export type TranslationKeys = keyof typeof en;

@@ -16,7 +16,7 @@ async function openExportPanel(page: Page) {
   await expect(page.getByRole('dialog', { name: /Export annotations/i })).toBeVisible();
 }
 
-async function selectFormat(page: Page, format: 'markdown' | 'html' | 'epub') {
+async function selectFormat(page: Page, format: 'markdown' | 'json' | 'html' | 'epub') {
   await page.getByLabel('Format').selectOption(format);
 }
 
@@ -54,6 +54,16 @@ test.describe('Reader export panel — desktop', () => {
     await expect(page.getByRole('dialog', { name: /Export annotations/i })).not.toBeVisible();
     await expect(page.locator('#reader-export-trigger')).toBeFocused();
   });
+
+  test('downloads a JSON backup client-side and closes the panel', async ({ page }) => {
+    await openExportPanel(page);
+    await selectFormat(page, 'json');
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download' }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toContain('-annotations-1.0-draft.json');
+    await expect(page.getByRole('dialog', { name: /Export annotations/i })).not.toBeVisible();
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -82,8 +92,11 @@ test.describe('Reader export panel — mobile', () => {
     await openExportPanel(page);
     const htmlOption = page.locator('#reader-export-panel option[value="html"]');
     const epubOption = page.locator('#reader-export-panel option[value="epub"]');
+    const jsonOption = page.locator('#reader-export-panel option[value="json"]');
     await expect(htmlOption).toBeDisabled();
     await expect(epubOption).toBeDisabled();
+    // F6: the JSON backup is generated client-side, so it stays available offline.
+    await expect(jsonOption).toBeEnabled();
     await expect(page.getByText(/require an internet connection/i)).toBeVisible();
 
     const downloadPromise = page.waitForEvent('download');
@@ -164,5 +177,65 @@ test.describe('Reader export panel — mobile', () => {
     expect(download.suggestedFilename()).toContain('.md');
     await expect(page.getByRole('dialog', { name: /Export annotations/i })).not.toBeVisible();
     await expect(page.locator('#reader-overflow-trigger')).toBeFocused();
+  });
+
+  test('@mobile import tab offers Markdown and JSON backup; an invalid backup shows an inline alert', async ({
+    page,
+  }) => {
+    await openExportPanel(page);
+    await page.getByRole('tab', { name: 'Import', exact: true }).click();
+
+    await expect(page.getByRole('button', { name: 'Choose Markdown file' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Choose JSON backup file' })).toBeVisible();
+
+    await page.locator('#reader-import-json-file').setInputFiles({
+      name: 'broken.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from('this is not json {'),
+    });
+    await expect(
+      page.getByRole('alert').filter({ hasText: /not a valid annotation backup/i }),
+    ).toBeVisible();
+    // The panel stays open so the user can pick a different file.
+    await expect(page.locator('#reader-export-panel')).toBeVisible();
+  });
+
+  test('@mobile JSON backup import is blocked offline with a plain-language notice', async ({
+    page,
+    context,
+  }) => {
+    await context.setOffline(true);
+    await expect(page.getByRole('alert').filter({ hasText: 'You are offline' })).toBeVisible();
+
+    await openExportPanel(page);
+    await page.getByRole('tab', { name: 'Import', exact: true }).click();
+
+    await expect(page.getByRole('button', { name: 'Choose JSON backup file' })).toBeDisabled();
+    await expect(
+      page.getByText(/Importing a JSON backup needs an internet connection/i),
+    ).toBeVisible();
+  });
+
+  test('@mobile importing a valid JSON backup merges it and closes the panel', async ({ page }) => {
+    await openExportPanel(page);
+    await page.getByRole('tab', { name: 'Import', exact: true }).click();
+
+    // Minimal valid interchange document bound to the mocked reader book (book-1).
+    const backup = {
+      format: 'https://do-epub-studio.org/profiles/epub-annotations/1.0-draft',
+      version: '1.0-draft',
+      type: 'AnnotationCollection',
+      id: 'urn:uuid:00000000-0000-4000-8000-000000000000',
+      label: 'My Test Book',
+      source: 'urn:do-epub-studio:publication:book-1',
+      items: [],
+    };
+    await page.locator('#reader-import-json-file').setInputFiles({
+      name: 'backup.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(backup)),
+    });
+
+    await expect(page.locator('#reader-export-panel')).not.toBeVisible();
   });
 });

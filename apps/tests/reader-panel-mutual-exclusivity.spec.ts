@@ -30,7 +30,7 @@ async function clickToolbarAction(page: Page, name: string | RegExp) {
   } else {
     // Desktop — click directly from the main toolbar row.
     // Use dispatchEvent to bypass pointer-event interception from
-    // open side-panels (z-40) that partially overlay the toolbar area.
+    // open side-panels (z-50) that partially overlay the toolbar area.
     await page.getByRole('button', { name }).first().dispatchEvent('click');
   }
 }

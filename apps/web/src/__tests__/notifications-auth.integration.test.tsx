@@ -116,7 +116,12 @@ describe('Notifications Auth-Header Enforcement (M2 Integration)', () => {
     it('sends Authorization bearer header when fetching notifications on mount', async () => {
       await act(async () => {
         render(
-          <NotificationPanel t={t} onNavigateToComment={onNavigateToComment} onClose={onClose} />,
+          <NotificationPanel
+            isOpen
+            t={t}
+            onNavigateToComment={onNavigateToComment}
+            onClose={onClose}
+          />,
         );
         await Promise.resolve();
       });
@@ -139,7 +144,12 @@ describe('Notifications Auth-Header Enforcement (M2 Integration)', () => {
       const user = userEvent.setup();
       act(() => {
         render(
-          <NotificationPanel t={t} onNavigateToComment={onNavigateToComment} onClose={onClose} />,
+          <NotificationPanel
+            isOpen
+            t={t}
+            onNavigateToComment={onNavigateToComment}
+            onClose={onClose}
+          />,
         );
       });
 
@@ -166,7 +176,12 @@ describe('Notifications Auth-Header Enforcement (M2 Integration)', () => {
       const user = userEvent.setup();
       act(() => {
         render(
-          <NotificationPanel t={t} onNavigateToComment={onNavigateToComment} onClose={onClose} />,
+          <NotificationPanel
+            isOpen
+            t={t}
+            onNavigateToComment={onNavigateToComment}
+            onClose={onClose}
+          />,
         );
       });
 
@@ -194,7 +209,12 @@ describe('Notifications Auth-Header Enforcement (M2 Integration)', () => {
 
       act(() => {
         render(
-          <NotificationPanel t={t} onNavigateToComment={onNavigateToComment} onClose={onClose} />,
+          <NotificationPanel
+            isOpen
+            t={t}
+            onNavigateToComment={onNavigateToComment}
+            onClose={onClose}
+          />,
         );
       });
 

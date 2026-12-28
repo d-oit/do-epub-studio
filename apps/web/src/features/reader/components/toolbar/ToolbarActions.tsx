@@ -93,6 +93,7 @@ export function ToolbarActions({
       <NotificationBadge
         t={t as (key: string) => string}
         onClick={onToggleNotifications ?? (() => {})}
+        isExpanded={activePanel === 'notifications'}
       />
       <ToolbarIconButton
         label={t('reader.bookmarks')}
@@ -151,6 +152,8 @@ export function ToolbarActions({
       )}
       <div className="mx-1 h-6 w-px bg-border cq-reader-toolbar-divider" />
       <LocaleSwitcher />
+      {/* F4: primary-row Sign Out opens the confirmation dialog (ReaderPage
+          routes onLogout to SignOutConfirmDialog); it never purges directly. */}
       <Button onClick={onLogout} variant="ghost" size="sm">
         {t('reader.signOut')}
       </Button>

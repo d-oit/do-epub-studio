@@ -448,6 +448,84 @@ describe('useReaderEpub', () => {
       expect(mockRendition.prev).not.toHaveBeenCalled();
     });
 
+    it('ignores arrow keys whose target is a text field (F5 regression)', async () => {
+      setupAndFlush();
+
+      await waitFor(() => {
+        expect(mockRendition.display).toHaveBeenCalled();
+      });
+
+      const input = document.createElement('input');
+      const textarea = document.createElement('textarea');
+      const select = document.createElement('select');
+      const editable = document.createElement('div');
+      editable.setAttribute('contenteditable', 'true');
+      document.body.append(input, textarea, select, editable);
+
+      act(() => {
+        for (const el of [input, textarea, select, editable]) {
+          el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+          el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+        }
+      });
+
+      expect(mockRendition.next).not.toHaveBeenCalled();
+      expect(mockRendition.prev).not.toHaveBeenCalled();
+      input.remove();
+      textarea.remove();
+      select.remove();
+      editable.remove();
+    });
+
+    it('ignores arrow keys while a reader panel is open (F5 regression)', async () => {
+      const hook = setupAndFlush();
+
+      await waitFor(() => {
+        expect(mockRendition.display).toHaveBeenCalled();
+      });
+
+      // The store is mocked as a plain selector object in this file, so mutate
+      // it and rerender to re-register the keydown effect with the panel open.
+      mockReaderStore.activePanel = 'settings';
+      hook.rerender();
+
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+      });
+
+      expect(mockRendition.next).not.toHaveBeenCalled();
+      expect(mockRendition.prev).not.toHaveBeenCalled();
+
+      mockReaderStore.activePanel = null;
+      hook.rerender();
+
+      // Sanity: with the panel closed again, page-turn works.
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+      });
+      expect(mockRendition.next).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores arrow keys while a modal dialog is open (F5 regression)', async () => {
+      setupAndFlush();
+
+      await waitFor(() => {
+        expect(mockRendition.display).toHaveBeenCalled();
+      });
+
+      const modal = document.createElement('div');
+      modal.setAttribute('aria-modal', 'true');
+      document.body.appendChild(modal);
+
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+      });
+
+      expect(mockRendition.next).not.toHaveBeenCalled();
+      modal.remove();
+    });
+
     it('cleans up event listener on unmount', async () => {
       const addSpy = vi.spyOn(window, 'addEventListener');
       const removeSpy = vi.spyOn(window, 'removeEventListener');
