@@ -101,11 +101,29 @@ test.describe('In-reader footnote popovers (GOAP-1434)', () => {
   }) => {
     // Focus the noteref inside the sandboxed frame, then press Enter — the
     // synthetic click must hit the capture-phase popover handler.
-    await page.evaluate(() => {
-      const iframe = document.querySelector('iframe');
-      const link = iframe?.contentDocument?.getElementById('ref1');
-      if (link instanceof HTMLElement) link.focus();
-    });
+    //
+    // The focus call must NOT be guarded by `instanceof HTMLElement`: the
+    // link belongs to the iframe's realm, so the parent realm's constructor
+    // check is cross-realm and evaluates nondeterministically (observed both
+    // true and false for the same element). When it evaluates false the focus
+    // call is silently skipped, Enter goes to the parent document, and no
+    // click is synthesized — this was the flake. getElementById is already
+    // typed HTMLElement | null, so focus() is safe to call directly. The poll
+    // only re-issues focus until it lands; every assertion is unchanged.
+    await expect
+      .poll(
+        async () => {
+          await page.evaluate(() => {
+            const link = document.querySelector('iframe')?.contentDocument?.getElementById('ref1');
+            link?.focus();
+          });
+          return page.evaluate(
+            () => document.querySelector('iframe')?.contentDocument?.activeElement?.id === 'ref1',
+          );
+        },
+        { timeout: 10000 },
+      )
+      .toBe(true);
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Footnote' });
     await expect(dialog).toBeVisible();
