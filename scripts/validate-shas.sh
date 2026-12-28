@@ -187,6 +187,12 @@ ALLOWED_SHAS=(
     "github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c"
     "github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c"
     "softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5"
+# Appended 2026-12-28 by scripts/allowlist-dependabot-shas.sh — verified against upstream annotated tags (ADR-247)
+    "codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32"
+    "treosh/lighthouse-ci-action@f7fbad214a576787230bb9581f4137bc3cbef008"
+    "treosh/lighthouse-ci-action@f7fbad214a576787230bb9581f4137bc3cbef008"
+    "softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5"
+    "chromaui/action@b89b03bdfe16d94ac5117dde8d322d02d278d9ff"
 )
 
 # Function to check if an action@sha is allowed
