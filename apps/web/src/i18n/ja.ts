@@ -105,7 +105,7 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'reader.bookmarks_with_count': 'ブックマーク ({count})',
   'reader.export.title': '注釈をエクスポート',
   'reader.export.description':
-    '形式を選択してください。Markdown はオフラインで利用できます。HTML と EPUB にはインターネット接続が必要です。',
+    '形式を選択してください。Markdown と JSON バックアップはオフラインで利用できます。HTML と EPUB にはインターネット接続が必要です。',
   'reader.export.formatLabel': '形式',
   'reader.export.markdown': 'Markdown',
   'reader.export.html': 'HTML',
@@ -115,12 +115,10 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'reader.export.cancel': 'ダウンロードをキャンセル',
   'reader.export.onlineRequired': 'HTML と EPUB にはインターネット接続が必要です。',
   'reader.export.sessionRequired':
-    'HTML または EPUB のエクスポートにはアクティブな読書セッションが必要です。',
+    'HTML、EPUB、JSON バックアップのエクスポートにはアクティブな読書セッションが必要です。',
   'reader.export.error': 'エクスポートに失敗しました。もう一度お試しください。',
   'reader.exportNotes': 'ノートをエクスポート',
-  'reader.annotationInterchangeDraft': 'EPUB Annotations 1.0 Working Draft（ドラフト）',
-  'reader.exportInterchangeDraft': '注釈ドラフトをJSONでエクスポート',
-  'reader.importInterchangeDraft': '注釈ドラフトをJSONでインポート',
+  'reader.export.jsonDraft': 'JSON バックアップ',
   'reader.chapterProgress': '{total}章中 {current}章',
   'reader.noChapters': '利用可能な章がありません',
   'reader.loading': 'EPUBリーダー読み込み中...',
@@ -897,6 +895,26 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'notifications.markAllRead': 'すべて既読にする',
   'notifications.unread': '未読',
   'common.close': '閉じる',
+  'common.cancel': 'キャンセル',
+  'reader.signOutConfirm.title': 'ログアウトしますか？',
+  'reader.signOutConfirm.description':
+    'ログアウトすると、このデバイスに保存されているすべてのデータ（暗号化された注釈やオフライン書籍を含む）が消去されます。この操作は元に戻せません。',
+  'reader.bookmarks.confirmDeleteTitle': 'ブックマークを削除しますか？',
+  'reader.bookmarks.confirmDeleteDescription':
+    'このブックマークはこのデバイスとアカウントから削除されます。',
+  'reader.bookmarks.confirmDelete': '削除',
+  'reader.bookmarks.deleteFailed':
+    'ブックマークを削除できませんでした。復元されました — もう一度お試しください。',
+  'comment.error.resolveFailed':
+    'コメントのステータスを更新できませんでした。もう一度お試しください。',
+  'comment.error.replyFailed':
+    '返信を投稿できませんでした。入力したテキストは保持されています — もう一度お試しください。',
+  'comment.error.editFailed':
+    '編集を保存できませんでした。入力したテキストは保持されています — もう一度お試しください。',
+  'comment.error.deleteFailed': 'コメントを削除できませんでした。もう一度お試しください。',
+  'highlight.error.editFailed':
+    'ノートを保存できませんでした。入力したテキストは保持されています — もう一度お試しください。',
+  'highlight.error.deleteFailed': 'ハイライトを削除できませんでした。もう一度お試しください。',
   'search.serverResults': '全文検索結果',
   'search.serverResultsDescription': 'この書籍のすべての章を検索します',
   'search.notIndexed': '書籍コンテンツはまだ全文検索用にインデックスされていません',
@@ -1105,7 +1123,7 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'author.publish.a11y.warningSummary': {
     other: '公開前に確認すべき警告が {count} 件あります。',
   },
-  'reader.import.tab': 'Markdown を読み込む',
+  'reader.import.tab': '読み込み',
   'reader.import.description':
     'Markdown エクスポートからメモを復元します。プレビューを確認してから確定してください。確定まで何も書き込まれません。',
   'reader.import.chooseFile': 'Markdown ファイルを選択',
@@ -1144,4 +1162,12 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'reader.import.sessionRequired': 'メモを読み込むにはアクティブな閲覧セッションが必要です。',
   'reader.import.readError':
     'ファイルを読み取れませんでした。ファイルを確認して再試行してください。',
+  'reader.import.jsonDescription':
+    'JSON バックアップファイルからハイライト、メモ、ブックマークを復元します。',
+  'reader.import.jsonChooseFile': 'JSON バックアップファイルを選択',
+  'reader.import.jsonOnlineRequired':
+    'JSON バックアップの読み込みにはインターネット接続が必要です。',
+  'reader.import.jsonInvalidFormat':
+    'このファイルは有効な注釈バックアップではありません。このアプリでエクスポートした JSON バックアップを選択してください。',
+  'reader.import.jsonError': '読み込みに失敗しました。ファイルを確認して再試行してください。',
 };

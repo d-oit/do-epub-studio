@@ -204,11 +204,19 @@ describe('ReaderToolbar', () => {
     expect(mockProps.onToggleSettings).toHaveBeenCalled();
   });
 
-  it('shows sign out button', () => {
+  it('shows sign out in the primary row AND the overflow menu, both routed to onLogout (F4)', () => {
     render(<ReaderToolbar {...mockProps} />);
-    const signOutButton = screen.getByText('Sign Out');
-    signOutButton.click();
-    expect(mockProps.onLogout).toHaveBeenCalled();
+    // Primary row (wide toolbars): present before the menu is opened. ReaderPage
+    // routes onLogout to the confirmation dialog, so this never purges directly.
+    fireEvent.click(screen.getByText('Sign Out'));
+    expect(mockProps.onLogout).toHaveBeenCalledTimes(1);
+
+    // Overflow menu (narrow toolbars): same action behind the ⋮ trigger.
+    fireEvent.click(screen.getByLabelText('More Options'));
+    const signOutItem = screen.getByRole('menuitem', { name: 'Sign Out' });
+    expect(signOutItem).toHaveAttribute('aria-haspopup', 'dialog');
+    fireEvent.click(signOutItem);
+    expect(mockProps.onLogout).toHaveBeenCalledTimes(2);
   });
 
   it('shows open comments count', () => {

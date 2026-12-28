@@ -64,6 +64,7 @@ export function useEpubNavigation({
   const setError = useReaderStore((state) => state.setError);
   const setProgress = useReaderStore((state) => state.setProgress);
   const setCurrentChapter = useReaderStore((state) => state.setCurrentChapter);
+  const activePanel = useReaderStore((state) => state.activePanel);
   const translationRef = useRef(t);
   translationRef.current = t;
   const loadMetricRenditionRef = useRef<Rendition | null>(null);
@@ -229,15 +230,33 @@ export function useEpubNavigation({
       const isRtl =
         directionRef.current === 'rtl' ||
         (directionRef.current === 'default' && document.documentElement.dir === 'rtl');
-      if (event.key === (isRtl ? 'ArrowLeft' : 'ArrowRight')) {
-        event.preventDefault();
+      const isNextKey = event.key === (isRtl ? 'ArrowLeft' : 'ArrowRight');
+      const isPrevKey = event.key === (isRtl ? 'ArrowRight' : 'ArrowLeft');
+      // Cheap exit for every non-arrow key, so the guards below (including the
+      // aria-modal DOM query) only run for actual page-turn keys.
+      if (!isNextKey && !isPrevKey) return;
+      // F5: never hijack arrow keys from text fields (including nested targets
+      // inside a contenteditable region) or while an overlay is open. Reader
+      // panels are tracked in the store; Modal-based dialogs expose
+      // aria-modal="true" in the DOM. Key events inside the book iframe never
+      // reach this window listener at all, so iframe behavior is unchanged.
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest('input, textarea, select, [contenteditable]')
+      ) {
+        return;
+      }
+      if (activePanel) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      event.preventDefault();
+      if (isNextKey) {
         void rendition.next();
-      } else if (event.key === (isRtl ? 'ArrowRight' : 'ArrowLeft')) {
-        event.preventDefault();
+      } else {
         void rendition.prev();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [rendition, directionRef]);
+  }, [rendition, directionRef, activePanel]);
 }

@@ -76,6 +76,19 @@ describe('InfoPanel', () => {
     );
   });
 
+  it('layers above the reader toolbar so the title row and close button stay clickable (F2)', async () => {
+    mockCompute.mockResolvedValue(null);
+    // Flush the insights promise inside act so the state update does not warn (ADR-275).
+    await act(async () => {
+      render(<InfoPanel {...baseProps} />);
+      await Promise.resolve();
+    });
+
+    const panel = screen.getByRole('dialog');
+    expect(panel).toHaveClass('z-50');
+    expect(panel).not.toHaveClass('z-40');
+  });
+
   it('renders insights once computeInsightSummary resolves', async () => {
     mockCompute.mockResolvedValue(summary);
 

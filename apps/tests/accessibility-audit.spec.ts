@@ -148,43 +148,41 @@ test.describe('Accessibility audit (axe-core)', () => {
     await expect(contentsTrigger).toBeFocused();
   });
 
-  test('@mobile reader annotation import is keyboard reachable with visible focus below the fixed toolbar', async ({
+  test('@mobile draft JSON backup lives in the export panel and is keyboard reachable there', async ({
     page,
   }) => {
     await mockReaderApi(page, { includeBookmarks: false });
     await loginAsReader(page);
 
-    const toolbar = page.locator('[data-container-name="reader-toolbar"]');
-    const interchangeBar = page.getByRole('region', {
-      name: 'EPUB Annotations 1.0 Working Draft (experimental)',
-    });
-    const importLabel = page.locator('label').filter({ hasText: 'Import draft annotations JSON' });
-    const importInput = page.getByLabel('Import draft annotations JSON');
-    await expect(interchangeBar).toBeVisible();
+    // F6: the permanent interchange bar is gone from every reader screen.
+    await expect(
+      page.getByRole('region', { name: 'EPUB Annotations 1.0 Working Draft (experimental)' }),
+    ).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Export draft annotations JSON', exact: true }),
-    ).toBeVisible();
-    await expect(importLabel).toBeVisible();
+    ).toHaveCount(0);
 
-    const [toolbarBox, interchangeBox] = await Promise.all([
-      toolbar.boundingBox(),
-      interchangeBar.boundingBox(),
-    ]);
-    if (!toolbarBox || !interchangeBox) {
-      throw new Error('Reader toolbar and annotation interchange bar must have layout boxes');
-    }
-    expect(interchangeBox.y).toBeGreaterThanOrEqual(toolbarBox.y + toolbarBox.height);
+    // The controls moved into the Export/Import panel (toolbar or overflow menu).
+    await clickToolbarButton(page, 'Export Notes');
+    await expect(page.getByRole('dialog', { name: /Export annotations/i })).toBeVisible();
+    await page.getByRole('tab', { name: 'Import', exact: true }).click();
 
-    let importFocused = false;
+    // Locate the panel by id: its accessible name follows the active tab.
+    const panel = page.locator('#reader-export-panel');
+    const chooseButton = panel.getByRole('button', { name: 'Choose JSON backup file' });
+    await expect(chooseButton).toBeVisible();
+
+    // Keyboard reachable with a visible focus ring inside the panel.
+    let buttonFocused = false;
     for (let tab = 0; tab < 30; tab++) {
       await page.keyboard.press('Tab');
-      if (await importInput.evaluate((input) => input === document.activeElement)) {
-        importFocused = true;
+      if (await chooseButton.evaluate((button) => button === document.activeElement)) {
+        buttonFocused = true;
         break;
       }
     }
-    expect(importFocused).toBe(true);
-    expect(await importLabel.evaluate((label) => getComputedStyle(label).boxShadow)).not.toBe(
+    expect(buttonFocused).toBe(true);
+    expect(await chooseButton.evaluate((button) => getComputedStyle(button).boxShadow)).not.toBe(
       'none',
     );
   });

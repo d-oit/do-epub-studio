@@ -131,6 +131,14 @@ describe('TableOfContents', () => {
     expect(panel).toHaveClass('cq--toc-panel');
   });
 
+  it('layers above the reader toolbar so the title row and close button stay clickable (F2)', () => {
+    render(<TableOfContents {...mockProps} />);
+
+    const panel = screen.getByRole('dialog');
+    expect(panel).toHaveClass('z-50');
+    expect(panel).not.toHaveClass('z-40');
+  });
+
   // --- Nested TOC tests (issue #1693) ---
 
   it('renders nested toc top-level items', () => {

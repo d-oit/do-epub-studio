@@ -7,9 +7,11 @@ import { fetchAnnotationExport } from '../../../lib/api/annotation-export';
 import { useAuthStore } from '../../../stores/auth';
 import { useReaderStore } from '../../../stores/reader';
 import { parseExportFilename, useExportNotes } from '../hooks/useExportNotes';
+import { useAnnotationInterchange } from '../hooks/useAnnotationInterchange';
 import { ImportMarkdownSection } from './ImportMarkdownSection';
+import { ImportJsonBackupSection } from './ImportJsonBackupSection';
 
-type ExportFormat = 'markdown' | 'html' | 'epub';
+type ExportFormat = 'markdown' | 'json' | 'html' | 'epub';
 type PanelMode = 'export' | 'import';
 
 // Named constants: i18next/no-literal-string forbids raw JSX string values,
@@ -18,6 +20,7 @@ type PanelMode = 'export' | 'import';
 export const READER_EXPORT_PANEL_ID = 'reader-export-panel';
 
 const EXPORT_FORMAT_MARKDOWN: ExportFormat = 'markdown';
+const EXPORT_FORMAT_JSON: ExportFormat = 'json';
 const EXPORT_FORMAT_HTML: ExportFormat = 'html';
 const EXPORT_FORMAT_EPUB: ExportFormat = 'epub';
 
@@ -48,6 +51,7 @@ export function ExportNotesPanel({ onClose }: ExportNotesPanelProps) {
   const isOffline = useReaderStore((state) => state.isOffline);
 
   const { handleExportNotes } = useExportNotes();
+  const { exportDraft } = useAnnotationInterchange(bookId, bookTitle);
 
   const [format, setFormat] = useState<ExportFormat>('markdown');
   const [mode, setMode] = useState<PanelMode>('export');
@@ -73,7 +77,16 @@ export function ExportNotesPanel({ onClose }: ExportNotesPanelProps) {
   }, []);
 
   const canExportOnline = Boolean(bookId && sessionToken) && !isOffline;
-  const downloadDisabled = isExporting || (format !== 'markdown' && !canExportOnline);
+  // JSON backup is generated client-side like Markdown, but the draft hook
+  // requires an active session; unlike HTML/EPUB it keeps working offline.
+  const canExportJson = Boolean(bookId && sessionToken);
+  const formatUnavailable =
+    format === EXPORT_FORMAT_MARKDOWN
+      ? false
+      : format === EXPORT_FORMAT_JSON
+        ? !canExportJson
+        : !canExportOnline;
+  const downloadDisabled = isExporting || formatUnavailable;
   const blockedReasonId = isOffline
     ? offlineMessageId
     : !bookId || !sessionToken
@@ -110,6 +123,18 @@ export function ExportNotesPanel({ onClose }: ExportNotesPanelProps) {
         setError(t('reader.export.error'));
       } finally {
         setIsExporting(false);
+      }
+      return;
+    }
+
+    if (format === 'json') {
+      // Client-side like Markdown: built from the live reader state (or the
+      // stored draft document), so no network request is made.
+      try {
+        exportDraft();
+        handleClose();
+      } catch {
+        setError(t('reader.export.error'));
       }
       return;
     }
@@ -225,6 +250,7 @@ export function ExportNotesPanel({ onClose }: ExportNotesPanelProps) {
       {mode === 'import' ? (
         <div className="p-4 flex flex-col gap-4 overflow-y-auto">
           <ImportMarkdownSection onImported={handleClose} />
+          <ImportJsonBackupSection onImported={handleClose} />
         </div>
       ) : (
         <div className="p-4 flex flex-col gap-4">
@@ -256,6 +282,9 @@ export function ExportNotesPanel({ onClose }: ExportNotesPanelProps) {
               className="min-h-11 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
             >
               <option value={EXPORT_FORMAT_MARKDOWN}>{t('reader.export.markdown')}</option>
+              <option value={EXPORT_FORMAT_JSON} disabled={!canExportJson}>
+                {t('reader.export.jsonDraft')}
+              </option>
               <option value={EXPORT_FORMAT_HTML} disabled={!canExportOnline}>
                 {t('reader.export.html')}
               </option>

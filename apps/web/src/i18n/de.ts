@@ -108,7 +108,7 @@ export const de: Record<TranslationKeys, TranslationValue> = {
   'reader.exportNotes': 'Notizen exportieren',
   'reader.export.title': 'Anmerkungen exportieren',
   'reader.export.description':
-    'Format wählen. Markdown funktioniert offline; HTML und EPUB benötigen eine Internetverbindung.',
+    'Format wählen. Markdown und die JSON-Sicherung funktionieren offline; HTML und EPUB benötigen eine Internetverbindung.',
   'reader.export.formatLabel': 'Format',
   'reader.export.markdown': 'Markdown',
   'reader.export.html': 'HTML',
@@ -118,11 +118,9 @@ export const de: Record<TranslationKeys, TranslationValue> = {
   'reader.export.cancel': 'Download abbrechen',
   'reader.export.onlineRequired': 'HTML und EPUB benötigen eine Internetverbindung.',
   'reader.export.sessionRequired':
-    'Für den Export von HTML oder EPUB ist eine aktive Lesesitzung erforderlich.',
+    'Für den Export von HTML, EPUB oder einer JSON-Sicherung ist eine aktive Lesesitzung erforderlich.',
   'reader.export.error': 'Export fehlgeschlagen. Bitte erneut versuchen.',
-  'reader.annotationInterchangeDraft': 'EPUB Annotations 1.0 Working Draft (Entwurf)',
-  'reader.exportInterchangeDraft': 'Annotationsentwurf als JSON exportieren',
-  'reader.importInterchangeDraft': 'Annotationsentwurf als JSON importieren',
+  'reader.export.jsonDraft': 'JSON-Sicherung',
   'reader.chapterProgress': 'Kapitel {current} von {total}',
   'reader.noChapters': 'Keine Kapitel verfügbar',
   'reader.loading': 'EPUB-Reader lädt ...',
@@ -1014,6 +1012,28 @@ export const de: Record<TranslationKeys, TranslationValue> = {
   'notifications.markAllRead': 'Alle als gelesen markieren',
   'notifications.unread': 'ungelesen',
   'common.close': 'Schließen',
+  'common.cancel': 'Abbrechen',
+  'reader.signOutConfirm.title': 'Abmelden?',
+  'reader.signOutConfirm.description':
+    'Beim Abmelden werden alle auf diesem Gerät gespeicherten Daten gelöscht, einschließlich verschlüsselter Annotationen und Offline-Bücher. Dies kann nicht rückgängig gemacht werden.',
+  'reader.bookmarks.confirmDeleteTitle': 'Lesezeichen löschen?',
+  'reader.bookmarks.confirmDeleteDescription':
+    'Dadurch wird das Lesezeichen von diesem Gerät und Ihrem Konto entfernt.',
+  'reader.bookmarks.confirmDelete': 'Löschen',
+  'reader.bookmarks.deleteFailed':
+    'Das Lesezeichen konnte nicht gelöscht werden. Es wurde wiederhergestellt — bitte versuchen Sie es erneut.',
+  'comment.error.resolveFailed':
+    'Der Kommentarstatus konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.',
+  'comment.error.replyFailed':
+    'Ihre Antwort konnte nicht gesendet werden. Ihr Text bleibt erhalten — bitte versuchen Sie es erneut.',
+  'comment.error.editFailed':
+    'Ihre Bearbeitung konnte nicht gespeichert werden. Ihr Text bleibt erhalten — bitte versuchen Sie es erneut.',
+  'comment.error.deleteFailed':
+    'Der Kommentar konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.',
+  'highlight.error.editFailed':
+    'Die Notiz konnte nicht gespeichert werden. Ihr Text bleibt erhalten — bitte versuchen Sie es erneut.',
+  'highlight.error.deleteFailed':
+    'Die Markierung konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.',
   'search.serverResults': 'Volltextsuche-Ergebnisse',
   'search.serverResultsDescription': 'Durchsucht alle Kapitel in diesem Buch',
   'search.notIndexed': 'Buchinhalt wurde noch nicht für die Volltextsuche indexiert',
@@ -1227,7 +1247,7 @@ export const de: Record<TranslationKeys, TranslationValue> = {
     one: '{count} Warnhinweis sollte vor dem Veröffentlichen geprüft werden.',
     other: '{count} Warnhinweise sollten vor dem Veröffentlichen geprüft werden.',
   },
-  'reader.import.tab': 'Markdown importieren',
+  'reader.import.tab': 'Importieren',
   'reader.import.description':
     'Notizen aus einem Markdown-Export wiederherstellen. Vorschau prüfen und dann bestätigen: Vorher wird nichts geschrieben.',
   'reader.import.chooseFile': 'Markdown-Datei auswählen',
@@ -1270,4 +1290,12 @@ export const de: Record<TranslationKeys, TranslationValue> = {
     'Zum Importieren von Notizen ist eine aktive Lesesitzung erforderlich.',
   'reader.import.readError':
     'Die Datei konnte nicht gelesen werden. Datei prüfen und erneut versuchen.',
+  'reader.import.jsonDescription':
+    'Markierungen, Notizen und Lesezeichen aus einer JSON-Sicherungsdatei wiederherstellen.',
+  'reader.import.jsonChooseFile': 'JSON-Sicherungsdatei auswählen',
+  'reader.import.jsonOnlineRequired':
+    'Das Importieren einer JSON-Sicherung benötigt eine Internetverbindung.',
+  'reader.import.jsonInvalidFormat':
+    'Diese Datei ist keine gültige Annotationssicherung. Wähle eine JSON-Sicherung, die aus dieser App exportiert wurde.',
+  'reader.import.jsonError': 'Import fehlgeschlagen. Datei prüfen und erneut versuchen.',
 };

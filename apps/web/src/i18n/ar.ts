@@ -106,7 +106,7 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
   'reader.exportNotes': 'تصدير الملاحظات',
   'reader.export.title': 'تصدير التعليقات',
   'reader.export.description':
-    'اختر تنسيقًا. يعمل Markdown دون اتصال؛ ويتطلب HTML وEPUB اتصالًا بالإنترنت.',
+    'اختر تنسيقًا. يعمل Markdown والنسخة الاحتياطية JSON دون اتصال؛ ويتطلب HTML وEPUB اتصالًا بالإنترنت.',
   'reader.export.formatLabel': 'التنسيق',
   'reader.export.markdown': 'Markdown',
   'reader.export.html': 'HTML',
@@ -115,11 +115,10 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
   'reader.export.downloading': 'جارٍ تجهيز التنزيل…',
   'reader.export.cancel': 'إلغاء التنزيل',
   'reader.export.onlineRequired': 'يتطلب تصدير HTML وEPUB اتصالًا بالإنترنت.',
-  'reader.export.sessionRequired': 'يلزم وجود جلسة قراءة نشطة لتصدير HTML أو EPUB.',
+  'reader.export.sessionRequired':
+    'يلزم وجود جلسة قراءة نشطة لتصدير HTML أو EPUB أو نسخة JSON احتياطية.',
   'reader.export.error': 'تعذر التصدير. يُرجى المحاولة مجددًا.',
-  'reader.annotationInterchangeDraft': 'مسودة EPUB Annotations 1.0 Working Draft',
-  'reader.exportInterchangeDraft': 'تصدير مسودة التعليقات JSON',
-  'reader.importInterchangeDraft': 'استيراد مسودة التعليقات JSON',
+  'reader.export.jsonDraft': 'نسخة احتياطية JSON',
   'reader.chapterProgress': 'الفصل {current} من {total}',
   'reader.noChapters': 'لا توجد فصول متاحة',
   'reader.loading': 'جاري تحميل قارئ EPUB...',
@@ -907,6 +906,22 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
   'notifications.markAllRead': 'تعليم الكل كمقروء',
   'notifications.unread': 'غير مقروء',
   'common.close': 'إغلاق',
+  'common.cancel': 'إلغاء',
+  'reader.signOutConfirm.title': 'تسجيل الخروج؟',
+  'reader.signOutConfirm.description':
+    'سيؤدي تسجيل الخروج إلى مسح جميع البيانات المخزنة على هذا الجهاز، بما في ذلك التعليقات التوضيحية المشفرة والكتب دون اتصال. لا يمكن التراجع عن هذا الإجراء.',
+  'reader.bookmarks.confirmDeleteTitle': 'حذف العلامة المرجعية؟',
+  'reader.bookmarks.confirmDeleteDescription':
+    'سيؤدي هذا إلى إزالة العلامة المرجعية من هذا الجهاز ومن حسابك.',
+  'reader.bookmarks.confirmDelete': 'حذف',
+  'reader.bookmarks.deleteFailed':
+    'تعذر حذف العلامة المرجعية. تمت استعادتها — يرجى المحاولة مرة أخرى.',
+  'comment.error.resolveFailed': 'تعذر تحديث حالة التعليق. يرجى المحاولة مرة أخرى.',
+  'comment.error.replyFailed': 'تعذر نشر ردك. تم حفظ النص — يرجى المحاولة مرة أخرى.',
+  'comment.error.editFailed': 'تعذر حفظ تعديلك. تم حفظ النص — يرجى المحاولة مرة أخرى.',
+  'comment.error.deleteFailed': 'تعذر حذف التعليق. يرجى المحاولة مرة أخرى.',
+  'highlight.error.editFailed': 'تعذر حفظ الملاحظة. تم حفظ النص — يرجى المحاولة مرة أخرى.',
+  'highlight.error.deleteFailed': 'تعذر حذف التمييز. يرجى المحاولة مرة أخرى.',
   'search.serverResults': 'نتائج البحث النصي الكامل',
   'search.serverResultsDescription': 'يبحث في جميع فصول هذا الكتاب',
   'search.notIndexed': 'لم يتم فهرسة محتوى الكتاب بعد للبحث النصي الكامل',
@@ -1119,7 +1134,7 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
     many: 'يُوصى بمراجعة {count} تحذيراً قبل النشر.',
     other: 'يُوصى بمراجعة {count} تحذير قبل النشر.',
   },
-  'reader.import.tab': 'استيراد Markdown',
+  'reader.import.tab': 'استيراد',
   'reader.import.description':
     'استعد الملاحظات من تصدير Markdown. راجع المعاينة ثم أكّد: لا يُكتب أي شيء قبل التأكيد.',
   'reader.import.chooseFile': 'اختر ملف Markdown',
@@ -1154,4 +1169,11 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
     'يستخدم هذا التصدير إصدارًا أحدث من التنسيق. حدِّث التطبيق لاستيراده.',
   'reader.import.sessionRequired': 'يلزم جلسة قراءة نشطة لاستيراد الملاحظات.',
   'reader.import.readError': 'تعذّرت قراءة الملف. تحقق من الملف وحاول مرة أخرى.',
+  'reader.import.jsonDescription':
+    'استعد التمييزات والملاحظات والعلامات المرجعية من ملف نسخة JSON احتياطية.',
+  'reader.import.jsonChooseFile': 'اختر ملف نسخة JSON احتياطية',
+  'reader.import.jsonOnlineRequired': 'يتطلب استيراد نسخة JSON احتياطية اتصالًا بالإنترنت.',
+  'reader.import.jsonInvalidFormat':
+    'هذا الملف ليس نسخة احتياطية صالحة للتعليقات. اختر نسخة JSON احتياطية صدّرتها من هذا التطبيق.',
+  'reader.import.jsonError': 'تعذر الاستيراد. تحقق من الملف وحاول مرة أخرى.',
 };

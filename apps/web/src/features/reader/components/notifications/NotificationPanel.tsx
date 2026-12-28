@@ -1,6 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { createTraceId } from '@do-epub-studio/shared';
+import { useFocusTrap } from '@do-epub-studio/ui';
 import { useReducedMotion } from '../../../../hooks/useReducedMotion';
+import { useKeyboardShortcut } from '../../../../hooks/useKeyboardShortcut';
 import { formatDate } from '../../../../lib/i18n-format';
 import { apiRequest } from '../../../../lib/api';
 import { logClientEvent } from '../../../../lib/client-logger';
@@ -48,6 +50,7 @@ function parseNotificationList(
 }
 
 interface NotificationPanelProps {
+  isOpen: boolean;
   onNavigateToComment: (bookId: string, commentId: string) => void;
   t: (key: string) => string;
   onClose: () => void;
@@ -55,6 +58,7 @@ interface NotificationPanelProps {
 }
 
 export function NotificationPanel({
+  isOpen,
   onNavigateToComment,
   t,
   onClose,
@@ -66,8 +70,25 @@ export function NotificationPanel({
   const prefersReduced = useReducedMotion();
   const storeToken = useAuthStore((state) => state.sessionToken);
   const sessionToken = propToken !== undefined ? propToken : storeToken;
+  const panelRef = useRef<HTMLElement>(null);
+  useFocusTrap(isOpen, panelRef);
+
+  // F1: focus returns to the toolbar bell that opened the panel. The focus
+  // trap also restores the previously focused element on its own; the explicit
+  // trigger focus covers browsers that do not focus a button on mouse click.
+  const closeAndRestoreFocus = useCallback(() => {
+    onClose();
+    requestAnimationFrame(() => {
+      document.getElementById('reader-notifications-trigger')?.focus();
+    });
+  }, [onClose]);
+
+  useKeyboardShortcut('Escape', closeAndRestoreFocus, { enabled: isOpen });
 
   useEffect(() => {
+    // F1: do not fetch while the panel is closed — the panel is mounted
+    // conditionally by the reader page, and a closed panel must stay inert.
+    if (!isOpen) return;
     let mounted = true;
     const load = async () => {
       if (!sessionToken) {
@@ -103,7 +124,7 @@ export function NotificationPanel({
     return () => {
       mounted = false;
     };
-  }, [sessionToken]);
+  }, [sessionToken, isOpen]);
 
   const handleMarkAsRead = useCallback(
     async (id: string) => {
@@ -159,14 +180,18 @@ export function NotificationPanel({
 
   const unreadCount = notifications.filter((n) => !n.readAt).length;
 
+  if (!isOpen) return null;
+
   return (
-    <div
-      className="notification-panel bg-background border border-foreground/10 rounded-lg shadow-lg max-w-sm w-full"
+    <aside
+      ref={panelRef}
       role="dialog"
-      aria-label={t('notifications.title')}
+      aria-modal="true"
+      aria-labelledby="notifications-panel-title"
+      className="fixed top-16 end-4 z-50 w-80 max-w-[calc(100vw-2rem)] bg-background border border-border rounded-lg shadow-xl flex flex-col"
     >
-      <div className="flex items-center justify-between p-3 border-b border-foreground/10">
-        <h2 className="text-sm font-semibold text-foreground">
+      <div className="flex items-center justify-between p-3 border-b border-border">
+        <h2 id="notifications-panel-title" className="text-sm font-semibold text-foreground">
           {t('notifications.title')} ({total})
         </h2>
         <div className="flex gap-2">
@@ -181,7 +206,7 @@ export function NotificationPanel({
           )}
           <button
             type="button"
-            onClick={onClose}
+            onClick={closeAndRestoreFocus}
             className="text-foreground/60 hover:text-foreground touch-target"
             aria-label={t('common.close')}
           >
@@ -229,6 +254,6 @@ export function NotificationPanel({
           ))
         )}
       </div>
-    </div>
+    </aside>
   );
 }

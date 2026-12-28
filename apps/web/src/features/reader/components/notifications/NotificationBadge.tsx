@@ -8,9 +8,15 @@ interface NotificationBadgeProps {
   t: (key: string) => string;
   onClick: () => void;
   token?: string | null;
+  isExpanded?: boolean;
 }
 
-export function NotificationBadge({ t, onClick, token: propToken }: NotificationBadgeProps) {
+export function NotificationBadge({
+  t,
+  onClick,
+  token: propToken,
+  isExpanded = false,
+}: NotificationBadgeProps) {
   const [count, setCount] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const storeToken = useAuthStore((state) => state.sessionToken);
@@ -73,9 +79,12 @@ export function NotificationBadge({ t, onClick, token: propToken }: Notification
   return (
     <button
       type="button"
+      id="reader-notifications-trigger"
       onClick={onClick}
       className="relative touch-target"
       aria-label={t('notifications.title')}
+      aria-haspopup="dialog"
+      aria-expanded={isExpanded}
       data-loaded={loaded ? 'true' : 'false'}
     >
       {/* Bell icon */}
