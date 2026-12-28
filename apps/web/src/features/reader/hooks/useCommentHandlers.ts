@@ -224,6 +224,9 @@ export function useCommentHandlers(): CommentHandlersReturn {
           event: 'annotation.resolve-comment.failed',
           error: { name: (err as Error).name, message: (err as Error).message },
         });
+        // F7: propagate so the panel can surface a localized error instead of
+        // failing silently.
+        throw err;
       }
     },
     [sessionToken, bookId, comments, updateCommentInStore],
@@ -288,6 +291,7 @@ export function useCommentHandlers(): CommentHandlersReturn {
           event: 'annotation.edit-comment.failed',
           error: { name: (err as Error).name, message: (err as Error).message },
         });
+        throw err;
       }
     },
     [sessionToken, updateCommentInStore],
@@ -306,6 +310,7 @@ export function useCommentHandlers(): CommentHandlersReturn {
           event: 'annotation.delete-comment.failed',
           error: { name: (err as Error).name, message: (err as Error).message },
         });
+        throw err;
       }
     },
     [sessionToken, updateCommentInStore],

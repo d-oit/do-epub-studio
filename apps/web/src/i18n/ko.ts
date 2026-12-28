@@ -883,6 +883,24 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'notifications.markAllRead': '모두 읽음으로 표시',
   'notifications.unread': '읽지 않음',
   'common.close': '닫기',
+  'common.cancel': '취소',
+  'reader.signOutConfirm.title': '로그아웃하시겠습니까?',
+  'reader.signOutConfirm.description':
+    '로그아웃하면 이 기기에 저장된 모든 데이터(암호화된 주석 및 오프라인 책 포함)가 삭제됩니다. 이 작업은 되돌릴 수 없습니다.',
+  'reader.bookmarks.confirmDeleteTitle': '북마크를 삭제하시겠습니까?',
+  'reader.bookmarks.confirmDeleteDescription': '북마크가 이 기기와 계정에서 삭제됩니다.',
+  'reader.bookmarks.confirmDelete': '삭제',
+  'reader.bookmarks.deleteFailed':
+    '북마크를 삭제하지 못했습니다. 복원되었습니다 — 다시 시도해 주세요.',
+  'comment.error.resolveFailed': '댓글 상태를 업데이트하지 못했습니다. 다시 시도해 주세요.',
+  'comment.error.replyFailed':
+    '답글을 게시하지 못했습니다. 입력한 텍스트가 보존되었습니다 — 다시 시도해 주세요.',
+  'comment.error.editFailed':
+    '수정 사항을 저장하지 못했습니다. 입력한 텍스트가 보존되었습니다 — 다시 시도해 주세요.',
+  'comment.error.deleteFailed': '댓글을 삭제하지 못했습니다. 다시 시도해 주세요.',
+  'highlight.error.editFailed':
+    '노트를 저장하지 못했습니다. 입력한 텍스트가 보존되었습니다 — 다시 시도해 주세요.',
+  'highlight.error.deleteFailed': '하이라이트를 삭제하지 못했습니다. 다시 시도해 주세요.',
   'search.serverResults': '전체 텍스트 검색 결과',
   'search.serverResultsDescription': '이 도서의 모든 챕터를 검색합니다',
   'search.notIndexed': '도서 내용이 전체 텍스트 검색에 아직 인덱싱되지 않았습니다',

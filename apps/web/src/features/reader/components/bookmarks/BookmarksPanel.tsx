@@ -1,7 +1,7 @@
-import { useRef } from 'react';
+import { useRef, useState, useCallback } from 'react';
 import { useKeyboardShortcut } from '../../../../hooks/useKeyboardShortcut';
 import { useFocusTrap } from '@do-epub-studio/ui';
-import { IconButton, Tooltip } from '../../../../components/ui';
+import { IconButton, Tooltip, ConfirmDialog } from '../../../../components/ui';
 import { useTranslation } from '../../../../hooks/useTranslation';
 import { formatDate } from '../../../../lib/i18n-format';
 import type { Bookmark } from '../../../../stores';
@@ -11,7 +11,7 @@ interface BookmarksPanelProps {
   bookmarks: Bookmark[];
   onClose: () => void;
   onAddBookmark: () => void;
-  onDeleteBookmark: (id: string) => void;
+  onDeleteBookmark: (id: string) => Promise<void>;
   onNavigate: (bookmark: Bookmark) => void;
 }
 
@@ -27,7 +27,27 @@ export function BookmarksPanel({
   const panelRef = useRef<HTMLElement>(null);
   useFocusTrap(isOpen, panelRef);
 
-  useKeyboardShortcut('Escape', onClose, { enabled: isOpen });
+  // F3: deletion is confirmed first, and a failed server delete surfaces an
+  // error (the handler restores the bookmark). Escape closes the panel only
+  // when the confirmation dialog is not open — the dialog handles it itself.
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  useKeyboardShortcut('Escape', onClose, { enabled: isOpen && pendingDeleteId === null });
+
+  const handleConfirmDelete = useCallback(() => {
+    const id = pendingDeleteId;
+    setPendingDeleteId(null);
+    if (!id) return;
+    setDeleteError(null);
+    void (async () => {
+      try {
+        await onDeleteBookmark(id);
+      } catch {
+        setDeleteError(t('reader.bookmarks.deleteFailed'));
+      }
+    })();
+  }, [pendingDeleteId, onDeleteBookmark, t]);
 
   if (!isOpen) return null;
 
@@ -70,6 +90,11 @@ export function BookmarksPanel({
         </div>
       </div>
       <div className="flex-1 overflow-y-auto p-4">
+        {deleteError && (
+          <div role="alert" className="mb-3 text-xs text-accent-error">
+            {deleteError}
+          </div>
+        )}
         {bookmarks.length === 0 ? (
           <p className="text-sm text-foreground-muted text-center py-8">
             {t('reader.bookmarks.empty')}
@@ -98,7 +123,7 @@ export function BookmarksPanel({
                   <Tooltip content={t('a11y.delete_bookmark')}>
                     <IconButton
                       onClick={() => {
-                        onDeleteBookmark(bookmark.id);
+                        setPendingDeleteId(bookmark.id);
                       }}
                       variant="ghost"
                       className="text-foreground-muted hover:text-accent-error transition-colors"
@@ -125,6 +150,16 @@ export function BookmarksPanel({
           </ul>
         )}
       </div>
+      <ConfirmDialog
+        isOpen={pendingDeleteId !== null}
+        title={t('reader.bookmarks.confirmDeleteTitle')}
+        description={t('reader.bookmarks.confirmDeleteDescription')}
+        confirmLabel={t('reader.bookmarks.confirmDelete')}
+        cancelLabel={t('common.cancel')}
+        variant="danger"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setPendingDeleteId(null)}
+      />
     </aside>
   );
 }

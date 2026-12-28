@@ -902,6 +902,25 @@ export const it: Record<TranslationKeys, TranslationValue> = {
   'notifications.markAllRead': 'Segna tutte come lette',
   'notifications.unread': 'non letto',
   'common.close': 'Chiudi',
+  'common.cancel': 'Annulla',
+  'reader.signOutConfirm.title': 'Uscire?',
+  'reader.signOutConfirm.description':
+    "Uscendo vengono cancellati tutti i dati salvati su questo dispositivo, incluse le annotazioni crittografate e i libri offline. L'operazione non può essere annullata.",
+  'reader.bookmarks.confirmDeleteTitle': 'Eliminare il segnalibro?',
+  'reader.bookmarks.confirmDeleteDescription':
+    'Il segnalibro verrà rimosso da questo dispositivo e dal tuo account.',
+  'reader.bookmarks.confirmDelete': 'Elimina',
+  'reader.bookmarks.deleteFailed':
+    'Impossibile eliminare il segnalibro. È stato ripristinato — riprova.',
+  'comment.error.resolveFailed': 'Impossibile aggiornare lo stato del commento. Riprova.',
+  'comment.error.replyFailed':
+    'Impossibile pubblicare la risposta. Il testo è stato conservato — riprova.',
+  'comment.error.editFailed':
+    'Impossibile salvare la modifica. Il testo è stato conservato — riprova.',
+  'comment.error.deleteFailed': 'Impossibile eliminare il commento. Riprova.',
+  'highlight.error.editFailed':
+    'Impossibile salvare la nota. Il testo è stato conservato — riprova.',
+  'highlight.error.deleteFailed': "Impossibile eliminare l'evidenziazione. Riprova.",
   'search.serverResults': 'Risultati di ricerca full-text',
   'search.serverResultsDescription': 'Cerca in tutti i capitoli di questo libro',
   'search.notIndexed': 'Il contenuto del libro non è ancora indicizzato per la ricerca full-text',

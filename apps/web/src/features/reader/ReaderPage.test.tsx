@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, act, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, act, fireEvent, waitFor, within } from '@testing-library/react';
 import { ReaderPage } from './ReaderPage';
 import { App } from '../../App';
 import { BrowserRouter, MemoryRouter } from 'react-router-dom';
@@ -86,6 +86,16 @@ vi.mock('../../lib/offline', () => ({
 vi.mock('../../lib/offline/permissions', () => ({
   setupZombieDetection: vi.fn(() => vi.fn()),
 }));
+
+// F4: spy on the device-data purge so the sign-out confirmation flow can
+// assert "cancel → no purge" vs "confirm → purge + logout".
+const offlineDbMock = vi.hoisted(() => ({
+  clearAllEncryptedData: vi.fn(() => Promise.resolve()),
+}));
+vi.mock('../../lib/offline/db', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return { ...actual, clearAllEncryptedData: offlineDbMock.clearAllEncryptedData };
+});
 
 describe('ReaderPage Panels', () => {
   // The reader's bootstrap is a promise chain, not one microtask. Draining it
@@ -315,6 +325,68 @@ describe('ReaderPage Panels', () => {
     expect(storeState.bookmarks).toHaveLength(1);
     expect(storeState.bookmarks[0]?.id).toBe('b-1');
     expect(storeState.bookmarks[0]?.label).toBe('Chapter 1');
+  });
+
+  describe('sign-out confirmation (F4)', () => {
+    async function openSignOutDialog() {
+      await renderReaderPage();
+      await clickAndSettle(screen.getByLabelText('More options'));
+      await clickAndSettle(screen.getByRole('menuitem', { name: 'Sign Out' }));
+      expect(await screen.findByText('Sign out?')).toBeInTheDocument();
+    }
+
+    it('cancel closes the dialog without purging device data or logging out', async () => {
+      await openSignOutDialog();
+      await clickAndSettle(screen.getByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() => expect(screen.queryByText('Sign out?')).not.toBeInTheDocument());
+      expect(offlineDbMock.clearAllEncryptedData).not.toHaveBeenCalled();
+      const { apiRequest } = await import('../../lib/api');
+      expect(vi.mocked(apiRequest).mock.calls.some(([url]) => String(url).includes('logout'))).toBe(
+        false,
+      );
+      expect(useAuthStore.getState().isAuthenticated).toBe(true);
+    });
+
+    it('primary-row Sign Out button opens the same confirmation dialog (F4)', async () => {
+      await renderReaderPage();
+      // Wide-toolbar entry point: the ghost button in the primary action row
+      // (menu closed, so this is the only Sign Out button rendered).
+      await clickAndSettle(screen.getByRole('button', { name: 'Sign Out' }));
+      expect(await screen.findByText('Sign out?')).toBeInTheDocument();
+
+      // Cancel from this entry point also purges nothing.
+      await clickAndSettle(screen.getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(screen.queryByText('Sign out?')).not.toBeInTheDocument());
+      expect(offlineDbMock.clearAllEncryptedData).not.toHaveBeenCalled();
+      const { apiRequest } = await import('../../lib/api');
+      expect(vi.mocked(apiRequest).mock.calls.some(([url]) => String(url).includes('logout'))).toBe(
+        false,
+      );
+    });
+
+    it('confirm proceeds with logout and the device-data purge', async () => {
+      await openSignOutDialog();
+      // The primary-row ghost button shares the "Sign Out" name with the
+      // dialog's confirm button now that both entry points exist — scope the
+      // query to the dialog.
+      const dialog = await screen.findByRole('dialog');
+      await clickAndSettle(within(dialog).getByRole('button', { name: 'Sign Out' }));
+
+      // Flush the logout promise chain (server logout → purge → navigate)
+      // inside act so late store updates do not trip the React warning guard.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      const { apiRequest } = await import('../../lib/api');
+      await waitFor(() => {
+        expect(
+          vi.mocked(apiRequest).mock.calls.some(([url]) => String(url).includes('logout')),
+        ).toBe(true);
+      });
+      expect(offlineDbMock.clearAllEncryptedData).toHaveBeenCalled();
+    });
   });
 });
 

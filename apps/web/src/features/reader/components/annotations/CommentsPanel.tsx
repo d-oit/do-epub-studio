@@ -22,12 +22,12 @@ interface CommentsPanelProps {
   onWithdrawFeedback?: (id: string) => void;
   onRetryFeedback?: (draftItemId: string) => void;
   onReplyFeedback?: (id: string, text: string) => void;
-  onResolveComment: (commentId: string) => void;
-  onReplyToComment: (commentId: string, text: string) => void;
-  onEditComment: (commentId: string, text: string) => void;
-  onDeleteComment: (commentId: string) => void;
-  onEditHighlight: (highlightId: string, note: string) => void;
-  onDeleteHighlight: (highlightId: string) => void;
+  onResolveComment: (commentId: string) => Promise<void>;
+  onReplyToComment: (commentId: string, text: string) => Promise<void>;
+  onEditComment: (commentId: string, text: string) => Promise<void>;
+  onDeleteComment: (commentId: string) => Promise<void>;
+  onEditHighlight: (highlightId: string, note: string) => Promise<void>;
+  onDeleteHighlight: (highlightId: string) => Promise<void>;
   onNavigateToAnnotation: (chapterRef: string, cfiRange?: string) => void;
   currentChapter: string | null;
   locale: SupportedLocale;
@@ -75,35 +75,100 @@ export function CommentsPanel({
   const [highlightNote, setHighlightNote] = useState('');
 
   const [filterUnanchored, setFilterUnanchored] = useState(false);
+  // F7: mutation failures surface here (inline alert, same pattern as
+  // CommentInput) and editors stay open with the user's text intact.
+  const [mutationError, setMutationError] = useState<string | null>(null);
+
   const handleReply = useCallback(
     (commentId: string) => {
-      if (replyText.trim()) {
-        onReplyToComment(commentId, replyText);
-        setReplyText('');
-        setReplyingTo(null);
-      }
+      if (!replyText.trim()) return;
+      setMutationError(null);
+      void (async () => {
+        try {
+          await onReplyToComment(commentId, replyText);
+          setReplyText('');
+          setReplyingTo(null);
+        } catch {
+          setMutationError(t('comment.error.replyFailed'));
+        }
+      })();
     },
-    [replyText, onReplyToComment],
+    [replyText, onReplyToComment, t],
   );
 
   const handleEdit = useCallback(
     (commentId: string) => {
-      if (editText.trim()) {
-        onEditComment(commentId, editText);
-        setEditText('');
-        setEditingComment(null);
-      }
+      if (!editText.trim()) return;
+      setMutationError(null);
+      void (async () => {
+        try {
+          await onEditComment(commentId, editText);
+          setEditText('');
+          setEditingComment(null);
+        } catch {
+          setMutationError(t('comment.error.editFailed'));
+        }
+      })();
     },
-    [editText, onEditComment],
+    [editText, onEditComment, t],
   );
 
   const handleEditHighlight = useCallback(
     (highlightId: string) => {
-      onEditHighlight(highlightId, highlightNote);
-      setHighlightNote('');
-      setEditingHighlight(null);
+      setMutationError(null);
+      void (async () => {
+        try {
+          await onEditHighlight(highlightId, highlightNote);
+          setHighlightNote('');
+          setEditingHighlight(null);
+        } catch {
+          setMutationError(t('highlight.error.editFailed'));
+        }
+      })();
     },
-    [highlightNote, onEditHighlight],
+    [highlightNote, onEditHighlight, t],
+  );
+
+  const handleResolveComment = useCallback(
+    (commentId: string) => {
+      setMutationError(null);
+      void (async () => {
+        try {
+          await onResolveComment(commentId);
+        } catch {
+          setMutationError(t('comment.error.resolveFailed'));
+        }
+      })();
+    },
+    [onResolveComment, t],
+  );
+
+  const handleDeleteComment = useCallback(
+    (commentId: string) => {
+      setMutationError(null);
+      void (async () => {
+        try {
+          await onDeleteComment(commentId);
+        } catch {
+          setMutationError(t('comment.error.deleteFailed'));
+        }
+      })();
+    },
+    [onDeleteComment, t],
+  );
+
+  const handleDeleteHighlight = useCallback(
+    (highlightId: string) => {
+      setMutationError(null);
+      void (async () => {
+        try {
+          await onDeleteHighlight(highlightId);
+        } catch {
+          setMutationError(t('highlight.error.deleteFailed'));
+        }
+      })();
+    },
+    [onDeleteHighlight, t],
   );
 
   const openComments = useMemo(() => comments.filter((c) => c.status === 'open'), [comments]);
@@ -132,8 +197,8 @@ export function CommentsPanel({
         setEditingComment={setEditingComment}
         setEditText={setEditText}
         handleEdit={handleEdit}
-        onResolve={onResolveComment}
-        onDelete={onDeleteComment}
+        onResolve={handleResolveComment}
+        onDelete={handleDeleteComment}
         onNavigate={() => {
           onNavigateToAnnotation(comment.chapterRef || '', comment.cfiRange || undefined);
         }}
@@ -148,8 +213,8 @@ export function CommentsPanel({
       editText,
       handleReply,
       handleEdit,
-      onResolveComment,
-      onDeleteComment,
+      handleResolveComment,
+      handleDeleteComment,
       onNavigateToAnnotation,
       t,
     ],
@@ -165,7 +230,7 @@ export function CommentsPanel({
         setEditingHighlight={setEditingHighlight}
         setHighlightNote={setHighlightNote}
         onEdit={handleEditHighlight}
-        onDelete={onDeleteHighlight}
+        onDelete={handleDeleteHighlight}
         onNavigate={() => {
           onNavigateToAnnotation(highlight.chapterRef || '', highlight.cfiRange || undefined);
         }}
@@ -176,7 +241,7 @@ export function CommentsPanel({
       editingHighlight,
       highlightNote,
       handleEditHighlight,
-      onDeleteHighlight,
+      handleDeleteHighlight,
       onNavigateToAnnotation,
     ],
   );
@@ -357,6 +422,12 @@ export function CommentsPanel({
           </svg>
         </IconButton>
       </div>
+
+      {mutationError && (
+        <div role="alert" className="mx-4 mt-3 text-xs text-accent-error">
+          {mutationError}
+        </div>
+      )}
 
       <Tabs
         items={tabItems}

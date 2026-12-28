@@ -897,6 +897,26 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'notifications.markAllRead': 'すべて既読にする',
   'notifications.unread': '未読',
   'common.close': '閉じる',
+  'common.cancel': 'キャンセル',
+  'reader.signOutConfirm.title': 'ログアウトしますか？',
+  'reader.signOutConfirm.description':
+    'ログアウトすると、このデバイスに保存されているすべてのデータ（暗号化された注釈やオフライン書籍を含む）が消去されます。この操作は元に戻せません。',
+  'reader.bookmarks.confirmDeleteTitle': 'ブックマークを削除しますか？',
+  'reader.bookmarks.confirmDeleteDescription':
+    'このブックマークはこのデバイスとアカウントから削除されます。',
+  'reader.bookmarks.confirmDelete': '削除',
+  'reader.bookmarks.deleteFailed':
+    'ブックマークを削除できませんでした。復元されました — もう一度お試しください。',
+  'comment.error.resolveFailed':
+    'コメントのステータスを更新できませんでした。もう一度お試しください。',
+  'comment.error.replyFailed':
+    '返信を投稿できませんでした。入力したテキストは保持されています — もう一度お試しください。',
+  'comment.error.editFailed':
+    '編集を保存できませんでした。入力したテキストは保持されています — もう一度お試しください。',
+  'comment.error.deleteFailed': 'コメントを削除できませんでした。もう一度お試しください。',
+  'highlight.error.editFailed':
+    'ノートを保存できませんでした。入力したテキストは保持されています — もう一度お試しください。',
+  'highlight.error.deleteFailed': 'ハイライトを削除できませんでした。もう一度お試しください。',
   'search.serverResults': '全文検索結果',
   'search.serverResultsDescription': 'この書籍のすべての章を検索します',
   'search.notIndexed': '書籍コンテンツはまだ全文検索用にインデックスされていません',

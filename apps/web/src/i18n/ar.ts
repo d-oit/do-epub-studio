@@ -907,6 +907,22 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
   'notifications.markAllRead': 'تعليم الكل كمقروء',
   'notifications.unread': 'غير مقروء',
   'common.close': 'إغلاق',
+  'common.cancel': 'إلغاء',
+  'reader.signOutConfirm.title': 'تسجيل الخروج؟',
+  'reader.signOutConfirm.description':
+    'سيؤدي تسجيل الخروج إلى مسح جميع البيانات المخزنة على هذا الجهاز، بما في ذلك التعليقات التوضيحية المشفرة والكتب دون اتصال. لا يمكن التراجع عن هذا الإجراء.',
+  'reader.bookmarks.confirmDeleteTitle': 'حذف العلامة المرجعية؟',
+  'reader.bookmarks.confirmDeleteDescription':
+    'سيؤدي هذا إلى إزالة العلامة المرجعية من هذا الجهاز ومن حسابك.',
+  'reader.bookmarks.confirmDelete': 'حذف',
+  'reader.bookmarks.deleteFailed':
+    'تعذر حذف العلامة المرجعية. تمت استعادتها — يرجى المحاولة مرة أخرى.',
+  'comment.error.resolveFailed': 'تعذر تحديث حالة التعليق. يرجى المحاولة مرة أخرى.',
+  'comment.error.replyFailed': 'تعذر نشر ردك. تم حفظ النص — يرجى المحاولة مرة أخرى.',
+  'comment.error.editFailed': 'تعذر حفظ تعديلك. تم حفظ النص — يرجى المحاولة مرة أخرى.',
+  'comment.error.deleteFailed': 'تعذر حذف التعليق. يرجى المحاولة مرة أخرى.',
+  'highlight.error.editFailed': 'تعذر حفظ الملاحظة. تم حفظ النص — يرجى المحاولة مرة أخرى.',
+  'highlight.error.deleteFailed': 'تعذر حذف التمييز. يرجى المحاولة مرة أخرى.',
   'search.serverResults': 'نتائج البحث النصي الكامل',
   'search.serverResultsDescription': 'يبحث في جميع فصول هذا الكتاب',
   'search.notIndexed': 'لم يتم فهرسة محتوى الكتاب بعد للبحث النصي الكامل',

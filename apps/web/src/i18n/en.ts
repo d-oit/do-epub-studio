@@ -1040,6 +1040,25 @@ export const en = {
   'notifications.markAllRead': 'Mark all read',
   'notifications.unread': 'unread',
   'common.close': 'Close',
+  'common.cancel': 'Cancel',
+  'reader.signOutConfirm.title': 'Sign out?',
+  'reader.signOutConfirm.description':
+    'Signing out erases all data stored on this device, including encrypted annotations and offline books. This cannot be undone.',
+  'reader.bookmarks.confirmDeleteTitle': 'Delete bookmark?',
+  'reader.bookmarks.confirmDeleteDescription':
+    'This removes the bookmark from this device and your account.',
+  'reader.bookmarks.confirmDelete': 'Delete',
+  'reader.bookmarks.deleteFailed':
+    'Could not delete the bookmark. It has been restored — please try again.',
+  'comment.error.resolveFailed': 'Could not update the comment status. Please try again.',
+  'comment.error.replyFailed':
+    'Could not post your reply. Your text is preserved — please try again.',
+  'comment.error.editFailed':
+    'Could not save your edit. Your text is preserved — please try again.',
+  'comment.error.deleteFailed': 'Could not delete the comment. Please try again.',
+  'highlight.error.editFailed':
+    'Could not save the note. Your text is preserved — please try again.',
+  'highlight.error.deleteFailed': 'Could not delete the highlight. Please try again.',
   'search.serverResults': 'Full-text search results',
   'search.serverResultsDescription': 'Searches across all chapters in this book',
   'search.notIndexed': 'Book content not yet indexed for full-text search',

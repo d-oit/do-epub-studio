@@ -898,6 +898,25 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   'notifications.markAllRead': 'Alles als gelezen markeren',
   'notifications.unread': 'ongelezen',
   'common.close': 'Sluiten',
+  'common.cancel': 'Annuleren',
+  'reader.signOutConfirm.title': 'Afmelden?',
+  'reader.signOutConfirm.description':
+    'Bij afmelden worden alle gegevens op dit apparaat gewist, inclusief versleutelde annotaties en offline boeken. Dit kan niet ongedaan worden gemaakt.',
+  'reader.bookmarks.confirmDeleteTitle': 'Bladwijzer verwijderen?',
+  'reader.bookmarks.confirmDeleteDescription':
+    'Hiermee wordt de bladwijzer van dit apparaat en uit je account verwijderd.',
+  'reader.bookmarks.confirmDelete': 'Verwijderen',
+  'reader.bookmarks.deleteFailed':
+    'Kan bladwijzer niet verwijderen. Deze is hersteld — probeer het opnieuw.',
+  'comment.error.resolveFailed': 'Kan reactiestatus niet bijwerken. Probeer het opnieuw.',
+  'comment.error.replyFailed':
+    'Kan je reactie niet plaatsen. Je tekst is bewaard — probeer het opnieuw.',
+  'comment.error.editFailed':
+    'Kan je bewerking niet opslaan. Je tekst is bewaard — probeer het opnieuw.',
+  'comment.error.deleteFailed': 'Kan reactie niet verwijderen. Probeer het opnieuw.',
+  'highlight.error.editFailed':
+    'Kan notitie niet opslaan. Je tekst is bewaard — probeer het opnieuw.',
+  'highlight.error.deleteFailed': 'Kan markering niet verwijderen. Probeer het opnieuw.',
   'search.serverResults': 'Volledige tekst zoekresultaten',
   'search.serverResultsDescription': 'Doorzoekt alle hoofdstukken in dit boek',
   'search.notIndexed': 'Boekinhalt is nog niet geïndexeerd voor volledige tekst zoeken',

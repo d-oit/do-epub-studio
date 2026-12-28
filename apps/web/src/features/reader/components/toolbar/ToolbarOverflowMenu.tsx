@@ -365,6 +365,7 @@ export function OverflowMenu({
             <OverflowMenuItem
               variant="danger"
               label={t('reader.signOut')}
+              ariaHasPopup="dialog"
               icon={
                 <svg
                   className="w-4 h-4"

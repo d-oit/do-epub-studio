@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CommentsPanel } from './CommentsPanel';
 import type { Comment, Highlight } from '../../../../stores';
@@ -294,7 +294,7 @@ describe('CommentsPanel', () => {
       expect(mockOnClose).not.toHaveBeenCalled();
     });
 
-    it('replies to a comment', () => {
+    it('replies to a comment', async () => {
       render(<CommentsPanel {...defaultProps} />);
       const commentEl = screen
         .getByText('First comment')
@@ -310,12 +310,17 @@ describe('CommentsPanel', () => {
       const cancelBtn = screen.getByText('annotation.cancel');
       const replyForm = cancelBtn.parentElement as HTMLElement;
       const formSubmitBtn = replyForm.querySelector('button:first-child') as HTMLElement;
-      fireEvent.click(formSubmitBtn);
+      // The reply handler is awaited; flush the microtask inside act so the
+      // editor-close state updates do not trip the React warning guard.
+      await act(async () => {
+        fireEvent.click(formSubmitBtn);
+        await Promise.resolve();
+      });
 
       expect(mockOnReplyToComment).toHaveBeenCalledWith('comment-1', 'My reply text');
     });
 
-    it('edits a comment', () => {
+    it('edits a comment', async () => {
       render(<CommentsPanel {...defaultProps} />);
       const commentEl = screen
         .getByText('First comment')
@@ -328,7 +333,10 @@ describe('CommentsPanel', () => {
       fireEvent.change(textarea, { target: { value: 'Updated comment' } });
 
       const saveBtn = screen.getByText('annotation.save');
-      fireEvent.click(saveBtn);
+      await act(async () => {
+        fireEvent.click(saveBtn);
+        await Promise.resolve();
+      });
 
       expect(mockOnEditComment).toHaveBeenCalledWith('comment-1', 'Updated comment');
     });
@@ -386,6 +394,115 @@ describe('CommentsPanel', () => {
       expect(screen.getByText('Comment on deleted text')).toBeInTheDocument();
       expect(screen.getByText(/Preserved quote from previous revision/i)).toBeInTheDocument();
       expect(screen.getByText('comment.unanchoredBadge')).toBeInTheDocument();
+    });
+  });
+
+  describe('mutation failures (F7)', () => {
+    // mockRejectedValue persists across tests under clearAllMocks; reset the
+    // implementations after each failure test so later tests see defaults.
+    afterEach(() => {
+      mockOnResolveComment.mockReset();
+      mockOnReplyToComment.mockReset();
+      mockOnEditComment.mockReset();
+      mockOnDeleteComment.mockReset();
+      mockOnEditHighlight.mockReset();
+      mockOnDeleteHighlight.mockReset();
+    });
+
+    function openFirstCommentActions() {
+      const commentEl = screen
+        .getByText('First comment')
+        .closest('div[class*="rounded-lg"]') as HTMLElement;
+      fireEvent.mouseEnter(commentEl);
+    }
+
+    it('keeps the edit editor open with the text intact and shows an alert when saving fails', async () => {
+      mockOnEditComment.mockRejectedValue(new Error('network'));
+      render(<CommentsPanel {...defaultProps} />);
+      openFirstCommentActions();
+
+      fireEvent.click(screen.getByText('comment.edit'));
+      fireEvent.change(screen.getByDisplayValue('First comment'), {
+        target: { value: 'Updated comment' },
+      });
+      fireEvent.click(screen.getByText('annotation.save'));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('comment.error.editFailed');
+      // Editor stays open with the user's text intact.
+      expect(screen.getByDisplayValue('Updated comment')).toBeInTheDocument();
+      expect(screen.getByText('annotation.save')).toBeInTheDocument();
+    });
+
+    it('keeps the reply editor open with the text intact and shows an alert when replying fails', async () => {
+      mockOnReplyToComment.mockRejectedValue(new Error('network'));
+      render(<CommentsPanel {...defaultProps} />);
+      openFirstCommentActions();
+
+      fireEvent.click(defined(screen.getAllByText('comment.reply')[0]));
+      fireEvent.change(screen.getByPlaceholderText('comment.reply'), {
+        target: { value: 'My reply text' },
+      });
+      const cancelBtn = screen.getByText('annotation.cancel');
+      const replyForm = cancelBtn.parentElement as HTMLElement;
+      fireEvent.click(replyForm.querySelector('button:first-child') as HTMLElement);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('comment.error.replyFailed');
+      expect(screen.getByPlaceholderText('comment.reply')).toHaveValue('My reply text');
+    });
+
+    it('shows an alert when resolving a comment fails', async () => {
+      mockOnResolveComment.mockRejectedValue(new Error('network'));
+      render(<CommentsPanel {...defaultProps} />);
+      openFirstCommentActions();
+
+      fireEvent.click(screen.getByText('comment.resolve'));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('comment.error.resolveFailed');
+    });
+
+    it('shows an alert when deleting a comment fails', async () => {
+      mockOnDeleteComment.mockRejectedValue(new Error('network'));
+      render(<CommentsPanel {...defaultProps} />);
+      openFirstCommentActions();
+
+      fireEvent.click(screen.getByText('comment.delete'));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('comment.error.deleteFailed');
+    });
+
+    it('keeps the note editor open and shows an alert when editing a highlight fails', async () => {
+      mockOnEditHighlight.mockRejectedValue(new Error('network'));
+      const user = userEvent.setup();
+      render(<CommentsPanel {...defaultProps} />);
+      await user.click(screen.getByRole('tab', { name: /annotation.highlight/ }));
+
+      const highlightEl = screen
+        .getByText('Highlighted text')
+        .closest('div[class*="rounded-lg"]') as HTMLElement;
+      fireEvent.mouseEnter(highlightEl);
+      fireEvent.click(screen.getByText('annotation.editNote'));
+      fireEvent.change(screen.getByDisplayValue('A note'), {
+        target: { value: 'Updated note' },
+      });
+      fireEvent.click(screen.getByText('annotation.save'));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('highlight.error.editFailed');
+      expect(screen.getByDisplayValue('Updated note')).toBeInTheDocument();
+    });
+
+    it('shows an alert when deleting a highlight fails', async () => {
+      mockOnDeleteHighlight.mockRejectedValue(new Error('network'));
+      const user = userEvent.setup();
+      render(<CommentsPanel {...defaultProps} />);
+      await user.click(screen.getByRole('tab', { name: /annotation.highlight/ }));
+
+      const highlightEl = screen
+        .getByText('Highlighted text')
+        .closest('div[class*="rounded-lg"]') as HTMLElement;
+      fireEvent.mouseEnter(highlightEl);
+      fireEvent.click(screen.getByText('annotation.delete'));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('highlight.error.deleteFailed');
     });
   });
 });

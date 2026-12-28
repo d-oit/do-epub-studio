@@ -921,6 +921,25 @@ export const ru: Record<TranslationKeys, TranslationValue> = {
   'notifications.markAllRead': 'Отметить всё как прочитанное',
   'notifications.unread': 'непрочитанное',
   'common.close': 'Закрыть',
+  'common.cancel': 'Отмена',
+  'reader.signOutConfirm.title': 'Выйти?',
+  'reader.signOutConfirm.description':
+    'При выходе все данные, хранящиеся на этом устройстве, включая зашифрованные аннотации и офлайн-книги, будут удалены. Это действие нельзя отменить.',
+  'reader.bookmarks.confirmDeleteTitle': 'Удалить закладку?',
+  'reader.bookmarks.confirmDeleteDescription':
+    'Закладка будет удалена с этого устройства и из вашей учётной записи.',
+  'reader.bookmarks.confirmDelete': 'Удалить',
+  'reader.bookmarks.deleteFailed':
+    'Не удалось удалить закладку. Она восстановлена — повторите попытку.',
+  'comment.error.resolveFailed': 'Не удалось обновить статус комментария. Повторите попытку.',
+  'comment.error.replyFailed':
+    'Не удалось опубликовать ответ. Ваш текст сохранён — повторите попытку.',
+  'comment.error.editFailed':
+    'Не удалось сохранить правку. Ваш текст сохранён — повторите попытку.',
+  'comment.error.deleteFailed': 'Не удалось удалить комментарий. Повторите попытку.',
+  'highlight.error.editFailed':
+    'Не удалось сохранить заметку. Ваш текст сохранён — повторите попытку.',
+  'highlight.error.deleteFailed': 'Не удалось удалить выделение. Повторите попытку.',
   'search.serverResults': 'Результаты полнотекстового поиска',
   'search.serverResultsDescription': 'Поиск по всем главам этой книги',
   'search.notIndexed': 'Содержимое книги ещё не проиндексировано для полнотекстового поиска',

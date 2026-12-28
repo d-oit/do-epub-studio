@@ -240,6 +240,8 @@ export function ReaderToolbar({
     onToggleExport,
     onOpenPortability,
     onToggleSettings,
+    // F4: both the primary row (wide toolbars) and the overflow menu (narrow)
+    // expose Sign Out; ReaderPage routes onLogout to the confirmation dialog.
     onLogout,
     onToggleNotifications,
     hasMediaOverlays,
