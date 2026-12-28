@@ -104,7 +104,7 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'reader.bookmarks_with_count': '북마크 ({count})',
   'reader.export.title': '주석 내보내기',
   'reader.export.description':
-    '형식을 선택하세요. Markdown은 오프라인에서 사용할 수 있고 HTML과 EPUB에는 인터넷 연결이 필요합니다.',
+    '형식을 선택하세요. Markdown과 JSON 백업은 오프라인에서 사용할 수 있고 HTML과 EPUB에는 인터넷 연결이 필요합니다.',
   'reader.export.formatLabel': '형식',
   'reader.export.markdown': 'Markdown',
   'reader.export.html': 'HTML',
@@ -113,12 +113,11 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'reader.export.downloading': '다운로드 준비 중…',
   'reader.export.cancel': '다운로드 취소',
   'reader.export.onlineRequired': 'HTML과 EPUB에는 인터넷 연결이 필요합니다.',
-  'reader.export.sessionRequired': 'HTML 또는 EPUB을 내보내려면 활성 읽기 세션이 필요합니다.',
+  'reader.export.sessionRequired':
+    'HTML, EPUB 또는 JSON 백업을 내보내려면 활성 읽기 세션이 필요합니다.',
   'reader.export.error': '내보내기에 실패했습니다. 다시 시도해 주세요.',
   'reader.exportNotes': '노트 내보내기',
-  'reader.annotationInterchangeDraft': 'EPUB Annotations 1.0 Working Draft (초안)',
-  'reader.exportInterchangeDraft': '주석 초안 JSON 내보내기',
-  'reader.importInterchangeDraft': '주석 초안 JSON 가져오기',
+  'reader.export.jsonDraft': 'JSON 백업',
   'reader.chapterProgress': '{total}장 중 {current}장',
   'reader.noChapters': '사용 가능한 챕터가 없습니다',
   'reader.loading': 'EPUB 리더 로딩 중...',
@@ -1109,7 +1108,7 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'author.publish.a11y.warningSummary': {
     other: '게시 전에 검토해야 할 경고가 {count}건 있습니다.',
   },
-  'reader.import.tab': 'Markdown 가져오기',
+  'reader.import.tab': '가져오기',
   'reader.import.description':
     'Markdown 내보내기에서 메모를 복원합니다. 미리 보기를 확인한 후 확정하세요. 확정 전에는 아무것도 기록되지 않습니다.',
   'reader.import.chooseFile': 'Markdown 파일 선택',
@@ -1147,4 +1146,10 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
     '이 내보내기는 더 새로운 형식 버전을 사용합니다. 가져오려면 앱을 업데이트하세요.',
   'reader.import.sessionRequired': '메모를 가져오려면 활성 읽기 세션이 필요합니다.',
   'reader.import.readError': '파일을 읽을 수 없습니다. 파일을 확인하고 다시 시도하세요.',
+  'reader.import.jsonDescription': 'JSON 백업 파일에서 형광펜, 메모, 북마크를 복원합니다.',
+  'reader.import.jsonChooseFile': 'JSON 백업 파일 선택',
+  'reader.import.jsonOnlineRequired': 'JSON 백업을 가져오려면 인터넷 연결이 필요합니다.',
+  'reader.import.jsonInvalidFormat':
+    '이 파일은 유효한 주석 백업이 아닙니다. 이 앱에서 내보낸 JSON 백업을 선택하세요.',
+  'reader.import.jsonError': '가져오기에 실패했습니다. 파일을 확인하고 다시 시도하세요.',
 };

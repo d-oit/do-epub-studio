@@ -107,7 +107,7 @@ export const es: Record<TranslationKeys, TranslationValue> = {
   'reader.exportNotes': 'Exportar notas',
   'reader.export.title': 'Exportar anotaciones',
   'reader.export.description':
-    'Elige un formato. Markdown funciona sin conexión; HTML y EPUB requieren conexión a Internet.',
+    'Elige un formato. Markdown y la copia de seguridad JSON funcionan sin conexión; HTML y EPUB requieren conexión a Internet.',
   'reader.export.formatLabel': 'Formato',
   'reader.export.markdown': 'Markdown',
   'reader.export.html': 'HTML',
@@ -117,11 +117,9 @@ export const es: Record<TranslationKeys, TranslationValue> = {
   'reader.export.cancel': 'Cancelar descarga',
   'reader.export.onlineRequired': 'HTML y EPUB requieren conexión a Internet.',
   'reader.export.sessionRequired':
-    'Se requiere una sesión de lectura activa para exportar HTML o EPUB.',
+    'Se requiere una sesión de lectura activa para exportar HTML, EPUB o una copia de seguridad JSON.',
   'reader.export.error': 'No se pudo exportar. Inténtalo de nuevo.',
-  'reader.annotationInterchangeDraft': 'EPUB Annotations 1.0 Working Draft (borrador)',
-  'reader.exportInterchangeDraft': 'Exportar borrador de anotaciones JSON',
-  'reader.importInterchangeDraft': 'Importar borrador de anotaciones JSON',
+  'reader.export.jsonDraft': 'Copia de seguridad JSON',
   'reader.chapterProgress': 'Capítulo {current} de {total}',
   'reader.noChapters': 'No hay cap\u00edtulos disponibles',
   'reader.loading': 'Cargando lector EPUB...',
@@ -1137,7 +1135,7 @@ export const es: Record<TranslationKeys, TranslationValue> = {
     one: 'Conviene revisar {count} advertencia antes de publicar.',
     other: 'Conviene revisar {count} advertencias antes de publicar.',
   },
-  'reader.import.tab': 'Importar Markdown',
+  'reader.import.tab': 'Importar',
   'reader.import.description':
     'Restaura notas desde una exportación en Markdown. Revisa la vista previa y confirma: antes no se escribe nada.',
   'reader.import.chooseFile': 'Elegir archivo Markdown',
@@ -1178,4 +1176,12 @@ export const es: Record<TranslationKeys, TranslationValue> = {
     'Esta exportación usa una versión más reciente del formato. Actualiza la app para importarla.',
   'reader.import.sessionRequired': 'Se necesita una sesión de lectura activa para importar notas.',
   'reader.import.readError': 'No se pudo leer el archivo. Compruébalo e inténtalo de nuevo.',
+  'reader.import.jsonDescription':
+    'Restaura resaltados, notas y marcadores desde un archivo de copia de seguridad JSON.',
+  'reader.import.jsonChooseFile': 'Elegir archivo de copia de seguridad JSON',
+  'reader.import.jsonOnlineRequired':
+    'Importar una copia de seguridad JSON requiere conexión a Internet.',
+  'reader.import.jsonInvalidFormat':
+    'Este archivo no es una copia de seguridad de anotaciones válida. Elige una copia JSON exportada desde esta app.',
+  'reader.import.jsonError': 'No se pudo importar. Comprueba el archivo e inténtalo de nuevo.',
 };

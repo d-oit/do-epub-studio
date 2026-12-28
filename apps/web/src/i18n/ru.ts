@@ -108,7 +108,7 @@ export const ru: Record<TranslationKeys, TranslationValue> = {
   'reader.exportNotes': 'Экспорт заметок',
   'reader.export.title': 'Экспорт аннотаций',
   'reader.export.description':
-    'Выберите формат. Markdown работает офлайн; для HTML и EPUB требуется подключение к интернету.',
+    'Выберите формат. Markdown и резервная копия JSON работают офлайн; для HTML и EPUB требуется подключение к интернету.',
   'reader.export.formatLabel': 'Формат',
   'reader.export.markdown': 'Markdown',
   'reader.export.html': 'HTML',
@@ -117,11 +117,10 @@ export const ru: Record<TranslationKeys, TranslationValue> = {
   'reader.export.downloading': 'Подготовка загрузки…',
   'reader.export.cancel': 'Отменить загрузку',
   'reader.export.onlineRequired': 'Для HTML и EPUB требуется подключение к интернету.',
-  'reader.export.sessionRequired': 'Для экспорта HTML или EPUB требуется активная сессия чтения.',
+  'reader.export.sessionRequired':
+    'Для экспорта HTML, EPUB или резервной копии JSON требуется активная сессия чтения.',
   'reader.export.error': 'Не удалось экспортировать. Попробуйте ещё раз.',
-  'reader.annotationInterchangeDraft': 'EPUB Annotations 1.0 Working Draft (черновик)',
-  'reader.exportInterchangeDraft': 'Экспорт черновика аннотаций в JSON',
-  'reader.importInterchangeDraft': 'Импорт черновика аннотаций из JSON',
+  'reader.export.jsonDraft': 'Резервная копия JSON',
   'reader.chapterProgress': 'Глава {current} из {total}',
   'reader.noChapters': 'Нет доступных глав',
   'reader.loading': 'Загрузка ридера EPUB...',
@@ -1152,7 +1151,7 @@ export const ru: Record<TranslationKeys, TranslationValue> = {
     many: 'Перед публикацией следует проверить {count} предупреждений.',
     other: 'Перед публикацией следует проверить {count} предупреждений.',
   },
-  'reader.import.tab': 'Импорт Markdown',
+  'reader.import.tab': 'Импорт',
   'reader.import.description':
     'Восстановите заметки из экспорта в Markdown. Проверьте предпросмотр и подтвердите: до этого ничего не записывается.',
   'reader.import.chooseFile': 'Выбрать файл Markdown',
@@ -1191,4 +1190,12 @@ export const ru: Record<TranslationKeys, TranslationValue> = {
     'Этот экспорт использует более новую версию формата. Обновите приложение, чтобы импортировать его.',
   'reader.import.sessionRequired': 'Для импорта заметок требуется активный сеанс чтения.',
   'reader.import.readError': 'Не удалось прочитать файл. Проверьте файл и повторите попытку.',
+  'reader.import.jsonDescription':
+    'Восстановите выделения, заметки и закладки из файла резервной копии JSON.',
+  'reader.import.jsonChooseFile': 'Выбрать файл резервной копии JSON',
+  'reader.import.jsonOnlineRequired':
+    'Для импорта резервной копии JSON требуется подключение к интернету.',
+  'reader.import.jsonInvalidFormat':
+    'Этот файл не является действительной резервной копией аннотаций. Выберите копию JSON, экспортированную из этого приложения.',
+  'reader.import.jsonError': 'Не удалось импортировать. Проверьте файл и повторите попытку.',
 };

@@ -4,6 +4,7 @@ import { ExportNotesPanel } from './ExportNotesPanel';
 import { useAuthStore } from '../../../stores/auth';
 import { useReaderStore } from '../../../stores/reader';
 import type * as UseExportNotesModule from '../hooks/useExportNotes';
+import type * as UseAnnotationInterchangeModule from '../hooks/useAnnotationInterchange';
 
 const { mockHandleExportNotes } = vi.hoisted(() => ({
   mockHandleExportNotes: vi.fn(),
@@ -25,6 +26,22 @@ vi.mock('../hooks/useExportNotes', async (importOriginal) => {
 vi.mock('../../../lib/api/annotation-export', () => ({
   fetchAnnotationExport: mockFetchAnnotationExport,
 }));
+
+const { mockExportDraft, mockImportDraft } = vi.hoisted(() => ({
+  mockExportDraft: vi.fn(),
+  mockImportDraft: vi.fn(),
+}));
+vi.mock('../hooks/useAnnotationInterchange', async (importOriginal) => {
+  const actual = await importOriginal<typeof UseAnnotationInterchangeModule>();
+  return {
+    ...actual,
+    useAnnotationInterchange: () => ({
+      exportDraft: mockExportDraft,
+      importDraft: mockImportDraft,
+    }),
+    useAnnotationInterchangeHydration: () => ({ current: null }),
+  };
+});
 
 const objectUrls = {
   createObjectURL: vi.fn(() => 'blob:annotation-export'),
@@ -304,5 +321,71 @@ describe('ExportNotesPanel', () => {
       fireEvent.keyDown(window, { key: 'Escape' });
     });
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the JSON backup format enabled offline while server formats are blocked', () => {
+    act(() => {
+      useReaderStore.setState({ isOffline: true });
+    });
+    renderPanel();
+    const select = screen.getByLabelText<HTMLSelectElement>('reader.export.formatLabel');
+    expect(select.querySelector<HTMLOptionElement>('option[value="json"]')?.disabled).toBe(false);
+    expect(select.querySelector<HTMLOptionElement>('option[value="html"]')?.disabled).toBe(true);
+    expect(select.querySelector<HTMLOptionElement>('option[value="epub"]')?.disabled).toBe(true);
+  });
+
+  it('disables the JSON backup format without a session', () => {
+    useAuthStore.setState({ sessionToken: null });
+    renderPanel();
+    const select = screen.getByLabelText<HTMLSelectElement>('reader.export.formatLabel');
+    expect(select.querySelector<HTMLOptionElement>('option[value="json"]')?.disabled).toBe(true);
+    expect(select.querySelector<HTMLOptionElement>('option[value="markdown"]')?.disabled).toBe(
+      false,
+    );
+  });
+
+  it('downloads a JSON backup client-side and closes the panel', () => {
+    const onClose = renderPanel();
+    act(() => {
+      fireEvent.change(screen.getByLabelText('reader.export.formatLabel'), {
+        target: { value: 'json' },
+      });
+    });
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'reader.export.download' }));
+    });
+    expect(mockExportDraft).toHaveBeenCalledTimes(1);
+    expect(mockHandleExportNotes).not.toHaveBeenCalled();
+    expect(mockFetchAnnotationExport).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('reports an inline error and stays open when the JSON backup export fails', () => {
+    mockExportDraft.mockImplementation(() => {
+      throw new Error('Sign in to export annotations');
+    });
+    const onClose = renderPanel();
+    act(() => {
+      fireEvent.change(screen.getByLabelText('reader.export.formatLabel'), {
+        target: { value: 'json' },
+      });
+    });
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'reader.export.download' }));
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('reader.export.error');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('shows the Markdown and JSON backup sections in the import tab', () => {
+    renderPanel();
+    act(() => {
+      fireEvent.click(screen.getByRole('tab', { name: 'reader.import.tab' }));
+    });
+    expect(screen.getByText('reader.import.description')).toBeInTheDocument();
+    expect(screen.getByText('reader.import.jsonDescription')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'reader.import.jsonChooseFile' }),
+    ).toBeInTheDocument();
   });
 });

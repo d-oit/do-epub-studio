@@ -109,7 +109,7 @@ export const it: Record<TranslationKeys, TranslationValue> = {
   'reader.exportNotes': 'Esporta note',
   'reader.export.title': 'Esporta annotazioni',
   'reader.export.description':
-    'Scegli un formato. Markdown funziona offline; HTML ed EPUB richiedono una connessione Internet.',
+    'Scegli un formato. Markdown e il backup JSON funzionano offline; HTML ed EPUB richiedono una connessione Internet.',
   'reader.export.formatLabel': 'Formato',
   'reader.export.markdown': 'Markdown',
   'reader.export.html': 'HTML',
@@ -119,11 +119,9 @@ export const it: Record<TranslationKeys, TranslationValue> = {
   'reader.export.cancel': 'Annulla download',
   'reader.export.onlineRequired': 'HTML ed EPUB richiedono una connessione Internet.',
   'reader.export.sessionRequired':
-    'Per esportare HTML o EPUB è necessaria una sessione di lettura attiva.',
+    'Per esportare HTML, EPUB o un backup JSON è necessaria una sessione di lettura attiva.',
   'reader.export.error': 'Esportazione non riuscita. Riprova.',
-  'reader.annotationInterchangeDraft': 'EPUB Annotations 1.0 Working Draft (bozza)',
-  'reader.exportInterchangeDraft': 'Esporta bozza annotazioni JSON',
-  'reader.importInterchangeDraft': 'Importa bozza annotazioni JSON',
+  'reader.export.jsonDraft': 'Backup JSON',
   'reader.chapterProgress': 'Capitolo {current} di {total}',
   'reader.noChapters': 'Nessun capitolo disponibile',
   'reader.loading': 'Caricamento lettore EPUB...',
@@ -1134,7 +1132,7 @@ export const it: Record<TranslationKeys, TranslationValue> = {
     one: '{count} avviso dovrebbe essere esaminato prima della pubblicazione.',
     other: '{count} avvisi dovrebbero essere esaminati prima della pubblicazione.',
   },
-  'reader.import.tab': 'Importa Markdown',
+  'reader.import.tab': 'Importa',
   'reader.import.description':
     'Ripristina note da un esportazione Markdown. Controlla l’anteprima e conferma: prima non viene scritto nulla.',
   'reader.import.chooseFile': 'Scegli file Markdown',
@@ -1176,4 +1174,12 @@ export const it: Record<TranslationKeys, TranslationValue> = {
   'reader.import.sessionRequired':
     'Per importare le note è necessaria una sessione di lettura attiva.',
   'reader.import.readError': 'Impossibile leggere il file. Controlla il file e riprova.',
+  'reader.import.jsonDescription':
+    'Ripristina evidenze, note e segnalibri da un file di backup JSON.',
+  'reader.import.jsonChooseFile': 'Scegli file di backup JSON',
+  'reader.import.jsonOnlineRequired':
+    'L’importazione di un backup JSON richiede una connessione Internet.',
+  'reader.import.jsonInvalidFormat':
+    'Questo file non è un backup di annotazioni valido. Scegli un backup JSON esportato da questa app.',
+  'reader.import.jsonError': 'Importazione non riuscita. Controlla il file e riprova.',
 };

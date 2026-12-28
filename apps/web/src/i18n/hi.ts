@@ -106,7 +106,7 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
   'reader.exportNotes': 'नोट निर्यात करें',
   'reader.export.title': 'टिप्पणियाँ निर्यात करें',
   'reader.export.description':
-    'फ़ॉर्मैट चुनें। Markdown ऑफ़लाइन काम करता है; HTML और EPUB के लिए इंटरनेट कनेक्शन चाहिए।',
+    'फ़ॉर्मैट चुनें। Markdown और JSON बैकअप ऑफ़लाइन काम करते हैं; HTML और EPUB के लिए इंटरनेट कनेक्शन चाहिए।',
   'reader.export.formatLabel': 'फ़ॉर्मैट',
   'reader.export.markdown': 'Markdown',
   'reader.export.html': 'HTML',
@@ -115,11 +115,10 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
   'reader.export.downloading': 'डाउनलोड तैयार हो रहा है…',
   'reader.export.cancel': 'डाउनलोड रद्द करें',
   'reader.export.onlineRequired': 'HTML और EPUB के लिए इंटरनेट कनेक्शन चाहिए।',
-  'reader.export.sessionRequired': 'HTML या EPUB निर्यात करने के लिए एक सक्रिय पठन सत्र आवश्यक है।',
+  'reader.export.sessionRequired':
+    'HTML, EPUB या JSON बैकअप निर्यात करने के लिए एक सक्रिय पठन सत्र आवश्यक है।',
   'reader.export.error': 'निर्यात विफल हुआ। फिर से कोशिश करें।',
-  'reader.annotationInterchangeDraft': 'EPUB Annotations 1.0 Working Draft (मसौदा)',
-  'reader.exportInterchangeDraft': 'टिप्पणी मसौदा JSON निर्यात करें',
-  'reader.importInterchangeDraft': 'टिप्पणी मसौदा JSON आयात करें',
+  'reader.export.jsonDraft': 'JSON बैकअप',
   'reader.chapterProgress': 'अध्याय {current} / {total}',
   'reader.noChapters': 'कोई अध्याय उपलब्ध नहीं',
   'reader.loading': 'EPUB रीडर लोड हो रहा है...',
@@ -1118,7 +1117,7 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
     one: 'प्रकाशन से पहले {count} चेतावनी की समीक्षा की जानी चाहिए।',
     other: 'प्रकाशन से पहले {count} चेतावनियों की समीक्षा की जानी चाहिए।',
   },
-  'reader.import.tab': 'Markdown आयात करें',
+  'reader.import.tab': 'आयात करें',
   'reader.import.description':
     'Markdown निर्यात से नोट्स पुनर्स्थापित करें। पूर्वावलोकन देखें, फिर पुष्टि करें: उससे पहले कुछ भी लिखा नहीं जाता।',
   'reader.import.chooseFile': 'Markdown फ़ाइल चुनें',
@@ -1154,4 +1153,10 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
     'यह निर्यात नए प्रारूप संस्करण का उपयोग करता है। आयात करने के लिए ऐप अपडेट करें।',
   'reader.import.sessionRequired': 'नोट्स आयात करने के लिए सक्रिय रीडिंग सत्र आवश्यक है।',
   'reader.import.readError': 'फ़ाइल पढ़ी नहीं जा सकी। फ़ाइल जाँचें और फिर कोशिश करें।',
+  'reader.import.jsonDescription': 'JSON बैकअप फ़ाइल से हाइलाइट, नोट्स और बुकमार्क पुनर्स्थापित करें।',
+  'reader.import.jsonChooseFile': 'JSON बैकअप फ़ाइल चुनें',
+  'reader.import.jsonOnlineRequired': 'JSON बैकअप आयात करने के लिए इंटरनेट कनेक्शन चाहिए।',
+  'reader.import.jsonInvalidFormat':
+    'यह फ़ाइल मान्य टिप्पणी बैकअप नहीं है। इस ऐप से निर्यात किया गया JSON बैकअप चुनें।',
+  'reader.import.jsonError': 'आयात विफल हुआ। फ़ाइल जाँचें और फिर कोशिश करें।',
 };

@@ -19,6 +19,7 @@ import {
   useIframeSelectionObserver,
   useFootnotePopover,
 } from './hooks';
+import { useAnnotationInterchangeHydration } from './hooks/useAnnotationInterchange';
 import { useFeedbackComposer } from './hooks/useFeedbackComposer';
 import { useFlushInsightsOnExit, useOpenInfoPanel } from './hooks/useInsightFlushes';
 import {
@@ -36,7 +37,6 @@ import {
 const MediaOverlayBar = lazy(() =>
   import('./components/toolbar/MediaOverlayBar').then((m) => ({ default: m.MediaOverlayBar })),
 );
-import { AnnotationInterchangeBar } from './components/toolbar/AnnotationInterchangeBar';
 import { FootnotePopover } from './components/footnotes/FootnotePopover';
 import { PortabilityDialog } from '../../components/portability/PortabilityDialog';
 import { SignOutConfirmDialog } from './components/SignOutConfirmDialog';
@@ -201,6 +201,9 @@ export function ReaderPage() {
     setBookmarks,
     setProgress,
   });
+  // F6: the permanent interchange bar is gone; draft JSON hydration still runs
+  // at reader level, and import/export controls live in the Export/Import panel.
+  useAnnotationInterchangeHydration(bookId);
 
   useIframeSelectionObserver({
     viewerRef,
@@ -281,7 +284,6 @@ export function ReaderPage() {
         activeRendition={activeRendition}
         onSelectRendition={(fullPath) => void switchRendition(fullPath)}
       />
-      <AnnotationInterchangeBar bookId={bookId} bookTitle={bookTitle} onError={setError} />
       <PortabilityDialog
         isOpen={isPortabilityOpen}
         scope="book"
