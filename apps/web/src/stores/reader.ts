@@ -7,6 +7,7 @@ import type {
 } from '../lib/offline/conflict-resolution';
 import type { AnnotationLocator } from '@do-epub-studio/shared';
 import type { RenditionItem } from '@do-epub-studio/reader-core';
+import type { AnnotationInterchangeDocument } from '@do-epub-studio/schema';
 import type { FeedbackItem } from '../lib/api/feedback';
 
 export type PageDirection = 'ltr' | 'rtl' | 'default';
@@ -154,6 +155,18 @@ interface ReaderState {
   setReaderZoom: (zoom: ReaderZoom) => void;
   setActivePanel: (panel: ReaderPanel) => void;
   togglePanel: (panel: ReaderPanel) => void;
+  /**
+   * GOAP-318: single shared owner of the stored draft interchange document
+   * for the active book, so hydration, JSON import, and JSON export can never
+   * diverge (each hook instance previously held its own ref). Honored only
+   * for the matching bookId; `reset()` clears both on sign-out (S1/GOAP-1002).
+   */
+  annotationInterchangeDocument: AnnotationInterchangeDocument | null;
+  annotationInterchangeBookId: string | null;
+  setAnnotationInterchangeDocument: (
+    bookId: string,
+    document: AnnotationInterchangeDocument | null,
+  ) => void;
   reset: () => void;
 }
 
@@ -180,6 +193,8 @@ const initialReaderState = {
   renditions: [],
   activeRendition: null,
   progressByRendition: {},
+  annotationInterchangeDocument: null,
+  annotationInterchangeBookId: null,
 };
 
 /**
@@ -381,4 +396,6 @@ export const useReaderStore = create<ReaderState>((set) => ({
   setActivePanel: (panel) => set({ activePanel: panel }),
   togglePanel: (panel) =>
     set((state) => ({ activePanel: state.activePanel === panel ? null : panel })),
+  setAnnotationInterchangeDocument: (bookId, document) =>
+    set({ annotationInterchangeBookId: bookId, annotationInterchangeDocument: document }),
 }));

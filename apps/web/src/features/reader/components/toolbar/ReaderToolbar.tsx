@@ -99,23 +99,26 @@ function ToolbarLeft({
               style={{ width: `${progressPercent}%` }}
             />
           </div>
-          <span className="text-[10px] text-foreground-muted font-medium">
+          {/* GOAP-318 (F11): functional status text stays >= 11px — the
+              detector's undersized-ui-text floor — including the offline badge
+              that only renders while offline. */}
+          <span className="text-[11px] text-foreground-muted font-medium">
             {Math.round(progressPercent)}%
           </span>
           {isOffline && (
             <span
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-accent-warning/15 text-accent-warning text-[10px] font-medium"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-accent-warning/15 text-accent-warning text-[11px] font-medium"
               role="status"
               aria-live="polite"
             >
               {t('offline.indicator')}
-              {pendingSyncCount > 0 && <span className="text-[9px]">({pendingSyncCount})</span>}
+              {pendingSyncCount > 0 && <span className="text-[11px]">({pendingSyncCount})</span>}
             </span>
           )}
         </div>
         {chapterProgressLabel && (
           <span
-            className="text-[10px] text-foreground-muted font-medium"
+            className="text-[11px] text-foreground-muted font-medium"
             role="status"
             aria-live="polite"
           >
