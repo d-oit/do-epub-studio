@@ -45,7 +45,7 @@ export function ValidationRemediationSection({
   return (
     <div className="space-y-4 text-xs">
       {feedback && (
-        <div className="p-2 rounded bg-semantic-success/10 border border-semantic-success/30 text-semantic-success">
+        <div className="p-2 rounded bg-semantic-success/10 border border-semantic-success/30 text-semantic-success-text">
           {feedback}
         </div>
       )}

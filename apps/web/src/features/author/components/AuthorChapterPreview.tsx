@@ -71,7 +71,7 @@ export function AuthorChapterPreview({
         }}
       >
         {parsed === null ? (
-          <p role="alert" className="text-sm text-semantic-error">
+          <p role="alert" className="text-sm text-semantic-error-text">
             {t('author.preview.error')}
           </p>
         ) : parsed.length === 0 ? (

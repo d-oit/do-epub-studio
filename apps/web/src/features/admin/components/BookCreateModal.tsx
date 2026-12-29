@@ -188,13 +188,13 @@ export function BookCreateModal({
         </div>
 
         {createError && (
-          <div className="p-3 bg-semantic-error/10 border border-semantic-error/30 rounded-lg text-sm text-semantic-error">
+          <div className="p-3 bg-semantic-error/10 border border-semantic-error/30 rounded-lg text-sm text-semantic-error-text">
             {createError}
           </div>
         )}
 
         {validationResult && !validationResult.isValid && (
-          <div className="p-3 bg-semantic-error/10 border border-semantic-error/30 rounded-lg text-sm text-semantic-error">
+          <div className="p-3 bg-semantic-error/10 border border-semantic-error/30 rounded-lg text-sm text-semantic-error-text">
             <p className="font-bold mb-1">{t('admin.createBookModal.validationErrors')}</p>
             <ul className="list-disc list-inside">
               {validationResult.errors.map((err) => (
@@ -205,7 +205,7 @@ export function BookCreateModal({
         )}
 
         {validationResult && validationResult.warnings.length > 0 && (
-          <div className="p-3 bg-semantic-warning/10 border border-semantic-warning/30 rounded-lg text-sm text-semantic-warning">
+          <div className="p-3 bg-semantic-warning/10 border border-semantic-warning/30 rounded-lg text-sm text-semantic-warning-text">
             <p className="font-bold mb-1">{t('admin.createBookModal.validationWarnings')}</p>
             <ul className="list-disc list-inside">
               {validationResult.warnings.map((warn) => (

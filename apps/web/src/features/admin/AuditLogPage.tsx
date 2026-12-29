@@ -203,7 +203,7 @@ class AuditErrorBoundary extends Component<AuditErrorBoundaryProps, AuditErrorBo
       return (
         <div
           role="alert"
-          className="mb-6 p-4 bg-semantic-error/10 border border-semantic-error/30 rounded-sm text-semantic-error"
+          className="mb-6 p-4 bg-semantic-error/10 border border-semantic-error/30 rounded-sm text-semantic-error-text"
         >
           {this.state.error.message}
         </div>

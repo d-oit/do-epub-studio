@@ -164,7 +164,7 @@ export function ChapterEditor({
                 {linkError && (
                   <p
                     id="chapter-link-error"
-                    className="mt-1 text-sm text-semantic-error"
+                    className="mt-1 text-sm text-semantic-error-text"
                     role="alert"
                   >
                     {linkError}
