@@ -24,7 +24,7 @@
     "@do-epub-studio/shared": "workspace:*",
     "@do-epub-studio/ui": "workspace:*",
     "@fontsource-variable/geist": "^6.0.0",
-    "@fontsource/instrument-serif": "^5.3.1",
+    "@fontsource/instrument-serif": "^6.0.0",
     "@intity/epub-js": "0.3.96",
     "@sentry/react": "^11.29.0",
     "@simplewebauthn/browser": "^14.2.0",
