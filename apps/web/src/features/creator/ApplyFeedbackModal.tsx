@@ -20,9 +20,9 @@ interface ApplyFeedbackModalProps {
 
 const STATUS_BADGE: Record<ApplyFeedbackStatus, string> = {
   exact: 'bg-background-tertiary text-foreground-muted',
-  fuzzy: 'bg-semantic-warning/10 text-semantic-warning',
-  'chapter-fallback': 'bg-semantic-warning/10 text-semantic-warning',
-  unresolvable: 'bg-semantic-error/10 text-semantic-error',
+  fuzzy: 'bg-semantic-warning/10 text-semantic-warning-text',
+  'chapter-fallback': 'bg-semantic-warning/10 text-semantic-warning-text',
+  unresolvable: 'bg-semantic-error/10 text-semantic-error-text',
   'not-accepted': 'bg-background-secondary text-foreground-muted',
 };
 
@@ -93,7 +93,7 @@ export function ApplyFeedbackModal({
       ) : items.length === 0 ? (
         <div className="flex justify-center py-10">
           {error ? (
-            <p role="alert" className="text-sm text-semantic-error">
+            <p role="alert" className="text-sm text-semantic-error-text">
               {error}
             </p>
           ) : (
@@ -142,7 +142,7 @@ export function ApplyFeedbackModal({
 
           {error && (
             <div
-              className="rounded bg-semantic-error/10 p-3 text-sm text-semantic-error"
+              className="rounded bg-semantic-error/10 p-3 text-sm text-semantic-error-text"
               role="alert"
             >
               {error}

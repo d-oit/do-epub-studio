@@ -187,7 +187,7 @@ export function GrantForm({
         </div>
 
         {formErrors.submit && (
-          <div className="p-3 bg-semantic-error/10 border border-semantic-error/30 rounded text-sm text-semantic-error">
+          <div className="p-3 bg-semantic-error/10 border border-semantic-error/30 rounded text-sm text-semantic-error-text">
             {formErrors.submit}
           </div>
         )}

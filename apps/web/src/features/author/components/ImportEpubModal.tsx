@@ -81,7 +81,7 @@ export function ImportEpubModal({
 
           {importError && (
             <div
-              className="rounded bg-semantic-error/10 p-3 text-sm text-semantic-error"
+              className="rounded bg-semantic-error/10 p-3 text-sm text-semantic-error-text"
               role="alert"
             >
               {importError}

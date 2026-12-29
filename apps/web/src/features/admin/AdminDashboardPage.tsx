@@ -188,7 +188,7 @@ export function AdminDashboardPage() {
       {error && (
         <div
           role="alert"
-          className="mb-6 p-4 bg-semantic-error/10 border border-semantic-error/30 rounded-sm text-semantic-error"
+          className="mb-6 p-4 bg-semantic-error/10 border border-semantic-error/30 rounded-sm text-semantic-error-text"
         >
           {error}
         </div>
@@ -254,7 +254,7 @@ export function AdminDashboardPage() {
                 <Spinner />
               </div>
             ) : insightsError ? (
-              <p className="text-sm text-semantic-error">{t('admin.insights.loadFailed')}</p>
+              <p className="text-sm text-semantic-error-text">{t('admin.insights.loadFailed')}</p>
             ) : insightRows.length === 0 ? (
               <p className="text-sm text-foreground-muted">{t('admin.insights.empty')}</p>
             ) : (

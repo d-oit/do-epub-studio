@@ -25,7 +25,7 @@ export function AccessibilityAuditPanel({ publication }: AccessibilityAuditPanel
       <p className="text-xs text-foreground-muted">{t('author.publish.a11y.notCertification')}</p>
 
       {audit.advisories.length === 0 ? (
-        <p className="text-xs text-semantic-success">{t('author.publish.a11y.clean')}</p>
+        <p className="text-xs text-semantic-success-text">{t('author.publish.a11y.clean')}</p>
       ) : (
         <ul className="space-y-1.5 text-xs">
           {audit.advisories.map((advisory, index) => (

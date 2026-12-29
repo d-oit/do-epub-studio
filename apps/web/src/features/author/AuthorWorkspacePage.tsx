@@ -368,7 +368,7 @@ export function AuthorWorkspacePage() {
 
       {conflictError && (
         <div
-          className="flex flex-wrap items-center justify-between gap-3 border-b border-semantic-error/40 bg-semantic-error/10 px-4 py-2 text-sm text-semantic-error"
+          className="flex flex-wrap items-center justify-between gap-3 border-b border-semantic-error/40 bg-semantic-error/10 px-4 py-2 text-sm text-semantic-error-text"
           role="alert"
         >
           <span>{conflictError}</span>

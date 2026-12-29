@@ -108,7 +108,7 @@ export function GrantList({
                 <tr
                   key={grant.id}
                   className={
-                    isExpired(grant) ? 'bg-semantic-error/10' : 'hover:bg-background-secondary'
+                    isExpired(grant) ? 'bg-background-tertiary/60' : 'hover:bg-background-secondary'
                   }
                 >
                   <td className="px-4 py-3 text-sm text-foreground">{grant.email}</td>
@@ -120,7 +120,7 @@ export function GrantList({
                   <td className="px-4 py-3 text-sm">
                     <div className="flex flex-wrap gap-1">
                       {grant.commentsAllowed && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-semantic-success/20 text-semantic-success">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-semantic-success/20 text-semantic-success-text">
                           {t('grants.capabilities.comments')}
                         </span>
                       )}
@@ -138,15 +138,15 @@ export function GrantList({
                   </td>
                   <td className="px-4 py-3 text-sm">
                     {grant.revokedAt ? (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-semantic-error/20 text-semantic-error">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-semantic-error/20 text-semantic-error-text">
                         {t('grants.status.revoked')}
                       </span>
                     ) : isExpired(grant) ? (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-semantic-warning/20 text-semantic-warning">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-semantic-warning/20 text-semantic-warning-text">
                         {t('grants.status.expired')}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-semantic-success/20 text-semantic-success">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-semantic-success/20 text-semantic-success-text">
                         {t('grants.status.active')}
                       </span>
                     )}
@@ -169,7 +169,7 @@ export function GrantList({
                           </button>
                           <button
                             onClick={() => setRevokingGrant(grant)}
-                            className="touch-target px-2 py-0.5 text-semantic-error hover:opacity-80"
+                            className="touch-target px-2 py-0.5 text-semantic-error-text hover:opacity-80"
                           >
                             {t('grants.actions.revoke')}
                           </button>

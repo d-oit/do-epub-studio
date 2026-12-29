@@ -194,13 +194,13 @@ export function AdminBookResponsesPage() {
       <BooksPageHeader onCreateClick={() => setIsCreateModalOpen(true)} />
 
       {error && (
-        <div className="mb-6 p-4 bg-semantic-error/10 border border-semantic-error/30 rounded-sm text-semantic-error">
+        <div className="mb-6 p-4 bg-semantic-error/10 border border-semantic-error/30 rounded-sm text-semantic-error-text">
           {error}
         </div>
       )}
 
       {successMessage && (
-        <div className="mb-6 p-4 bg-semantic-success/10 border border-semantic-success/30 rounded-sm text-semantic-success">
+        <div className="mb-6 p-4 bg-semantic-success/10 border border-semantic-success/30 rounded-sm text-semantic-success-text">
           {successMessage}
         </div>
       )}
