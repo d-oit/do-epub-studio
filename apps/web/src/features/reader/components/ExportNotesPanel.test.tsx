@@ -39,7 +39,8 @@ vi.mock('../hooks/useAnnotationInterchange', async (importOriginal) => {
       exportDraft: mockExportDraft,
       importDraft: mockImportDraft,
     }),
-    useAnnotationInterchangeHydration: () => ({ current: null }),
+    // GOAP-318: consumers no longer hydrate; only ReaderPage runs
+    // useAnnotationInterchangeHydration, so no override is needed here.
   };
 });
 

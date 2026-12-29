@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useAuthStore, useReaderStore } from '../../../stores';
 import type { AnnotationInterchangeDocument } from '@do-epub-studio/schema';
@@ -29,27 +29,42 @@ export class InterchangeError extends Error {
 }
 
 /**
+ * GOAP-318: read the shared stored draft document for `bookId`. The document
+ * lives in the reader store — ONE owner for hydration, import, and export —
+ * and is honored only when it belongs to the requesting book, so a stale or
+ * cross-book draft is never exported. Read at call time (event handlers), not
+ * via a subscription: this is a cache, not render state.
+ */
+function getStoredDocument(bookId: string): AnnotationInterchangeDocument | null {
+  const state = useReaderStore.getState();
+  return state.annotationInterchangeBookId === bookId ? state.annotationInterchangeDocument : null;
+}
+
+/**
  * Load-time hydration of the stored draft interchange document: fetched once
- * per book/session and merged into the reader store. This effect used to run
- * because the permanent AnnotationInterchangeBar mounted on every reader
- * screen; after F6 removed that bar, ReaderPage calls this hook directly so
- * the hydration behavior is unchanged. Returns the ref holding the stored
- * document so `useAnnotationInterchange` shares it with export/import.
+ * per book/session and merged into the reader store. GOAP-318: ReaderPage is
+ * the ONLY hydration site — `useAnnotationInterchange` no longer re-hydrates
+ * per consumer (previously every panel instance ran its own GET and held its
+ * own ref, so import and export could diverge). The fetched document is
+ * written to the shared store cell that both import and export read.
  */
 export function useAnnotationInterchangeHydration(bookId: string | null) {
   const token = useAuthStore((state) => state.sessionToken);
   const setHighlights = useReaderStore((state) => state.setHighlights);
   const setComments = useReaderStore((state) => state.setComments);
   const setBookmarks = useReaderStore((state) => state.setBookmarks);
-  const storedDocument = useRef<AnnotationInterchangeDocument | null>(null);
+  const setDocument = useReaderStore((state) => state.setAnnotationInterchangeDocument);
 
   useEffect(() => {
     if (!bookId || !token) return;
     let active = true;
+    // Clear any previous book's document first: while hydration is in flight,
+    // export/import fall back to the live reader state, never a stale draft.
+    setDocument(bookId, null);
     void fetchAnnotationInterchange(bookId, token)
       .then((document) => {
         if (!active || !document) return;
-        storedDocument.current = document;
+        setDocument(bookId, document);
         const parsed = parseAnnotationInterchange(JSON.stringify(document), bookId);
         setHighlights(mergeById(useReaderStore.getState().highlights, parsed.state.highlights));
         setComments(mergeById(useReaderStore.getState().comments, parsed.state.comments));
@@ -61,15 +76,10 @@ export function useAnnotationInterchangeHydration(bookId: string | null) {
     return () => {
       active = false;
     };
-  }, [bookId, token, setHighlights, setComments, setBookmarks]);
-
-  return storedDocument;
+  }, [bookId, token, setHighlights, setComments, setBookmarks, setDocument]);
 }
 
 export function useAnnotationInterchange(bookId: string | null, bookTitle: string | null) {
-  // Renamed to *Ref: the value is a ref returned from the hydration hook, and
-  // react-hooks/immutability only permits .current mutation on Ref-suffixed names.
-  const storedDocumentRef = useAnnotationInterchangeHydration(bookId);
   const token = useAuthStore((state) => state.sessionToken);
   const { highlights, comments, bookmarks } = useReaderStore(
     useShallow((state) => ({
@@ -81,11 +91,12 @@ export function useAnnotationInterchange(bookId: string | null, bookTitle: strin
   const setHighlights = useReaderStore((state) => state.setHighlights);
   const setComments = useReaderStore((state) => state.setComments);
   const setBookmarks = useReaderStore((state) => state.setBookmarks);
+  const setDocument = useReaderStore((state) => state.setAnnotationInterchangeDocument);
 
   const exportDraft = useCallback(() => {
     if (!bookId || !token) throw new Error('Sign in to export annotations');
     const payload =
-      storedDocumentRef.current ??
+      getStoredDocument(bookId) ??
       buildAnnotationInterchange({
         bookId,
         bookTitle: bookTitle ?? 'Book',
@@ -98,7 +109,7 @@ export function useAnnotationInterchange(bookId: string | null, bookTitle: strin
     anchor.download = `${(bookTitle || 'book').replace(/[\\/:*?"<>|]+/g, '_')}-annotations-1.0-draft.json`;
     anchor.click();
     URL.revokeObjectURL(url);
-  }, [bookId, token, bookTitle, highlights, comments, bookmarks, storedDocumentRef]);
+  }, [bookId, token, bookTitle, highlights, comments, bookmarks]);
 
   const importDraft = useCallback(
     async (file: File) => {
@@ -115,15 +126,17 @@ export function useAnnotationInterchange(bookId: string | null, bookTitle: strin
       }
       const { document: incoming, state } = parsed;
       const existing =
-        storedDocumentRef.current ?? (await fetchAnnotationInterchange(bookId, token));
+        getStoredDocument(bookId) ?? (await fetchAnnotationInterchange(bookId, token));
       const document = mergeAnnotationInterchangeDocuments(existing, incoming);
       await saveAnnotationInterchange(bookId, document, token);
-      storedDocumentRef.current = document;
+      // GOAP-318: write the merged document to the SAME shared cell export
+      // reads, so a same-session export can never download the pre-import draft.
+      setDocument(bookId, document);
       setHighlights(mergeById(useReaderStore.getState().highlights, state.highlights));
       setComments(mergeById(useReaderStore.getState().comments, state.comments));
       setBookmarks(mergeById(useReaderStore.getState().bookmarks, state.bookmarks));
     },
-    [bookId, token, setHighlights, setComments, setBookmarks, storedDocumentRef],
+    [bookId, token, setHighlights, setComments, setBookmarks, setDocument],
   );
 
   return { exportDraft, importDraft };

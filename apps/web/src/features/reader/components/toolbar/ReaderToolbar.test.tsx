@@ -96,6 +96,19 @@ describe('ReaderToolbar', () => {
     expect(screen.getByText('Chapter 1 of 2')).toBeInTheDocument();
   });
 
+  it('keeps functional status text at or above the 11px floor (GOAP-318 F11)', () => {
+    render(<ReaderToolbar {...mockProps} />);
+    expect(screen.getByText('45%')).toHaveClass('text-[11px]');
+    expect(screen.getByText('Chapter 1 of 2')).toHaveClass('text-[11px]');
+  });
+
+  it('keeps the offline badge and sync count at or above the 11px floor (GOAP-318 F11)', () => {
+    useReaderStore.setState({ isOffline: true, pendingSyncCount: 3 });
+    render(<ReaderToolbar {...mockProps} />);
+    expect(screen.getByText('Offline')).toHaveClass('text-[11px]');
+    expect(screen.getByText('(3)')).toHaveClass('text-[11px]');
+  });
+
   it('hides chapter progress when toc is empty', () => {
     render(<ReaderToolbar {...mockProps} toc={[]} />);
     expect(screen.queryByText(/Chapter/)).not.toBeInTheDocument();
