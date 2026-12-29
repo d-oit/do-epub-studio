@@ -250,7 +250,7 @@ export function StorageQuota() {
           </div>
 
           {isHighUsage && (
-            <p className="mt-2 text-xs text-semantic-warning flex items-center gap-1.5">
+            <p className="mt-2 text-xs text-semantic-warning-text flex items-center gap-1.5">
               <svg
                 className="w-4 h-4 shrink-0"
                 fill="none"
@@ -272,7 +272,7 @@ export function StorageQuota() {
           {/* Persistent storage status */}
           <div className="mt-4 rounded-lg border border-border bg-background p-3 text-xs text-foreground-muted">
             {persistStatus.persisted ? (
-              <p className="flex items-center gap-1.5 text-semantic-success">
+              <p className="flex items-center gap-1.5 text-semantic-success-text">
                 <svg
                   className="w-4 h-4 shrink-0"
                   fill="none"
@@ -290,7 +290,7 @@ export function StorageQuota() {
                 {t('storage.persistence.persisted')}
               </p>
             ) : persistStatus.denied ? (
-              <p className="text-semantic-warning">{t('storage.persistence.denied')}</p>
+              <p className="text-semantic-warning-text">{t('storage.persistence.denied')}</p>
             ) : !persistStatus.supported ? (
               <p>{t('storage.persistence.unsupported')}</p>
             ) : (
@@ -324,7 +324,7 @@ export function StorageQuota() {
 
           <div aria-live="polite">
             {cleared && (
-              <p className="mt-3 text-xs text-semantic-success flex items-center gap-1.5">
+              <p className="mt-3 text-xs text-semantic-success-text flex items-center gap-1.5">
                 <svg
                   className="w-4 h-4 shrink-0"
                   fill="none"
@@ -343,12 +343,12 @@ export function StorageQuota() {
               </p>
             )}
             {clearPartial && (
-              <p role="status" className="mt-3 text-xs text-semantic-warning">
+              <p role="status" className="mt-3 text-xs text-semantic-warning-text">
                 {t('storage.clearPartial')}
               </p>
             )}
             {resetDone && (
-              <p className="mt-3 text-xs text-semantic-success flex items-center gap-1.5">
+              <p className="mt-3 text-xs text-semantic-success-text flex items-center gap-1.5">
                 <svg
                   className="w-4 h-4 shrink-0"
                   fill="none"
@@ -367,17 +367,17 @@ export function StorageQuota() {
               </p>
             )}
             {resetPartial && (
-              <p role="status" className="mt-3 text-xs text-semantic-warning">
+              <p role="status" className="mt-3 text-xs text-semantic-warning-text">
                 {t('storage.resetPartial')}
               </p>
             )}
             {resetBlocked && (
-              <p role="status" className="mt-3 text-xs text-semantic-warning">
+              <p role="status" className="mt-3 text-xs text-semantic-warning-text">
                 {t('storage.resetBlocked')}
               </p>
             )}
             {resetError && (
-              <p role="status" className="mt-3 text-xs text-semantic-error">
+              <p role="status" className="mt-3 text-xs text-semantic-error-text">
                 {t('storage.resetError')}
               </p>
             )}
@@ -398,7 +398,7 @@ export function StorageQuota() {
               type="button"
               onClick={() => void handleResetClick()}
               disabled={isResetting || isClearing}
-              className="w-full px-4 py-2 text-sm font-medium rounded-lg border border-semantic-error/40 text-semantic-error hover:bg-semantic-error/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus-visible:ring-2 focus-visible:ring-semantic-error outline-none"
+              className="w-full px-4 py-2 text-sm font-medium rounded-lg border border-semantic-error/40 text-semantic-error-text hover:bg-semantic-error/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus-visible:ring-2 focus-visible:ring-semantic-error outline-none"
             >
               {isResetting ? t('storage.resetting') : t('storage.resetButton')}
             </button>

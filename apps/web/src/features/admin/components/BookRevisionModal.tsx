@@ -56,13 +56,13 @@ export function BookRevisionModal({
         </div>
 
         {error && (
-          <div className="p-3 bg-semantic-error/10 border border-semantic-error/30 rounded-lg text-sm text-semantic-error">
+          <div className="p-3 bg-semantic-error/10 border border-semantic-error/30 rounded-lg text-sm text-semantic-error-text">
             {error}
           </div>
         )}
 
         {validationResult && !validationResult.isValid && (
-          <div className="p-3 bg-semantic-error/10 border border-semantic-error/30 rounded-lg text-sm text-semantic-error">
+          <div className="p-3 bg-semantic-error/10 border border-semantic-error/30 rounded-lg text-sm text-semantic-error-text">
             <p className="font-medium mb-1">{t('admin.createBookModal.validationErrors')}</p>
             <ul className="list-disc list-inside space-y-1">
               {validationResult.errors.map((err, i) => (

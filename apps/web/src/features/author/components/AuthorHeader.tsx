@@ -61,7 +61,7 @@ export function AuthorHeader({
               : saveStatus === 'saving'
                 ? 'bg-accent/20 text-accent'
                 : saveStatus === 'conflict' || saveStatus === 'error'
-                  ? 'bg-semantic-error/20 text-semantic-error'
+                  ? 'bg-semantic-error/20 text-semantic-error-text'
                   : 'bg-background-secondary text-foreground'
           }`}
         >

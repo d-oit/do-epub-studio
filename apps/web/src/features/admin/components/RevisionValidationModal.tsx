@@ -233,7 +233,7 @@ export function RevisionValidationModal({
         </div>
 
         {error && (
-          <div className="m-4 p-3 rounded bg-semantic-error/10 border border-semantic-error/30 text-xs text-semantic-error">
+          <div className="m-4 p-3 rounded bg-semantic-error/10 border border-semantic-error/30 text-xs text-semantic-error-text">
             {error}
           </div>
         )}

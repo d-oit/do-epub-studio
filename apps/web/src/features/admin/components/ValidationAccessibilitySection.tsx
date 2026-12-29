@@ -17,7 +17,7 @@ function ProfileSpecBadge({ profile }: { profile: AccessibilityProfile }) {
     <span
       className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium border ${
         profile.experimental
-          ? 'bg-semantic-warning/10 text-semantic-warning border-semantic-warning/20'
+          ? 'bg-semantic-warning/10 text-semantic-warning-text border-semantic-warning/20'
           : 'bg-accent/10 text-accent border-accent/20'
       }`}
     >
@@ -75,9 +75,9 @@ function ProfileEvidence({ profile }: { profile: AccessibilityProfile }) {
                 <span
                   className={
                     record.result === 'pass'
-                      ? 'text-semantic-success'
+                      ? 'text-semantic-success-text'
                       : record.result === 'fail'
-                        ? 'text-semantic-error'
+                        ? 'text-semantic-error-text'
                         : 'text-foreground-muted'
                   }
                 >

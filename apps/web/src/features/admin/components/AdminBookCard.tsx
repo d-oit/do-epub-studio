@@ -73,7 +73,7 @@ export function AdminBookCard({
             type="button"
             onClick={() => onArchive(book)}
             disabled={isArchiving}
-            className="touch-target inline-flex items-center text-xs font-medium text-semantic-error hover:opacity-80 disabled:opacity-50"
+            className="touch-target inline-flex items-center text-xs font-medium text-semantic-error-text hover:opacity-80 disabled:opacity-50"
           >
             {isArchiving ? '...' : t('admin.books.archive')}
           </button>

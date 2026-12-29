@@ -12,9 +12,9 @@ export function FindingsGroupList({
   if (items.length === 0) return null;
   const badgeColor =
     variant === 'error'
-      ? 'bg-semantic-error/10 text-semantic-error border-semantic-error/30'
+      ? 'bg-semantic-error/10 text-semantic-error-text border-semantic-error/30'
       : variant === 'warning'
-        ? 'bg-semantic-warning/10 text-semantic-warning border-semantic-warning/30'
+        ? 'bg-semantic-warning/10 text-semantic-warning-text border-semantic-warning/30'
         : 'bg-accent/10 text-accent border-accent/30';
 
   return (

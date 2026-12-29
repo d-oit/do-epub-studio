@@ -258,7 +258,10 @@ export function AuthorEpubPreview({
         </p>
       )}
       {status === 'error' && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-semantic-error">
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 text-sm text-semantic-error-text"
+        >
           <p>{error ?? t('author.preview.error')}</p>
           <Button type="button" variant="secondary" onClick={() => setRetryKey((key) => key + 1)}>
             {t('author.preview.retry')}

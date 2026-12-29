@@ -112,7 +112,7 @@ export function AuthorAssetsPanel({
 
       {(actionError || loadError) && (
         <div className="mt-3 flex flex-wrap items-center gap-3" role="alert">
-          <p className="text-sm text-semantic-error">
+          <p className="text-sm text-semantic-error-text">
             {actionError ?? t('author.assets.loadError')}
           </p>
           {loadError && (

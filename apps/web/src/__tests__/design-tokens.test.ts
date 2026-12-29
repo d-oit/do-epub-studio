@@ -13,13 +13,16 @@ type Oklch = { l: number; c: number; h: number };
  * globals.css, so the contrast test below fails when a token drifts, not just
  * when this file's expectations drift.
  */
-function readOklch(region: string, token: string): Oklch {
+function readOklch(region: string, token: string, fallbackRegion?: string): Oklch {
   const declaration = new RegExp(`--color-${token}\\s*:\\s*(oklch\\([^)]*\\)|var\\(--[\\w-]+\\))`);
   const value = region.match(declaration)?.[1];
-  if (!value) throw new Error(`--color-${token} not found in region`);
+  if (!value) {
+    if (fallbackRegion) return readOklch(fallbackRegion, token);
+    throw new Error(`--color-${token} not found in region`);
+  }
   if (value.startsWith('var(')) {
     const ref = value.slice(4, -1).replace(/^--color-/, '');
-    return readOklch(region, ref);
+    return readOklch(region, ref, fallbackRegion);
   }
   const [lightness, chroma, hue] = value.slice(6, -1).trim().split(/\s+/);
   if (!lightness || !chroma || !hue) throw new Error(`bad oklch() for --color-${token}`);
@@ -49,18 +52,41 @@ function oklchToLinearSrgb({ l, c, h }: Oklch): [number, number, number] {
   ];
 }
 
-/* WCAG 2.x relative luminance of one linear sRGB channel: gamma-encode, clip
-   to the sRGB gamut (the worst-case rendering axe-core measures), linearize. */
-function channelLuminance(channel: number): number {
+/** Gamma-encode and clip one linear sRGB channel to the rendered sRGB gamut. */
+function gammaClipChannel(channel: number): number {
   const gamma = channel <= 0.0031308 ? 12.92 * channel : 1.055 * channel ** (1 / 2.4) - 0.055;
-  const clipped = Math.min(1, Math.max(0, gamma));
-  return clipped <= 0.04045 ? clipped / 12.92 : ((clipped + 0.055) / 1.055) ** 2.4;
+  return Math.min(1, Math.max(0, gamma));
 }
 
+/** Linearize one gamma-encoded sRGB channel for WCAG relative luminance. */
+function linearizeGammaChannel(channel: number): number {
+  return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+}
+
+/** Convert OKLCH to the clipped, gamma-encoded sRGB channels a browser renders. */
+function oklchToGammaSrgb(color: Oklch): [number, number, number] {
+  const [red, green, blue] = oklchToLinearSrgb(color);
+  return [gammaClipChannel(red), gammaClipChannel(green), gammaClipChannel(blue)];
+}
+
+/** Composite two gamma-encoded sRGB colors, matching CSS alpha rendering. */
+function compositeGammaSrgb(
+  foreground: [number, number, number],
+  background: [number, number, number],
+  alpha: number,
+): [number, number, number] {
+  return [
+    alpha * foreground[0] + (1 - alpha) * background[0],
+    alpha * foreground[1] + (1 - alpha) * background[1],
+    alpha * foreground[2] + (1 - alpha) * background[2],
+  ];
+}
+
+/** WCAG 2.x relative luminance of clipped gamma-encoded sRGB channels. */
 function relativeLuminance([r, g, b]: [number, number, number]): number {
-  const red = channelLuminance(r);
-  const green = channelLuminance(g);
-  const blue = channelLuminance(b);
+  const red = linearizeGammaChannel(r);
+  const green = linearizeGammaChannel(g);
+  const blue = linearizeGammaChannel(b);
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
@@ -68,6 +94,22 @@ function contrastRatio(first: number, second: number): number {
   const lighter = Math.max(first, second);
   const darker = Math.min(first, second);
   return (lighter + 0.05) / (darker + 0.05);
+}
+
+function readThemeRegions(cssContent: string) {
+  const p3Start = cssContent.indexOf('@media (color-gamut: p3)');
+  const darkStart = cssContent.search(/\[data-theme=['"]?dark['"]?\]/);
+  const sepiaStart = cssContent.search(/\[data-theme=['"]?sepia['"]?\]/);
+  const themeEnd = cssContent.indexOf('@theme');
+  if (p3Start < 0 || darkStart < 0 || sepiaStart < 0 || themeEnd < 0) {
+    throw new Error('Could not isolate all theme regions in globals.css');
+  }
+  return {
+    light: cssContent.slice(0, p3Start),
+    p3: cssContent.slice(p3Start, darkStart),
+    dark: cssContent.slice(darkStart, sepiaStart),
+    sepia: cssContent.slice(sepiaStart, themeEnd),
+  };
 }
 
 describe('Design Tokens', () => {
@@ -144,55 +186,86 @@ describe('Design Tokens', () => {
     expect(cssContent).toMatch(/\[data-theme=["']?sepia["']?\]/);
   });
 
-  it('pins the text-safe semantic success/error tokens and their @theme exposure', () => {
+  it('pins every text-safe semantic token per region and its @theme exposure', () => {
     const cssContent = fs.readFileSync(CSS_PATH, 'utf-8');
+    const { light, p3, dark, sepia } = readThemeRegions(cssContent);
+    const lightTokens: Record<string, string> = {
+      'semantic-info-text': 'oklch(47% 0.1 215.2)',
+      'semantic-success-text': 'oklch(47% 0.11 162.5)',
+      'semantic-error-text': 'oklch(45% 0.208 25.3)',
+      'semantic-warning-text': 'oklch(48% 0.12 70.1)',
+    };
+    const cases: Array<[string, string, Record<string, string>]> = [
+      ['light', light, lightTokens],
+      ['p3', p3, lightTokens],
+      [
+        'dark',
+        dark,
+        {
+          'semantic-info-text': 'oklch(80% 0.13 215.2)',
+          'semantic-success-text': 'oklch(75% 0.18 162.5)',
+          'semantic-error-text': 'oklch(81% 0.22 25.3)',
+          'semantic-warning-text': 'oklch(80% 0.18 70.1)',
+        },
+      ],
+      [
+        'sepia',
+        sepia,
+        {
+          'semantic-info-text': 'oklch(44% 0.1 215)',
+          'semantic-success-text': 'oklch(45% 0.12 150)',
+          'semantic-error-text': 'oklch(46% 0.2 25)',
+          'semantic-warning-text': 'oklch(43% 0.12 85)',
+        },
+      ],
+    ];
 
-    // Light and P3-light share the first two values (the P3 block re-declares
-    // them, mirroring --color-semantic-info-text); sepia and dark differ.
-    expect(cssContent).toContain('--color-semantic-success-text: oklch(52% 0.11 162.5)');
-    expect(cssContent).toContain('--color-semantic-error-text: oklch(53% 0.208 25.3)');
-    expect(cssContent).toContain('--color-semantic-success-text: oklch(45% 0.12 150)');
-    expect(cssContent).toContain('--color-semantic-error-text: oklch(50% 0.2 25)');
-    expect(cssContent).toContain('--color-semantic-success-text: oklch(75% 0.18 162.5)');
-    expect(cssContent).toContain('--color-semantic-error-text: oklch(70% 0.22 25.3)');
-    expect(cssContent).toContain(
-      '--color-semantic-success-text: var(--color-semantic-success-text)',
-    );
-    expect(cssContent).toContain('--color-semantic-error-text: var(--color-semantic-error-text)');
+    for (const [theme, region, tokens] of cases) {
+      for (const [token, value] of Object.entries(tokens)) {
+        expect(region, `${theme} ${token}`).toContain(`--color-${token}: ${value}`);
+      }
+    }
+    for (const kind of ['info', 'success', 'error', 'warning']) {
+      expect(cssContent).toContain(
+        `--color-semantic-${kind}-text: var(--color-semantic-${kind}-text)`,
+      );
+    }
 
     // The raw P3 error override must keep the base 53% lightness: the previous
     // 63.7% value measured 3.81:1 on the light surface (WCAG 1.4.3 failure).
     expect(cssContent).toContain('--color-semantic-error: oklch(53% 0.22 25.3)');
   });
 
-  it('computes >= 4.5:1 contrast for semantic -text tokens on each theme surface', () => {
+  it('computes >= 4.5:1 for every semantic text token on bases and raw tints', () => {
     const cssContent = fs.readFileSync(CSS_PATH, 'utf-8');
-    const p3Start = cssContent.indexOf('@media (color-gamut: p3)');
-    const darkStart = cssContent.search(/\[data-theme=['"]?dark['"]?\]/);
-    const sepiaStart = cssContent.search(/\[data-theme=['"]?sepia['"]?\]/);
-    const light = cssContent.slice(0, p3Start);
-    const p3 = cssContent.slice(p3Start, darkStart);
-    const dark = cssContent.slice(darkStart, sepiaStart);
-    const sepia = cssContent.slice(sepiaStart, cssContent.indexOf('@theme'));
-
-    // P3-light re-declares the light values, so the light cases cover it; pin
-    // that the re-declaration exists so a future edit cannot silently drop it.
-    expect(p3).toContain('--color-semantic-success-text: oklch(52% 0.11 162.5)');
-    expect(p3).toContain('--color-semantic-error-text: oklch(53% 0.208 25.3)');
-
-    const cases: Array<[string, string, string]> = [
-      ['light success-text', light, 'semantic-success-text'],
-      ['light error-text', light, 'semantic-error-text'],
-      ['sepia success-text', sepia, 'semantic-success-text'],
-      ['sepia error-text', sepia, 'semantic-error-text'],
-      ['dark success-text', dark, 'semantic-success-text'],
-      ['dark error-text', dark, 'semantic-error-text'],
+    const { light, p3, dark, sepia } = readThemeRegions(cssContent);
+    const cases: Array<[string, string, string | undefined]> = [
+      ['light', light, undefined],
+      // P3 redeclares semantic colors but inherits all three light bases.
+      ['p3', p3, light],
+      ['dark', dark, undefined],
+      ['sepia', sepia, undefined],
     ];
-    for (const [label, region, token] of cases) {
-      const foreground = relativeLuminance(oklchToLinearSrgb(readOklch(region, token)));
-      const surface = relativeLuminance(oklchToLinearSrgb(readOklch(region, 'surface')));
-      const ratio = contrastRatio(foreground, surface);
-      expect(ratio, `${label} contrast on surface`).toBeGreaterThanOrEqual(4.5);
+    const kinds = ['success', 'error', 'info', 'warning'] as const;
+    const bases = ['background', 'surface', 'background-tertiary'] as const;
+
+    for (const [theme, region, fallback] of cases) {
+      for (const kind of kinds) {
+        const foreground = oklchToGammaSrgb(readOklch(region, `semantic-${kind}-text`, fallback));
+        const raw = oklchToGammaSrgb(readOklch(region, `semantic-${kind}`, fallback));
+        for (const base of bases) {
+          const background = oklchToGammaSrgb(readOklch(region, base, fallback));
+          const surfaces: Array<[string, [number, number, number]]> = [
+            ['base', background],
+            ['/10', compositeGammaSrgb(raw, background, 0.1)],
+            ['/20', compositeGammaSrgb(raw, background, 0.2)],
+          ];
+          for (const [tint, surface] of surfaces) {
+            const ratio = contrastRatio(relativeLuminance(foreground), relativeLuminance(surface));
+            expect(ratio, `${theme} ${kind}-text on ${base} ${tint}`).toBeGreaterThanOrEqual(4.5);
+          }
+        }
+      }
     }
   });
 });

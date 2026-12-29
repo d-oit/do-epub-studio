@@ -119,7 +119,7 @@ export function BookEditModal({
         </div>
 
         {editError && (
-          <div className="p-3 bg-semantic-error/10 border border-semantic-error/30 rounded-lg text-sm text-semantic-error">
+          <div className="p-3 bg-semantic-error/10 border border-semantic-error/30 rounded-lg text-sm text-semantic-error-text">
             {editError}
           </div>
         )}
