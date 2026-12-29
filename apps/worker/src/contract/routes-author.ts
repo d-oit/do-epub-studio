@@ -3,6 +3,7 @@ import {
   ApplyFeedbackBodySchema,
   CreateBookSchema,
   ImportEpubBodySchema,
+  PublishManuscriptBodySchema,
   SaveManuscriptDraftSchema,
   ApiActionSuccessEnvelopeSchema,
 } from '@do-epub-studio/schema';
@@ -41,7 +42,8 @@ export const authorRoutes: ApiContractEntry[] = [
     path: '/api/author/books/:id/publish',
     method: 'POST',
     auth: 'author',
-    statusCodes: [200, 201],
+    statusCodes: [200, 201, 409],
+    request: { body: PublishManuscriptBodySchema },
   },
   {
     path: '/api/author/books/:id/import-epub',

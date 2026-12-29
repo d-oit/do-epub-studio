@@ -493,6 +493,14 @@ export const zh: Record<TranslationKeys, TranslationValue> = {
     '确认后，编辑调度会把您所选段落的文本发送给符合零保留要求的合格云端服务商。只有您明确运行云端检查时才会发送文本，文本绝不用于训练，在此确认之前云端辅助保持关闭。仅对本书生效。',
   'asst.cloudConsentModalConfirm': '允许云端辅助',
   'asst.cloudConsentModalCancel': '取消',
+  'asst.dispatching': 'Dispatching…',
+  'asst.cloudDispatchFailed': 'Cloud dispatch failed. Please try again.',
+  'asst.cloudDispatchConfirmTitle': 'Confirm cloud dispatch',
+  'asst.cloudDispatchConfirmBody':
+    'The following chapters will be sent to the qualified cloud provider for review:',
+  'asst.cloudDispatchConfirmNote':
+    'This text leaves your browser. The provider is zero-retention and does not train on your content. This confirmation applies to this single dispatch only.',
+  'asst.cloudDispatchConfirmSend': 'Send to cloud',
   'asst.rejected': '因缺少依据被拒绝',
   'asst.staleCitation': '引用后原稿已更改',
   'asst.unknownReference': '未知引用',
@@ -1011,6 +1019,12 @@ export const zh: Record<TranslationKeys, TranslationValue> = {
   'portability.exportInProgress': 'Preparing export…',
   'portability.exportDone': 'Export ready — download started',
   'portability.exportFailed': 'Export failed. Please try again.',
+  'portability.exportPendingSync': {
+    other: 'You have {count} unsynced changes. Please wait for them to sync before exporting.',
+  },
+  'portability.exportPartial': {
+    other: 'Export completed with {count} book files missing. Some books could not be included.',
+  },
   'portability.includeBookFiles': 'Include book files (EPUB) in the archive',
   'portability.includeBookFilesHint':
     'Book files are added only when you opt in. They are downloaded through the same signed, access-checked download path used by the reader.',
@@ -1060,6 +1074,7 @@ export const zh: Record<TranslationKeys, TranslationValue> = {
   'author.metadata.a11y.summaryPlaceholder': '说明结构导航、图像替代描述或已知限制。',
   'author.metadata.a11y.pageBreakSource': '印刷分页来源 (dc:source)',
   'author.metadata.a11y.pageBreakSourcePlaceholder': '例如：ISBN 978-0-00-000000-0',
+  'author.downloadRecovery': '下载恢复副本',
   'author.publish.a11y.heading': '发布前无障碍建议',
   'author.publish.a11y.notCertification': '仅限自动化检查，不构成无障碍认证。仍需人工审查。',
   'author.publish.a11y.clean': '未发现自动化无障碍建议。',

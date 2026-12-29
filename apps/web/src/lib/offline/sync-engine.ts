@@ -434,3 +434,13 @@ export async function retrySyncItem(id: string): Promise<void> {
   await updateSyncQueueItem(item);
   await syncAll();
 }
+
+/**
+ * Issue #1688: returns the count of sync queue items that have not yet
+ * reached a terminal state. Used by the portability export flow to decide
+ * whether the archive can be considered complete.
+ */
+export async function getPendingSyncCount(): Promise<number> {
+  const queue = await getSyncQueue();
+  return queue.filter((item) => !item.permanentError).length;
+}

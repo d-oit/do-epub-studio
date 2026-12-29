@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-20T19:09:26.049Z",
+  "generatedAt": "2026-12-27T20:44:09.666Z",
   "routes": [
     {
       "path": "/api/admin/account/mfa/passkey/:id",
@@ -70,6 +70,21 @@
           ],
           "additionalProperties": false
         }
+      },
+      "responseSchemaShape": null
+    },
+    {
+      "path": "/api/admin/books/:id/permanent",
+      "method": "DELETE",
+      "auth": "admin-step-up",
+      "statusCodes": [
+        200,
+        409
+      ],
+      "responseKind": "json",
+      "requestSchemaShape": {
+        "query": null,
+        "body": null
       },
       "responseSchemaShape": null
     },
@@ -4620,6 +4635,20 @@
       "responseSchemaShape": null
     },
     {
+      "path": "/api/admin/books/:id/restore",
+      "method": "POST",
+      "auth": "admin-step-up",
+      "statusCodes": [
+        200
+      ],
+      "responseKind": "json",
+      "requestSchemaShape": {
+        "query": null,
+        "body": null
+      },
+      "responseSchemaShape": null
+    },
+    {
       "path": "/api/admin/books/:id/revisions/:revisionId/migrate",
       "method": "POST",
       "auth": "admin-step-up",
@@ -5498,6 +5527,9 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 9007199254740991
+            },
+            "previewOnly": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -5514,12 +5546,27 @@
       "auth": "author",
       "statusCodes": [
         200,
-        201
+        201,
+        409
       ],
       "responseKind": "json",
       "requestSchemaShape": {
         "query": null,
-        "body": null
+        "body": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "expectedVersion": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "expectedVersion"
+          ],
+          "additionalProperties": false
+        }
       },
       "responseSchemaShape": null
     },

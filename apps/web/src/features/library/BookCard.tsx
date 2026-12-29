@@ -12,21 +12,26 @@ function OfflineControl({ bookId }: { bookId: string }) {
   if (status.kind === 'ready') {
     return (
       <span className="mt-3 flex items-center gap-2 text-xs text-semantic-success-text">
-        <svg
-          className="size-4"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-        </svg>
-        {t('library.offline.ready')}
+        {/* GOAP-318: the status label is its own live region so the remove
+            button stays outside it (interactive content does not belong in a
+            status region); the control meets the 44px touch-target mandate. */}
+        <span role="status" className="inline-flex items-center gap-2">
+          <svg
+            className="size-4"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+          </svg>
+          {t('library.offline.ready')}
+        </span>
         <button
           type="button"
           onClick={() => void remove()}
           disabled={busy}
-          className="text-foreground-muted underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
+          className="touch-target text-foreground-muted underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
         >
           {t('library.offline.remove')}
         </button>
@@ -51,7 +56,7 @@ function OfflineControl({ bookId }: { bookId: string }) {
           type="button"
           onClick={() => void remove()}
           disabled={busy}
-          className="text-foreground-muted underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
+          className="touch-target text-foreground-muted underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
         >
           {t('library.offline.retryRemove')}
         </button>
@@ -63,7 +68,9 @@ function OfflineControl({ bookId }: { bookId: string }) {
     return (
       <span className="mt-3 flex items-center gap-2 text-xs text-foreground-muted">
         <span className="size-3 animate-spin rounded-full border border-current border-t-transparent" />
-        {t('library.offline.downloading')}
+        {/* GOAP-318: only the label is a live region — the percentage stays
+            readable on demand but is not re-announced on every progress tick. */}
+        <span role="status">{t('library.offline.downloading')}</span>
         {status.percent !== null ? ` ${status.percent}%` : ''}
       </span>
     );
@@ -76,7 +83,7 @@ function OfflineControl({ bookId }: { bookId: string }) {
       type="button"
       onClick={() => void download()}
       disabled={busy}
-      className="mt-3 rounded-md border border-border px-2.5 py-1 text-xs text-foreground hover:bg-background-tertiary disabled:opacity-50"
+      className="touch-target mt-3 rounded-md border border-border px-2.5 py-1 text-xs text-foreground hover:bg-background-tertiary disabled:opacity-50"
     >
       {label}
     </button>
@@ -114,8 +121,6 @@ export function BookCard({ book }: { book: LibraryBookResponse }) {
               fill="none"
               stroke="currentColor"
               strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
               className="size-6"
             >
               <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />

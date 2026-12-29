@@ -147,6 +147,7 @@
 | 305 | GOAP-305 telemetry retention that actually runs (A8) | `plans/305-goap-telemetry-retention.md` | DONE (implementation + standalone Worker CI deploy workflow wired via #1542; awaiting operator production run & first live cron firing per ADR-310 §5) |
 | 316 | Adapt do-harness release governance for d.o.EPUB Studio (GOAP-316) | `plans/316-goap-harness-release-governance.md` | DONE — #1525 closed via #1530 with proposal automation in #1594 |
 | 317 | Impeccable reader/library P0/P1 fixes (GOAP-317) | `plans/317-goap-impeccable-p0-p1-fixes.md` | DONE — steps 1–5 complete on PR #1735 (step 1 = 6b19463b, distill + layout/colorize in follow-up commits); critique backlog auto-closed on fingerprint change; pre-existing storage-quota @pwa flake proven via stash A/B and documented in agents-docs/LEARNINGS.md |
+| 318 | Impeccable round 2 — reader draft-hydration regression + detector text floor, library a11y P2s, admin/author semantic-text colorize (GOAP-318) | `plans/318-goap-impeccable-round2-fixes.md` | IN PROGRESS — PR 1 (F4 shared draft-document owner in the reader store, F11 >=11px toolbar status text, library 44px touch targets + status live regions) implemented with regression tests; PR 2 (49 text-semantic-* migrations + revised -text tokens) planned from the approved Phase 1 plan |
 
 ## Proposed
 

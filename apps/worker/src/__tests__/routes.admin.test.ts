@@ -490,25 +490,17 @@ describe('Admin Routes', () => {
     });
   });
 
-  describe('DELETE /api/admin/books/:id — cascade delete', () => {
-    it('soft-deletes book and cascades to all child tables + R2 objects', async () => {
+  describe('DELETE /api/admin/books/:id — soft archive', () => {
+    it('archives the book without cascading to child rows or R2 objects', async () => {
       mockAdminAuth();
       mockStepUpAssured();
 
-      // Book exists and is not archived
-      mockQueryFirst.mockResolvedValue({ id: 'book-1' });
-      // R2 file objects to delete
-      const mockBucketDelete = vi.fn().mockResolvedValue(undefined);
+      mockQueryFirst.mockResolvedValue({ id: 'book-1', archived_at: null });
+      const mockBucketDelete = vi.fn();
       (env as unknown as Record<string, unknown>).BOOKS_BUCKET = {
         ...env.BOOKS_BUCKET,
         delete: mockBucketDelete,
       };
-
-      mockQueryAll.mockResolvedValue([
-        { storage_key: 'books/book-1/file-a.epub' },
-        { storage_key: 'books/book-1/file-b.epub' },
-      ]);
-      mockTransaction.mockResolvedValue(undefined);
 
       const res = await app.fetch(
         new Request('http://localhost/api/admin/books/book-1', {
@@ -520,33 +512,20 @@ describe('Admin Routes', () => {
       );
 
       expect(res.status).toBe(200);
-      const body: { ok: boolean; data: Record<string, unknown>; error: { code: string } } =
+      const body: { ok: boolean; data: { archived: boolean; recoverable: boolean } } =
         await res.json();
-      expect(body.data.r2ObjectsDeleted).toBe(2);
-
-      // Verify R2 delete called for each file
-      expect(mockBucketDelete).toHaveBeenCalledTimes(2);
-      expect(mockBucketDelete).toHaveBeenCalledWith('books/book-1/file-a.epub');
-      expect(mockBucketDelete).toHaveBeenCalledWith('books/book-1/file-b.epub');
-
-      // Verify transaction contains all 9 cascade statements
-      expect(mockTransaction).toHaveBeenCalled();
-      const txArgs = mockTransaction.mock.calls[0]?.[1] as Array<{ sql: string }> | undefined;
-      expect(txArgs).toBeDefined();
-      expect(txArgs).toHaveLength(9);
-      const sqls = (txArgs ?? []).map((s) => s.sql).join('\n');
-      expect(sqls).toContain('DELETE FROM reading_insights');
-      expect(sqls).toContain('DELETE FROM reading_progress');
-      expect(sqls).toContain('DELETE FROM bookmarks');
-      expect(sqls).toContain('DELETE FROM highlights');
-      expect(sqls).toContain('DELETE FROM comments');
-      expect(sqls).toContain('DELETE FROM reader_sessions');
-      expect(sqls).toContain('DELETE FROM book_access_grants');
-      expect(sqls).toContain('DELETE FROM book_files');
-      expect(sqls).toContain('UPDATE books SET archived_at');
+      expect(body.data).toEqual({ archived: true, recoverable: true });
+      expect(mockExecute).toHaveBeenCalledWith(
+        env,
+        "UPDATE books SET archived_at = datetime('now') WHERE id = ?",
+        ['book-1'],
+      );
+      expect(mockQueryAll).not.toHaveBeenCalled();
+      expect(mockTransaction).not.toHaveBeenCalled();
+      expect(mockBucketDelete).not.toHaveBeenCalled();
     });
 
-    it('returns 404 when book not found or already archived', async () => {
+    it('returns 404 when book not found', async () => {
       mockAdminAuth();
       mockStepUpAssured();
 
@@ -563,12 +542,172 @@ describe('Admin Routes', () => {
 
       expect(res.status).toBe(404);
     });
+  });
+
+  describe('POST /api/admin/books/:id/restore', () => {
+    it('clears archived_at for an archived book', async () => {
+      mockAdminAuth();
+      mockStepUpAssured();
+
+      mockQueryFirst.mockResolvedValue({ id: 'book-1', archived_at: '2026-12-01T00:00:00Z' });
+
+      const res = await app.fetch(
+        new Request('http://localhost/api/admin/books/book-1/restore', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer admin-token' },
+        }),
+        env,
+        makePassThroughContext(),
+      );
+
+      expect(res.status).toBe(200);
+      const body: { ok: boolean; data: { restored: boolean } } = await res.json();
+      expect(body.data.restored).toBe(true);
+      expect(mockExecute).toHaveBeenCalledWith(
+        env,
+        'UPDATE books SET archived_at = NULL WHERE id = ?',
+        ['book-1'],
+      );
+    });
+
+    it('returns restored false when the book is not archived', async () => {
+      mockAdminAuth();
+      mockStepUpAssured();
+
+      mockQueryFirst.mockResolvedValue({ id: 'book-1', archived_at: null });
+
+      const res = await app.fetch(
+        new Request('http://localhost/api/admin/books/book-1/restore', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer admin-token' },
+        }),
+        env,
+        makePassThroughContext(),
+      );
+
+      expect(res.status).toBe(200);
+      const body: { ok: boolean; data: { restored: boolean; reason: string } } = await res.json();
+      expect(body.data).toEqual({ restored: false, reason: 'not-archived' });
+      expect(mockExecute).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 when the book is missing', async () => {
+      mockAdminAuth();
+      mockStepUpAssured();
+
+      mockQueryFirst.mockResolvedValue(null);
+
+      const res = await app.fetch(
+        new Request('http://localhost/api/admin/books/nonexistent/restore', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer admin-token' },
+        }),
+        env,
+        makePassThroughContext(),
+      );
+
+      expect(res.status).toBe(404);
+    });
+  });
+
+  describe('DELETE /api/admin/books/:id/permanent — cascade delete', () => {
+    it('permanently deletes book and cascades to all child tables + R2 objects', async () => {
+      mockAdminAuth();
+      mockStepUpAssured();
+
+      mockQueryFirst.mockResolvedValue({ id: 'book-1', archived_at: '2026-12-01T00:00:00Z' });
+      const mockBucketDelete = vi.fn().mockResolvedValue(undefined);
+      (env as unknown as Record<string, unknown>).BOOKS_BUCKET = {
+        ...env.BOOKS_BUCKET,
+        delete: mockBucketDelete,
+      };
+
+      mockQueryAll.mockResolvedValue([
+        { storage_key: 'books/book-1/file-a.epub' },
+        { storage_key: 'books/book-1/file-b.epub' },
+      ]);
+      mockTransaction.mockResolvedValue(undefined);
+
+      const res = await app.fetch(
+        new Request('http://localhost/api/admin/books/book-1/permanent', {
+          method: 'DELETE',
+          headers: { Authorization: 'Bearer admin-token' },
+        }),
+        env,
+        makePassThroughContext(),
+      );
+
+      expect(res.status).toBe(200);
+      const body: { ok: boolean; data: Record<string, unknown>; error: { code: string } } =
+        await res.json();
+      expect(body.data.permanentlyDeleted).toBe(true);
+      expect(body.data.r2ObjectsDeleted).toBe(2);
+
+      expect(mockBucketDelete).toHaveBeenCalledTimes(2);
+      expect(mockBucketDelete).toHaveBeenCalledWith('books/book-1/file-a.epub');
+      expect(mockBucketDelete).toHaveBeenCalledWith('books/book-1/file-b.epub');
+
+      expect(mockTransaction).toHaveBeenCalled();
+      const txArgs = mockTransaction.mock.calls[0]?.[1] as Array<{ sql: string }> | undefined;
+      expect(txArgs).toBeDefined();
+      expect(txArgs).toHaveLength(10);
+      const sqls = (txArgs ?? []).map((s) => s.sql).join('\n');
+      expect(sqls).toContain('DELETE FROM reading_insights');
+      expect(sqls).toContain('DELETE FROM reading_progress');
+      expect(sqls).toContain('DELETE FROM bookmarks');
+      expect(sqls).toContain('DELETE FROM highlights');
+      expect(sqls).toContain('DELETE FROM comments');
+      expect(sqls).toContain('DELETE FROM reader_sessions');
+      expect(sqls).toContain('DELETE FROM book_access_grants');
+      expect(sqls).toContain('DELETE FROM book_files');
+      expect(sqls).toContain('DELETE FROM book_manuscript_drafts');
+      expect(sqls).toContain('DELETE FROM books');
+    });
+
+    it('rejects permanent deletion until the book is archived', async () => {
+      mockAdminAuth();
+      mockStepUpAssured();
+
+      mockQueryFirst.mockResolvedValue({ id: 'book-1', archived_at: null });
+
+      const res = await app.fetch(
+        new Request('http://localhost/api/admin/books/book-1/permanent', {
+          method: 'DELETE',
+          headers: { Authorization: 'Bearer admin-token' },
+        }),
+        env,
+        makePassThroughContext(),
+      );
+
+      expect(res.status).toBe(409);
+      const body: { error: { code: string } } = await res.json();
+      expect(body.error.code).toBe('BOOK_NOT_ARCHIVED');
+      expect(mockTransaction).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 when book not found', async () => {
+      mockAdminAuth();
+      mockStepUpAssured();
+
+      mockQueryFirst.mockResolvedValue(null);
+
+      const res = await app.fetch(
+        new Request('http://localhost/api/admin/books/nonexistent/permanent', {
+          method: 'DELETE',
+          headers: { Authorization: 'Bearer admin-token' },
+        }),
+        env,
+        makePassThroughContext(),
+      );
+
+      expect(res.status).toBe(404);
+    });
 
     it('succeeds even when R2 delete fails', async () => {
       mockAdminAuth();
       mockStepUpAssured();
 
-      mockQueryFirst.mockResolvedValue({ id: 'book-1' });
+      mockQueryFirst.mockResolvedValue({ id: 'book-1', archived_at: '2026-12-01T00:00:00Z' });
       const mockBucketDelete = vi.fn().mockRejectedValue(new Error('R2 unavailable'));
       (env as unknown as Record<string, unknown>).BOOKS_BUCKET = {
         ...env.BOOKS_BUCKET,
@@ -579,7 +718,7 @@ describe('Admin Routes', () => {
       mockTransaction.mockResolvedValue(undefined);
 
       const res = await app.fetch(
-        new Request('http://localhost/api/admin/books/book-1', {
+        new Request('http://localhost/api/admin/books/book-1/permanent', {
           method: 'DELETE',
           headers: { Authorization: 'Bearer admin-token' },
         }),
@@ -587,11 +726,9 @@ describe('Admin Routes', () => {
         makePassThroughContext(),
       );
 
-      // DB cascade should still succeed even if R2 fails
       expect(res.status).toBe(200);
       const body: { ok: boolean; data: Record<string, unknown>; error: { code: string } } =
         await res.json();
-      // r2ObjectsDeleted reports attempted count, not success count
       expect(body.data.r2ObjectsDeleted).toBe(1);
       expect(mockTransaction).toHaveBeenCalled();
     });
@@ -600,19 +737,18 @@ describe('Admin Routes', () => {
       mockAdminAuth();
       mockStepUpAssured();
 
-      mockQueryFirst.mockResolvedValue({ id: 'book-1' });
+      mockQueryFirst.mockResolvedValue({ id: 'book-1', archived_at: '2026-12-01T00:00:00Z' });
       const mockBucketDelete = vi.fn();
       (env as unknown as Record<string, unknown>).BOOKS_BUCKET = {
         ...env.BOOKS_BUCKET,
         delete: mockBucketDelete,
       };
 
-      // No files for this book
       mockQueryAll.mockResolvedValue([]);
       mockTransaction.mockResolvedValue(undefined);
 
       const res = await app.fetch(
-        new Request('http://localhost/api/admin/books/book-1', {
+        new Request('http://localhost/api/admin/books/book-1/permanent', {
           method: 'DELETE',
           headers: { Authorization: 'Bearer admin-token' },
         }),
@@ -632,7 +768,7 @@ describe('Admin Routes', () => {
       mockAdminAuth();
       mockStepUpAssured();
 
-      mockQueryFirst.mockResolvedValue({ id: 'book-1' });
+      mockQueryFirst.mockResolvedValue({ id: 'book-1', archived_at: '2026-12-01T00:00:00Z' });
       const mockBucketDelete = vi.fn().mockResolvedValue(undefined);
       (env as unknown as Record<string, unknown>).BOOKS_BUCKET = {
         ...env.BOOKS_BUCKET,
@@ -643,7 +779,7 @@ describe('Admin Routes', () => {
       mockTransaction.mockResolvedValue(undefined);
 
       await app.fetch(
-        new Request('http://localhost/api/admin/books/book-1', {
+        new Request('http://localhost/api/admin/books/book-1/permanent', {
           method: 'DELETE',
           headers: { Authorization: 'Bearer admin-token' },
         }),
@@ -655,9 +791,8 @@ describe('Admin Routes', () => {
         Array<{ sql: string; args: unknown[] }> | undefined;
       expect(txArgs).toBeDefined();
 
-      // Each DELETE statement should bind the book ID as first argument
       for (const stmt of txArgs ?? []) {
-        if (stmt.sql.startsWith('DELETE FROM') || stmt.sql.startsWith('UPDATE books')) {
+        if (stmt.sql.startsWith('DELETE FROM')) {
           expect(stmt.args[0]).toBe('book-1');
         }
       }

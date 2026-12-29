@@ -509,6 +509,14 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
     'पुष्टि करने पर संपादकीय डिस्पैच आपके चुने हुए अंशों का पाठ योग्य शून्य-प्रतिधारण क्लाउड प्रदाता को भेज सकता है। पाठ केवल तब भेजा जाता है जब आप स्पष्ट रूप से क्लाउड जाँच चलाते हैं, प्रशिक्षण के लिए कभी उपयोग नहीं होता, और यहाँ पुष्टि करने तक क्लाउड सहायता बंद रहती है। यह केवल इस पुस्तक पर लागू होता है।',
   'asst.cloudConsentModalConfirm': 'क्लाउड सहायता की अनुमति दें',
   'asst.cloudConsentModalCancel': 'रद्द करें',
+  'asst.dispatching': 'Dispatching…',
+  'asst.cloudDispatchFailed': 'Cloud dispatch failed. Please try again.',
+  'asst.cloudDispatchConfirmTitle': 'Confirm cloud dispatch',
+  'asst.cloudDispatchConfirmBody':
+    'The following chapters will be sent to the qualified cloud provider for review:',
+  'asst.cloudDispatchConfirmNote':
+    'This text leaves your browser. The provider is zero-retention and does not train on your content. This confirmation applies to this single dispatch only.',
+  'asst.cloudDispatchConfirmSend': 'Send to cloud',
   'asst.rejected': 'प्रमाण-रहित होने पर अस्वीकृत',
   'asst.staleCitation': 'उद्धरण के बाद स्रोत बदला',
   'asst.unknownReference': 'अज्ञात संदर्भ',
@@ -1060,6 +1068,12 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
   'portability.exportInProgress': 'Preparing export…',
   'portability.exportDone': 'Export ready — download started',
   'portability.exportFailed': 'Export failed. Please try again.',
+  'portability.exportPendingSync': {
+    other: 'You have {count} unsynced changes. Please wait for them to sync before exporting.',
+  },
+  'portability.exportPartial': {
+    other: 'Export completed with {count} book files missing. Some books could not be included.',
+  },
   'portability.includeBookFiles': 'Include book files (EPUB) in the archive',
   'portability.includeBookFilesHint':
     'Book files are added only when you opt in. They are downloaded through the same signed, access-checked download path used by the reader.',
@@ -1109,6 +1123,7 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
   'author.metadata.a11y.summaryPlaceholder': 'संरचनात्मक नेविगेशन, छवि विवरण या ज्ञात सीमाओं का वर्णन करें।',
   'author.metadata.a11y.pageBreakSource': 'मुद्रित पृष्ठ-विराम स्रोत (dc:source)',
   'author.metadata.a11y.pageBreakSourcePlaceholder': 'उदा. ISBN 978-0-00-000000-0',
+  'author.downloadRecovery': 'रिकवरी प्रति डाउनलोड करें',
   'author.publish.a11y.heading': 'प्रकाशन-पूर्व सुगम्यता सुझाव',
   'author.publish.a11y.notCertification':
     'केवल स्वचालित जाँच — यह सुगम्यता प्रमाणन नहीं है। मैन्युअल समीक्षा आवश्यक है।',

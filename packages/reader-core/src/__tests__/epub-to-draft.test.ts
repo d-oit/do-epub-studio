@@ -114,6 +114,7 @@ describe('convertEpubToDraft', () => {
     expect(result.publication.coverImageAssetId).toBe(cover?.id);
     expect(result.publication.stylesheetAssetIds).toEqual([css?.id]);
     expect(result.assetReferencesUnresolved).toBe(0);
+    expect(result.truncatedChapters).toEqual([]);
     expect(result.warnings.some((warning) => warning.includes('weird.woff2'))).toBe(true);
   });
   it('resolves duplicate media basenames by archive path', async () => {
@@ -197,6 +198,7 @@ describe('convertEpubToDraft', () => {
     });
     expect(result.publication.chapters[0]?.contentHtml.length).toBeLessThanOrEqual(120);
     expect(result.warnings.some((warning) => warning.includes('truncated'))).toBe(true);
+    expect(result.truncatedChapters).toEqual([result.publication.chapters[0]?.id]);
   });
 
   it('warns and skips over-limit and non-eligible media', async () => {

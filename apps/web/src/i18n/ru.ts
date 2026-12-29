@@ -522,6 +522,14 @@ export const ru: Record<TranslationKeys, TranslationValue> = {
     'Подтверждение разрешает редакционной отправке передавать текст выбранных вами отрывков квалифицированному облачному провайдеру без хранения. Текст передаётся только когда вы явно запускаете облачную проверку, никогда не используется для обучения, а облачная помощь остаётся выключенной, пока вы не подтвердите здесь. Действует только для этой книги.',
   'asst.cloudConsentModalConfirm': 'Разрешить облачную помощь',
   'asst.cloudConsentModalCancel': 'Отмена',
+  'asst.dispatching': 'Dispatching…',
+  'asst.cloudDispatchFailed': 'Cloud dispatch failed. Please try again.',
+  'asst.cloudDispatchConfirmTitle': 'Confirm cloud dispatch',
+  'asst.cloudDispatchConfirmBody':
+    'The following chapters will be sent to the qualified cloud provider for review:',
+  'asst.cloudDispatchConfirmNote':
+    'This text leaves your browser. The provider is zero-retention and does not train on your content. This confirmation applies to this single dispatch only.',
+  'asst.cloudDispatchConfirmSend': 'Send to cloud',
   'asst.rejected': 'Отклонено как необоснованное',
   'asst.staleCitation': 'Источник изменился после цитаты',
   'asst.unknownReference': 'Неизвестный справочник',
@@ -1091,6 +1099,12 @@ export const ru: Record<TranslationKeys, TranslationValue> = {
   'portability.exportInProgress': 'Preparing export…',
   'portability.exportDone': 'Export ready — download started',
   'portability.exportFailed': 'Export failed. Please try again.',
+  'portability.exportPendingSync': {
+    other: 'You have {count} unsynced changes. Please wait for them to sync before exporting.',
+  },
+  'portability.exportPartial': {
+    other: 'Export completed with {count} book files missing. Some books could not be included.',
+  },
   'portability.includeBookFiles': 'Include book files (EPUB) in the archive',
   'portability.includeBookFilesHint':
     'Book files are added only when you opt in. They are downloaded through the same signed, access-checked download path used by the reader.',
@@ -1141,6 +1155,7 @@ export const ru: Record<TranslationKeys, TranslationValue> = {
     'Опишите структурную навигацию, описания изображений или известные ограничения.',
   'author.metadata.a11y.pageBreakSource': 'Источник печатных разрывов страниц (dc:source)',
   'author.metadata.a11y.pageBreakSourcePlaceholder': 'напр., ISBN 978-0-00-000000-0',
+  'author.downloadRecovery': 'Скачать копию для восстановления',
   'author.publish.a11y.heading': 'Рекомендации по доступности перед публикацией',
   'author.publish.a11y.notCertification':
     'Только автоматические проверки — не сертификация доступности. Требуется ручная проверка.',

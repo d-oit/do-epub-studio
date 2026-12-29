@@ -516,6 +516,14 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
     'Met bevestigen staat u redactionele verzending toe om de tekst van de door u geselecteerde passages naar de gekwalificeerde cloudprovider zonder opslag te sturen. Tekst wordt alleen verzonden wanneer u expliciet een cloudcontrole start, wordt nooit voor training gebruikt, en cloudassistentie blijft uit totdat u hier bevestigt. Dit geldt alleen voor dit boek.',
   'asst.cloudConsentModalConfirm': 'Cloudassistentie toestaan',
   'asst.cloudConsentModalCancel': 'Annuleren',
+  'asst.dispatching': 'Dispatching…',
+  'asst.cloudDispatchFailed': 'Cloud dispatch failed. Please try again.',
+  'asst.cloudDispatchConfirmTitle': 'Confirm cloud dispatch',
+  'asst.cloudDispatchConfirmBody':
+    'The following chapters will be sent to the qualified cloud provider for review:',
+  'asst.cloudDispatchConfirmNote':
+    'This text leaves your browser. The provider is zero-retention and does not train on your content. This confirmation applies to this single dispatch only.',
+  'asst.cloudDispatchConfirmSend': 'Send to cloud',
   'asst.rejected': 'Afgewezen als onvoldoende onderbouwd',
   'asst.staleCitation': 'Bron is gewijzigd sinds de citatie',
   'asst.unknownReference': 'Onbekende referentie',
@@ -1068,6 +1076,12 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   'portability.exportInProgress': 'Preparing export…',
   'portability.exportDone': 'Export ready — download started',
   'portability.exportFailed': 'Export failed. Please try again.',
+  'portability.exportPendingSync': {
+    other: 'You have {count} unsynced changes. Please wait for them to sync before exporting.',
+  },
+  'portability.exportPartial': {
+    other: 'Export completed with {count} book files missing. Some books could not be included.',
+  },
   'portability.includeBookFiles': 'Include book files (EPUB) in the archive',
   'portability.includeBookFilesHint':
     'Book files are added only when you opt in. They are downloaded through the same signed, access-checked download path used by the reader.',
@@ -1118,6 +1132,7 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
     'Beschrijf structurele navigatie, afbeeldingsbeschrijvingen of bekende beperkingen.',
   'author.metadata.a11y.pageBreakSource': 'Bron voor gedrukte pagina-einden (dc:source)',
   'author.metadata.a11y.pageBreakSourcePlaceholder': 'bijv. ISBN 978-0-00-000000-0',
+  'author.downloadRecovery': 'Herstelkopie downloaden',
   'author.publish.a11y.heading': 'Toegankelijkheidsmeldingen vóór publicatie',
   'author.publish.a11y.notCertification':
     'Alleen geautomatiseerde controles — geen toegankelijkheidscertificering. Handmatige beoordeling is vereist.',

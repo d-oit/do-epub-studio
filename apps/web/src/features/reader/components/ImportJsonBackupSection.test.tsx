@@ -69,14 +69,28 @@ beforeEach(() => {
   mockSaveInterchange.mockResolvedValue(undefined);
   act(() => {
     useAuthStore.setState({ bookId: 'book-1', bookTitle: 'My Book', sessionToken: 'reader-token' });
-    useReaderStore.setState({ isOffline: false, highlights: [], comments: [], bookmarks: [] });
+    useReaderStore.setState({
+      isOffline: false,
+      highlights: [],
+      comments: [],
+      bookmarks: [],
+      annotationInterchangeDocument: null,
+      annotationInterchangeBookId: null,
+    });
   });
 });
 
 afterEach(() => {
   act(() => {
     useAuthStore.setState({ bookId: null, bookTitle: null, sessionToken: null });
-    useReaderStore.setState({ isOffline: false, highlights: [], comments: [], bookmarks: [] });
+    useReaderStore.setState({
+      isOffline: false,
+      highlights: [],
+      comments: [],
+      bookmarks: [],
+      annotationInterchangeDocument: null,
+      annotationInterchangeBookId: null,
+    });
   });
 });
 
@@ -136,6 +150,17 @@ describe('ImportJsonBackupSection', () => {
       'reader-token',
     );
     expect(useReaderStore.getState().highlights.some((h) => h.id === 'h1')).toBe(true);
+  });
+
+  it('publishes the merged document to the shared store cell that export reads (GOAP-318)', async () => {
+    const { input, onImported } = renderSection();
+    await pickFile(input, validBackupFile());
+    await waitFor(() => expect(onImported).toHaveBeenCalledTimes(1));
+    const state = useReaderStore.getState();
+    expect(state.annotationInterchangeBookId).toBe('book-1');
+    expect(state.annotationInterchangeDocument).toMatchObject({
+      source: 'urn:do-epub-studio:publication:book-1',
+    });
   });
 
   it('shows the generic message when persisting the merge fails', async () => {

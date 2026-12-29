@@ -514,6 +514,14 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
     '確認すると、選択した部分のテキストを、保持なしの契約を結んだ認定済みクラウドプロバイダーに送信して編集支援を受けられます。テキストが送信されるのはクラウドチェックを明示的に実行したときだけで、学習には一切使われず、ここで確認するまでクラウド支援はオフのままです。この本にのみ適用されます。',
   'asst.cloudConsentModalConfirm': 'クラウド支援を許可',
   'asst.cloudConsentModalCancel': 'キャンセル',
+  'asst.dispatching': 'Dispatching…',
+  'asst.cloudDispatchFailed': 'Cloud dispatch failed. Please try again.',
+  'asst.cloudDispatchConfirmTitle': 'Confirm cloud dispatch',
+  'asst.cloudDispatchConfirmBody':
+    'The following chapters will be sent to the qualified cloud provider for review:',
+  'asst.cloudDispatchConfirmNote':
+    'This text leaves your browser. The provider is zero-retention and does not train on your content. This confirmation applies to this single dispatch only.',
+  'asst.cloudDispatchConfirmSend': 'Send to cloud',
   'asst.rejected': '根拠がないため却下',
   'asst.staleCitation': '引用後に原稿が変更されました',
   'asst.unknownReference': '不明な参照',
@@ -1066,6 +1074,12 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'portability.exportInProgress': 'Preparing export…',
   'portability.exportDone': 'Export ready — download started',
   'portability.exportFailed': 'Export failed. Please try again.',
+  'portability.exportPendingSync': {
+    other: 'You have {count} unsynced changes. Please wait for them to sync before exporting.',
+  },
+  'portability.exportPartial': {
+    other: 'Export completed with {count} book files missing. Some books could not be included.',
+  },
   'portability.includeBookFiles': 'Include book files (EPUB) in the archive',
   'portability.includeBookFilesHint':
     'Book files are added only when you opt in. They are downloaded through the same signed, access-checked download path used by the reader.',
@@ -1116,6 +1130,7 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
     '構造ナビゲーション、画像の代替説明、または既知の制限事項を記載してください。',
   'author.metadata.a11y.pageBreakSource': '印刷版改ページの出典 (dc:source)',
   'author.metadata.a11y.pageBreakSourcePlaceholder': '例: ISBN 978-0-00-000000-0',
+  'author.downloadRecovery': '復旧用コピーをダウンロード',
   'author.publish.a11y.heading': '公開前のアクセシビリティ助言',
   'author.publish.a11y.notCertification':
     '自動チェックのみであり、アクセシビリティ認証ではありません。手動レビューが必要です。',

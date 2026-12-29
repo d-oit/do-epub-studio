@@ -6,6 +6,7 @@ import path from 'node:path';
 interface StartupMetrics {
   startupTime: {
     fcp: number | null;
+    'reader-fcp'?: number;
     domInteractive?: number;
     loadEventEnd?: number;
     'chapter-switch'?: number;
@@ -92,7 +93,7 @@ test.describe('Performance', () => {
 
   test('reader startup and interaction performance', async ({ page }) => {
     const metrics: StartupMetrics = {
-      startupTime: { fcp: null },
+      startupTime: { fcp: null, 'reader-fcp': 0 },
     };
 
     // 1. Measure Startup Performance (Online)
@@ -100,6 +101,10 @@ test.describe('Performance', () => {
 
     // Wait for the reader to be loaded - looking for the toolbar and viewer
     await page.waitForSelector('header', { timeout: 30000 });
+    // Time from navigation start until the reader UI is visible.
+    const readerFcp = await page.evaluate(() => performance.now());
+    metrics.startupTime['reader-fcp'] = readerFcp;
+    console.log(`Reader FCP proxy (reader UI visible): ${readerFcp}ms`);
 
     // Wait for rendition iframe — epub.js creates iframes with id="vc-*".
     // In CI the EPUB may fail to initialise (e.g. cross-origin fetch issues),

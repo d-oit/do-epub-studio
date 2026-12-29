@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Modal } from '@do-epub-studio/ui';
 import { useTranslation } from '../../hooks/useTranslation';
 import type { TranslationKeys } from '../../i18n/en';
 import { useAuthStore } from '../../stores/auth';
@@ -15,7 +14,13 @@ import {
   type ModelLoadProgress,
   type ModelLoadState,
 } from '@do-epub-studio/reader-core';
-import { fetchAssistanceConsent, setAssistanceConsent } from '../../lib/api/creator';
+import {
+  fetchAssistanceConsent,
+  setAssistanceConsent,
+  dispatchCloudAssistance,
+  type CloudDispatchResult,
+} from '../../lib/api/creator';
+import { CloudAssistanceSection } from './CloudAssistanceSection';
 import { useEditorialReview } from './hooks/useEditorialReview';
 import type { EditorialEngine } from './lib/editorial-dispatch';
 
@@ -65,6 +70,10 @@ export function AssistancePanel({ bookId }: AssistancePanelProps): React.JSX.Ele
   const [engineLoad, setEngineLoad] = useState<ModelLoadState | null>(null);
   const [engineProgress, setEngineProgress] = useState<ModelLoadProgress | null>(null);
   const [preparing, setPreparing] = useState(false);
+  // Issue #1702: per-send cloud dispatch confirmation and result.
+  const [cloudConfirmOpen, setCloudConfirmOpen] = useState(false);
+  const [cloudDispatching, setCloudDispatching] = useState(false);
+  const [cloudResult, setCloudResult] = useState<CloudDispatchResult | null>(null);
 
   const engines = useMemo<EditorialEngine[]>(() => {
     const list: EditorialEngine[] = [
@@ -165,6 +174,39 @@ export function AssistancePanel({ bookId }: AssistancePanelProps): React.JSX.Ele
   };
 
   const cloud = milestone('cloud-provider');
+
+  /**
+   * Issue #1702: the "Invoke cloud" button opens a per-send confirmation
+   * modal. Only an explicit confirmation extracts the selected chapter text
+   * and dispatches it to the qualified cloud provider. Cancelling, changing
+   * the selection, or signing out before confirming prevents the send.
+   */
+  const openCloudConfirm = () => {
+    if (!consent?.allowed || !consent?.cloudQualified) return;
+    if (review.selected.length === 0) return;
+    setCloudResult(null);
+    setCloudConfirmOpen(true);
+  };
+
+  const confirmCloudDispatch = async () => {
+    if (!token || cloudDispatching) return;
+    setCloudConfirmOpen(false);
+    setCloudDispatching(true);
+    setError(null);
+    try {
+      const passages = await review.getSelectedPassages();
+      if (passages.length === 0) {
+        setError(t('asst.textRequired'));
+        return;
+      }
+      const result = await dispatchCloudAssistance(bookId, passages, token);
+      setCloudResult(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setCloudDispatching(false);
+    }
+  };
 
   return (
     <section aria-label={t('asst.title')} className="mt-6 rounded-lg border border-border p-4">
@@ -369,62 +411,23 @@ export function AssistancePanel({ bookId }: AssistancePanelProps): React.JSX.Ele
         )}
       </div>
 
-      <div className="mt-4 border-t border-border pt-3">
-        <h3 className="text-sm font-medium">{t('asst.cloudTitle')}</h3>
-        <label className="mt-2 flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={consent?.allowed ?? false}
-            disabled={saving || !consent}
-            onChange={() => void toggleConsent()}
-          />
-          <span>{t('asst.cloudConsent')}</span>
-        </label>
-        {consent && !consent.allowed && (
-          <p className="mt-1 text-xs text-foreground-muted">{t('asst.cloudConsentOff')}</p>
-        )}
-        {/* Dispatch is gated on the qualification milestone, not on consent. */}
-        {(consent?.cloudQualified ?? false) ? (
-          <button
-            type="button"
-            onClick={() => void runCheck()}
-            className="mt-2 rounded-lg bg-accent px-3 py-1.5 text-sm text-white"
-          >
-            {t('asst.dispatch')}
-          </button>
-        ) : (
-          <p role="status" className="mt-2 text-xs text-foreground-muted">
-            {t('asst.cloudNotQualified')}
-          </p>
-        )}
-        {QUALIFICATION_MILESTONES.some((entry) => entry.status === 'met') && (
-          <p className="mt-1 text-xs text-foreground-muted">{cloud.notes}</p>
-        )}
-      </div>
-
-      <Modal
-        isOpen={consentModalOpen}
-        onClose={() => setConsentModalOpen(false)}
-        title={t('asst.cloudConsentModalTitle')}
-      >
-        <p className="text-sm text-foreground-muted">{t('asst.cloudConsentModalBody')}</p>
-        <div className="mt-4 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => setConsentModalOpen(false)}
-            className="rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-background-secondary"
-          >
-            {t('asst.cloudConsentModalCancel')}
-          </button>
-          <button
-            type="button"
-            onClick={() => void confirmCloudConsent()}
-            className="rounded-lg bg-accent px-3 py-1.5 text-sm text-white"
-          >
-            {t('asst.cloudConsentModalConfirm')}
-          </button>
-        </div>
-      </Modal>
+      <CloudAssistanceSection
+        consent={consent}
+        saving={saving}
+        cloudDispatching={cloudDispatching}
+        cloudResult={cloudResult}
+        consentModalOpen={consentModalOpen}
+        cloudConfirmOpen={cloudConfirmOpen}
+        selectedChapters={review.chapters.filter((ch) => review.selected.includes(ch.ref))}
+        cloudNotes={cloud.notes}
+        showCloudNotes={QUALIFICATION_MILESTONES.some((entry) => entry.status === 'met')}
+        onToggleConsent={() => void toggleConsent()}
+        onOpenCloudConfirm={openCloudConfirm}
+        onCloseConsentModal={() => setConsentModalOpen(false)}
+        onConfirmCloudConsent={() => void confirmCloudConsent()}
+        onCloseCloudConfirm={() => setCloudConfirmOpen(false)}
+        onConfirmCloudDispatch={() => void confirmCloudDispatch()}
+      />
     </section>
   );
 }

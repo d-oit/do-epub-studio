@@ -515,6 +515,14 @@ export const pt: Record<TranslationKeys, TranslationValue> = {
     'Confirmar permite que o envio editorial mande o texto dos excertos que selecionar para o fornecedor de nuvem qualificado sem retenção. O texto só é enviado quando inicia explicitamente uma verificação na nuvem, nunca é usado para treino, e a assistência na nuvem permanece desligada até confirmar aqui. Aplica-se apenas a este livro.',
   'asst.cloudConsentModalConfirm': 'Permitir assistência na nuvem',
   'asst.cloudConsentModalCancel': 'Cancelar',
+  'asst.dispatching': 'Dispatching…',
+  'asst.cloudDispatchFailed': 'Cloud dispatch failed. Please try again.',
+  'asst.cloudDispatchConfirmTitle': 'Confirm cloud dispatch',
+  'asst.cloudDispatchConfirmBody':
+    'The following chapters will be sent to the qualified cloud provider for review:',
+  'asst.cloudDispatchConfirmNote':
+    'This text leaves your browser. The provider is zero-retention and does not train on your content. This confirmation applies to this single dispatch only.',
+  'asst.cloudDispatchConfirmSend': 'Send to cloud',
   'asst.rejected': 'Rejeitado por falta de suporte',
   'asst.staleCitation': 'A fonte mudou desde a citação',
   'asst.unknownReference': 'Referência desconhecida',
@@ -1072,6 +1080,12 @@ export const pt: Record<TranslationKeys, TranslationValue> = {
   'portability.exportInProgress': 'Preparing export…',
   'portability.exportDone': 'Export ready — download started',
   'portability.exportFailed': 'Export failed. Please try again.',
+  'portability.exportPendingSync': {
+    other: 'You have {count} unsynced changes. Please wait for them to sync before exporting.',
+  },
+  'portability.exportPartial': {
+    other: 'Export completed with {count} book files missing. Some books could not be included.',
+  },
   'portability.includeBookFiles': 'Include book files (EPUB) in the archive',
   'portability.includeBookFilesHint':
     'Book files are added only when you opt in. They are downloaded through the same signed, access-checked download path used by the reader.',
@@ -1122,6 +1136,7 @@ export const pt: Record<TranslationKeys, TranslationValue> = {
     'Descreva a navegação estrutural, descrições de imagens ou limitações conhecidas.',
   'author.metadata.a11y.pageBreakSource': 'Fonte das quebras de página impressas (dc:source)',
   'author.metadata.a11y.pageBreakSourcePlaceholder': 'ex. ISBN 978-0-00-000000-0',
+  'author.downloadRecovery': 'Baixar cópia de recuperação',
   'author.publish.a11y.heading': 'Avisos de acessibilidade antes da publicação',
   'author.publish.a11y.notCertification':
     'Apenas verificações automatizadas — não é uma certificação de acessibilidade. A revisão manual é obrigatória.',

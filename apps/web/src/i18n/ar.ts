@@ -514,6 +514,14 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
     'التأكيد يسمح للإرسال التحريري بإرسال نص المقاطع التي تختارها إلى مزود السحابة المؤهل الذي لا يحتفظ بالبيانات. لا يُرسل النص إلا عندما تبدأ فحصًا سحابيًا صراحةً، ولا يُستخدم أبدًا للتدريب، وتبقى المساعدة السحابية متوقفة حتى تؤكد هنا. ينطبق هذا على هذا الكتاب فقط.',
   'asst.cloudConsentModalConfirm': 'السماح بالمساعدة السحابية',
   'asst.cloudConsentModalCancel': 'إلغاء',
+  'asst.dispatching': 'Dispatching…',
+  'asst.cloudDispatchFailed': 'Cloud dispatch failed. Please try again.',
+  'asst.cloudDispatchConfirmTitle': 'Confirm cloud dispatch',
+  'asst.cloudDispatchConfirmBody':
+    'The following chapters will be sent to the qualified cloud provider for review:',
+  'asst.cloudDispatchConfirmNote':
+    'This text leaves your browser. The provider is zero-retention and does not train on your content. This confirmation applies to this single dispatch only.',
+  'asst.cloudDispatchConfirmSend': 'Send to cloud',
   'asst.rejected': 'رُفض لعدم وجود دليل',
   'asst.staleCitation': 'تغيّر المصدر منذ الاستشهاد',
   'asst.unknownReference': 'مرجع غير معروف',
@@ -1073,6 +1081,12 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
   'portability.exportInProgress': 'Preparing export…',
   'portability.exportDone': 'Export ready — download started',
   'portability.exportFailed': 'Export failed. Please try again.',
+  'portability.exportPendingSync': {
+    other: 'You have {count} unsynced changes. Please wait for them to sync before exporting.',
+  },
+  'portability.exportPartial': {
+    other: 'Export completed with {count} book files missing. Some books could not be included.',
+  },
   'portability.includeBookFiles': 'Include book files (EPUB) in the archive',
   'portability.includeBookFilesHint':
     'Book files are added only when you opt in. They are downloaded through the same signed, access-checked download path used by the reader.',
@@ -1122,6 +1136,7 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
   'author.metadata.a11y.summaryPlaceholder': 'صف التنقل البنيوي أو أوصاف الصور أو أي قيود معروفة.',
   'author.metadata.a11y.pageBreakSource': 'مصدر فواصل الصفحات المطبوعة (dc:source)',
   'author.metadata.a11y.pageBreakSourcePlaceholder': 'مثال: ISBN 978-0-00-000000-0',
+  'author.downloadRecovery': 'تنزيل نسخة الاسترداد',
   'author.publish.a11y.heading': 'تنبيهات إمكانية الوصول قبل النشر',
   'author.publish.a11y.notCertification':
     'فحوصات آلية فقط — ليست شهادة لإمكانية الوصول. المراجعة اليدوية مطلوبة.',
