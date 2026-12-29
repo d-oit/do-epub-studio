@@ -39,7 +39,7 @@
     "impeccable": {
       "source": ".agents/skills/impeccable",
       "sourceType": "local",
-      "computedHash": "8b923bfb9bfa7925a184bb9c1b81146011af3ed284e814e73a40e32219fde17a"
+      "computedHash": "6c6cc0e161ec022b8356c33a703d12b2436aee53f03094bdc35c8bd91aa95663"
     },
     "offline-data-integrity": {
       "source": ".agents/skills/offline-data-integrity",
