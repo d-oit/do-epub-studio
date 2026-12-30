@@ -30,7 +30,7 @@
     "@do-epub-studio/shared": "workspace:*",
     "@huggingface/transformers": "^4.3.2",
     "@intity/epub-js": "0.3.96",
-    "dompurify": "^3.5.1",
+    "dompurify": "^3.5.2",
     "fflate": "^0.8.4",
     "parse5": "8.1.1",
     "postcss": "8.5.35",
