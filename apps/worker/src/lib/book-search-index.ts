@@ -1,4 +1,4 @@
-import { execute, queryFirst, transaction } from '../db/client';
+import { execute, transaction } from '../db/client';
 import type { Env } from './env';
 
 export interface BookChapterInput {
@@ -26,30 +26,6 @@ export async function clearBookSearchIndex(env: Env, bookId: string): Promise<vo
 }
 
 /**
- * Get the current search index status for a book.
- */
-export async function getBookSearchIndexStatus(
-  env: Env,
-  bookId: string,
-): Promise<{ status: SearchIndexStatus; generation: number; chapterCount: number } | null> {
-  const row = await queryFirst<{
-    status: string;
-    generation: number;
-    chapter_count: number;
-  }>(
-    env,
-    `SELECT status, generation, chapter_count FROM book_search_index WHERE book_id = ?`,
-    [bookId],
-  );
-  if (!row) return null;
-  return {
-    status: (row.status as SearchIndexStatus) ?? 'complete',
-    generation: row.generation ?? 1,
-    chapterCount: row.chapter_count ?? 0,
-  };
-}
-
-/**
  * Replace the book's index with the supplied chapters using bounded,
  * generation-aware batch inserts (#1708).
  *
@@ -70,22 +46,27 @@ export async function replaceBookSearchIndex(
 ): Promise<{ indexedAt: string; chapterCount: number }> {
   const indexedAt = new Date().toISOString();
 
-  // Read current generation and increment for this replace operation.
-  const current = await getBookSearchIndexStatus(env, bookId);
-  const nextGeneration = (current?.generation ?? 0) + 1;
-
-  // Mark as indexing with the new generation. The old FTS rows remain
-  // queryable until we replace them below.
-  await execute(
+  // Mark as indexing and claim the next generation atomically in a single
+  // statement. Reading the generation first and incrementing it in application
+  // code would add a round-trip to every caller (including the publish flow,
+  // which indexes chapters through finalizeBookEpubRevision) and would race
+  // with concurrent indexers: two workers could read the same current
+  // generation, pick the same "next" value, and defeat the generation guard
+  // below. Incrementing in SQL and returning the claimed generation keeps the
+  // guard meaningful. The old FTS rows remain queryable until we replace them.
+  const claimed = await execute(
     env,
     `INSERT INTO book_search_index (book_id, indexed_at, chapter_count, status, generation, updated_at)
-     VALUES (?, ?, 0, 'indexing', ?, ?)
+     VALUES (?, ?, 0, 'indexing', 1, ?)
      ON CONFLICT(book_id) DO UPDATE SET
        status = 'indexing',
-       generation = excluded.generation,
-       updated_at = excluded.updated_at`,
-    [bookId, indexedAt, nextGeneration, indexedAt],
+       generation = book_search_index.generation + 1,
+       updated_at = excluded.updated_at
+     RETURNING generation`,
+    [bookId, indexedAt, indexedAt],
   );
+  const claimedGeneration = claimed.rows[0]?.generation;
+  const nextGeneration = typeof claimedGeneration === 'number' ? claimedGeneration : 1;
 
   try {
     // Clear old FTS rows, then insert new chapters in bounded batches.
