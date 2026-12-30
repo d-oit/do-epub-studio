@@ -6,6 +6,21 @@ import { escapeHtml } from '../author-html';
 import { AuthorChapterPreview } from './AuthorChapterPreview';
 import { getSelectionRange, applyFormat, applyBlockFormat } from './selectionFormat';
 
+// ─── Format tag constants ──────────────────────────────────────────────────
+// Named constants: i18next/no-literal-string (jsx-only mode) flags raw literal
+// arguments inside JSX, so the HTML tag tokens live here as canonical constants
+// (same pattern as ExportNotesPanel/ToolbarIconButton). Module-scope literals sit
+// outside JSX and the call sites pass identifiers, so the rule stays silent.
+type BlockFormatTag = 'h2' | 'h3' | 'p' | 'blockquote';
+type InlineFormatTag = 'strong' | 'em';
+
+const BLOCK_TAG_HEADING2: BlockFormatTag = 'h2';
+const BLOCK_TAG_HEADING3: BlockFormatTag = 'h3';
+const BLOCK_TAG_PARAGRAPH: BlockFormatTag = 'p';
+const BLOCK_TAG_QUOTE: BlockFormatTag = 'blockquote';
+const INLINE_TAG_STRONG: InlineFormatTag = 'strong';
+const INLINE_TAG_EMPHASIS: InlineFormatTag = 'em';
+
 interface ChapterEditorProps {
   bookId: string;
   chapter: ChapterDraft;
@@ -35,7 +50,7 @@ export function ChapterEditor({
    * Toggles: if already wrapped, unwraps. Restores selection after update.
    */
   const applyInlineFormat = useCallback(
-    (tag: string, placeholder: string) => {
+    (tag: InlineFormatTag, placeholder: string) => {
       const textarea = textareaRef.current;
       if (!textarea) return;
       const range = getSelectionRange(textarea);
@@ -55,7 +70,7 @@ export function ChapterEditor({
    * Apply block formatting (h2, h3, p, blockquote) to the current line(s).
    */
   const applyBlock = useCallback(
-    (tag: string, placeholder: string) => {
+    (tag: BlockFormatTag, placeholder: string) => {
       const textarea = textareaRef.current;
       if (!textarea) return;
       const range = getSelectionRange(textarea);
@@ -125,7 +140,7 @@ export function ChapterEditor({
                 variant="secondary"
                 size="sm"
                 className="min-h-11"
-                onClick={() => applyBlock('h2', t('author.chapter.heading2Text'))}
+                onClick={() => applyBlock(BLOCK_TAG_HEADING2, t('author.chapter.heading2Text'))}
               >
                 {t('author.chapter.heading2')}
               </Button>
@@ -134,7 +149,7 @@ export function ChapterEditor({
                 variant="secondary"
                 size="sm"
                 className="min-h-11"
-                onClick={() => applyBlock('h3', t('author.chapter.heading3Text'))}
+                onClick={() => applyBlock(BLOCK_TAG_HEADING3, t('author.chapter.heading3Text'))}
               >
                 {t('author.chapter.heading3')}
               </Button>
@@ -143,7 +158,7 @@ export function ChapterEditor({
                 variant="secondary"
                 size="sm"
                 className="min-h-11"
-                onClick={() => applyBlock('p', t('author.chapter.paragraphText'))}
+                onClick={() => applyBlock(BLOCK_TAG_PARAGRAPH, t('author.chapter.paragraphText'))}
               >
                 {t('author.chapter.paragraph')}
               </Button>
@@ -152,7 +167,7 @@ export function ChapterEditor({
                 variant="secondary"
                 size="sm"
                 className="min-h-11"
-                onClick={() => applyBlock('blockquote', t('author.chapter.quoteText'))}
+                onClick={() => applyBlock(BLOCK_TAG_QUOTE, t('author.chapter.quoteText'))}
               >
                 {t('author.chapter.quote')}
               </Button>
@@ -174,7 +189,7 @@ export function ChapterEditor({
                 variant="secondary"
                 size="sm"
                 className="min-h-11"
-                onClick={() => applyInlineFormat('strong', t('author.chapter.boldText'))}
+                onClick={() => applyInlineFormat(INLINE_TAG_STRONG, t('author.chapter.boldText'))}
               >
                 {t('author.chapter.bold')}
               </Button>
@@ -183,7 +198,7 @@ export function ChapterEditor({
                 variant="secondary"
                 size="sm"
                 className="min-h-11"
-                onClick={() => applyInlineFormat('em', t('author.chapter.italicText'))}
+                onClick={() => applyInlineFormat(INLINE_TAG_EMPHASIS, t('author.chapter.italicText'))}
               >
                 {t('author.chapter.italic')}
               </Button>
