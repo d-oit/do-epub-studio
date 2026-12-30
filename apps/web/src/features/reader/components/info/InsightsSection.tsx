@@ -14,6 +14,7 @@ export interface SyncedInsights {
   totalActiveMinutes: number;
   totalActivePages: number;
   currentStreakDays: number;
+  longestStreakDays?: number;
   recentActivity: { date: string; activeMinutes: number; activePages: number }[];
 }
 
@@ -171,6 +172,15 @@ export function InsightsSection({
                 </dd>
               </div>
             )}
+            {(syncedInsights.longestStreakDays ?? 0) > 0 &&
+              syncedInsights.longestStreakDays !== syncedInsights.currentStreakDays && (
+                <div>
+                  <dt className="text-xs text-foreground-muted">{t('reader.longestStreak')}</dt>
+                  <dd className="text-sm text-foreground">
+                    {syncedInsights.longestStreakDays} {t('reader.days')}
+                  </dd>
+                </div>
+              )}
             {syncedInsights.recentActivity.length > 0 && (
               <div>
                 <dt className="text-xs text-foreground-muted">{t('reader.recentActivity')}</dt>

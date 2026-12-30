@@ -190,6 +190,7 @@ export const de: Record<TranslationKeys, TranslationValue> = {
   'reader.pagesRead': 'Gelesene Seiten',
   'reader.estimatedRemaining': 'Geschätzte verbleibende Zeit',
   'reader.readingStreak': 'Lese-Streak',
+  'reader.longestStreak': 'Längste Serie',
   'reader.recentActivity': 'Letzte Aktivitäten',
   'reader.days': 'Tage',
   'reader.pages_abbr': 'p',

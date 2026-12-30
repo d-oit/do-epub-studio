@@ -178,6 +178,7 @@ export const zh: Record<TranslationKeys, TranslationValue> = {
   'reader.pagesRead': '已读页数',
   'reader.estimatedRemaining': '预计剩余时间',
   'reader.readingStreak': '连续阅读',
+  'reader.longestStreak': '最长连续阅读',
   'reader.recentActivity': '最近活动',
   'reader.days': '天',
   'reader.pages_abbr': 'p',
