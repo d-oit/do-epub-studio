@@ -35,11 +35,34 @@ export function firstHeadingText(element: ElementNode): string | null {
   return null;
 }
 
+/** Matches `chapter:<id>` or `chapter:<id>#<fragment>` internal cross-chapter refs. */
+const CHAPTER_REF_PATTERN = /^chapter:([a-z0-9_-]{1,100})(#[^\s]*)?$/i;
+
+/**
+ * Parse a `chapter:` internal reference into its target chapter ID and optional
+ * fragment. Returns null when the value is not a well-formed chapter ref.
+ */
+export function parseChapterRef(
+  value: string,
+): { chapterId: string; fragment: string | null } | null {
+  const match = CHAPTER_REF_PATTERN.exec(value.trim());
+  if (!match?.[1]) return null;
+  const fragment = match[2] ? match[2].slice(1) : null;
+  return { chapterId: match[1].toLowerCase(), fragment };
+}
+
+/** Build a `chapter:` internal reference from a chapter ID and optional fragment. */
+export function buildChapterRef(chapterId: string, fragment: string | null): string {
+  return fragment ? `chapter:${chapterId}#${fragment}` : `chapter:${chapterId}`;
+}
+
 export function isSafeHref(value: string): boolean {
   const candidate = value.trim();
   if (!candidate || candidate.startsWith('#')) return candidate.startsWith('#');
   if (candidate.startsWith('/') || candidate.startsWith('\\') || candidate.startsWith('//'))
     return false;
+  // Internal cross-chapter reference (rewritten during EPUB import).
+  if (candidate.startsWith('chapter:')) return CHAPTER_REF_PATTERN.test(candidate);
   const colon = candidate.indexOf(':');
   if (colon < 0) return true;
   const slash = candidate.indexOf('/');
