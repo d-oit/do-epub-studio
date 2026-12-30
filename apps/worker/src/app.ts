@@ -28,6 +28,7 @@ import {
   authorRouter,
   authorAssetsRouter,
   authorRoundTripRouter,
+  collectionsRouter,
 } from './routes';
 import { validationErrorFormatter } from './middleware/validation';
 import { apiError } from './lib/api-error';
@@ -98,6 +99,7 @@ app.route('/api', searchRouter);
 app.route('/api/demo', demoRouter);
 app.route('/api', exportRouter);
 app.route('/api/author', authorRouter);
+app.route('/api/collections', collectionsRouter);
 app.route('/api/author', authorAssetsRouter);
 app.route('/api/author', authorRoundTripRouter);
 
