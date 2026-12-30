@@ -305,7 +305,7 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
   'annotation.colorFilter': 'रंग से फ़िल्टर करें',
   'annotation.allColors': 'सभी रंग',
   'annotation.filterByColor': 'रंग से फ़िल्टर करें: {color}',
-  'annotation.filterResultCount': '{total} में से {count} टिप्पणियाँ',
+  'annotation.filterResultCount': { other: '{total} में से {count} टिप्पणियाँ' },
   'comment.reply': 'उत्तर',
   'comment.resolve': 'हल करें',
   'comment.unresolve': 'फिर से खोलें',

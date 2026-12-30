@@ -314,7 +314,7 @@ export const en = {
   'annotation.colorFilter': 'Filter by color',
   'annotation.allColors': 'All colors',
   'annotation.filterByColor': 'Filter by color: {color}',
-  'annotation.filterResultCount': '{count} of {total} annotations',
+  'annotation.filterResultCount': { other: '{count} of {total} annotations' },
   'comment.reply': 'Reply',
   'comment.resolve': 'Resolve',
   'comment.unresolve': 'Unresolve',

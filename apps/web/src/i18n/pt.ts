@@ -308,7 +308,7 @@ export const pt: Record<TranslationKeys, TranslationValue> = {
   'annotation.colorFilter': 'Filtrar por cor',
   'annotation.allColors': 'Todas as cores',
   'annotation.filterByColor': 'Filtrar por cor: {color}',
-  'annotation.filterResultCount': '{count} de {total} anotações',
+  'annotation.filterResultCount': { other: '{count} de {total} anotações' },
   'comment.reply': 'Responder',
   'comment.resolve': 'Resolver',
   'comment.unresolve': 'Reabrir',

@@ -308,7 +308,7 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   'annotation.colorFilter': 'Filteren op kleur',
   'annotation.allColors': 'Alle kleuren',
   'annotation.filterByColor': 'Filteren op kleur: {color}',
-  'annotation.filterResultCount': '{count} van {total} annotaties',
+  'annotation.filterResultCount': { other: '{count} van {total} annotaties' },
   'comment.reply': 'Beantwoorden',
   'comment.resolve': 'Oplossen',
   'comment.unresolve': 'Heropenen',

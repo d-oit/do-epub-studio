@@ -305,7 +305,7 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
   'annotation.colorFilter': 'تصفية حسب اللون',
   'annotation.allColors': 'جميع الألوان',
   'annotation.filterByColor': 'تصفية حسب اللون: {color}',
-  'annotation.filterResultCount': '{count} من {total} تعليق',
+  'annotation.filterResultCount': { other: '{count} من {total} تعليق' },
   'comment.reply': 'رد',
   'comment.resolve': 'حل',
   'comment.unresolve': 'إعادة فتح',

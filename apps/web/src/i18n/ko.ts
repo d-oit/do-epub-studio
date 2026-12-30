@@ -304,7 +304,7 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'annotation.colorFilter': '색상으로 필터',
   'annotation.allColors': '모든 색상',
   'annotation.filterByColor': '색상으로 필터: {color}',
-  'annotation.filterResultCount': '{total}개 중 {count}개 주석',
+  'annotation.filterResultCount': { other: '{total}개 중 {count}개 주석' },
   'comment.reply': '답글',
   'comment.resolve': '해결',
   'comment.unresolve': '재개',

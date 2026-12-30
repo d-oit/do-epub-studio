@@ -307,7 +307,7 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'annotation.colorFilter': '色でフィルター',
   'annotation.allColors': 'すべての色',
   'annotation.filterByColor': '色でフィルター: {color}',
-  'annotation.filterResultCount': '{total}件中{count}件の注釈',
+  'annotation.filterResultCount': { other: '{total}件中{count}件の注釈' },
   'comment.reply': '返信',
   'comment.resolve': '解決',
   'comment.unresolve': '再開',

@@ -308,7 +308,7 @@ export const ru: Record<TranslationKeys, TranslationValue> = {
   'annotation.colorFilter': 'Фильтр по цвету',
   'annotation.allColors': 'Все цвета',
   'annotation.filterByColor': 'Фильтр по цвету: {color}',
-  'annotation.filterResultCount': '{count} из {total} аннотаций',
+  'annotation.filterResultCount': { other: '{count} из {total} аннотаций' },
   'comment.reply': 'Ответить',
   'comment.resolve': 'Решить',
   'comment.unresolve': 'Открыть заново',

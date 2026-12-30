@@ -178,8 +178,13 @@ export function CommentsPanel({
     [onDeleteHighlight, t],
   );
 
-  const { filteredComments, filteredHighlights, openComments, resolvedComments, unanchoredComments } =
-    useAnnotationFilter(comments, highlights, filter);
+  const {
+    filteredComments,
+    filteredHighlights,
+    openComments,
+    resolvedComments,
+    unanchoredComments,
+  } = useAnnotationFilter(comments, highlights, filter);
   const availableColors = useMemo(() => extractHighlightColors(highlights), [highlights]);
 
   const renderComment = useCallback(
@@ -378,7 +383,6 @@ export function CommentsPanel({
       unanchoredComments,
       filter,
       filteredHighlights,
-      filter,
       t,
       renderComment,
       renderHighlight,

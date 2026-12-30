@@ -58,7 +58,11 @@ export function AnnotationFilterBar({
 
       {/* Color filter chips */}
       {availableColors.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('annotation.colorFilter')}>
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label={t('annotation.colorFilter')}
+        >
           <button
             type="button"
             onClick={() => onFilterChange({ ...filter, colorFilter: null })}

@@ -293,7 +293,7 @@ export const zh: Record<TranslationKeys, TranslationValue> = {
   'annotation.colorFilter': '按颜色筛选',
   'annotation.allColors': '所有颜色',
   'annotation.filterByColor': '按颜色筛选: {color}',
-  'annotation.filterResultCount': '{total}条注释中的{count}条',
+  'annotation.filterResultCount': { other: '{total}条注释中的{count}条' },
   'comment.reply': '回复',
   'comment.resolve': '解决',
   'comment.unresolve': '重新打开',
