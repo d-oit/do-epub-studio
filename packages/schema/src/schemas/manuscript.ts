@@ -136,6 +136,14 @@ export type ImportEpubBody = z.infer<typeof ImportEpubBodySchema>;
 
 export const PublishManuscriptBodySchema = z.object({
   expectedVersion: z.number().int().min(1),
+  // Opt-in selection of accepted editorial feedback to include as Web
+  // Annotations in the published EPUB (#1703). When absent or empty, the
+  // publication remains annotation-free (default).
+  feedbackIds: z
+    .array(z.string().uuid())
+    .max(50)
+    .refine((ids) => new Set(ids).size === ids.length, 'Feedback IDs must be unique')
+    .optional(),
 });
 export type PublishManuscriptBody = z.infer<typeof PublishManuscriptBodySchema>;
 

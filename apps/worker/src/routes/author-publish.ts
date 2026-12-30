@@ -7,6 +7,8 @@ import {
 } from '@do-epub-studio/shared';
 export { PublishManuscriptBodySchema };
 import { packageEpub3 } from '@do-epub-studio/reader-core/packager';
+import { exportAnnotationsToEpub } from '@do-epub-studio/reader-core/packager';
+import type { EpubExportAnnotation } from '@do-epub-studio/reader-core/packager';
 import { validateArchive } from '@do-epub-studio/shared/src/archive-validator';
 import {
   ArchiveRejectionError,
@@ -104,6 +106,59 @@ async function loadPackagedAssets(
   return packaged;
 }
 
+interface FeedbackRow extends JsonRow {
+  id: string;
+  book_id: string;
+  chapter_ref: string | null;
+  cfi: string | null;
+  selected_text: string | null;
+  prefix: string | null;
+  suffix: string | null;
+  kind: 'comment' | 'suggestion';
+  body: string;
+  status: string;
+  visibility: string;
+}
+
+/**
+ * Look up selected accepted editorial feedback and convert to Web Annotation
+ * format for EPUB export (#1703). Only feedback that is:
+ * - In the requested ID list
+ * - Belongs to this book (cross-book/cross-tenant prevented)
+ * - Has status 'accepted' (only accepted feedback is eligible)
+ * - Has visibility 'private' (the only allowed visibility for this channel)
+ * is included. Export-time checks prevent revoked/stale selections.
+ */
+async function loadSelectedFeedbackAnnotations(
+		env: Env,
+		bookId: string,
+		feedbackIds: readonly string[],
+	): Promise<EpubExportAnnotation[]> {
+		if (feedbackIds.length === 0) return [];
+
+		const placeholders = feedbackIds.map(() => '?').join(', ');
+		const rows = await queryAll<FeedbackRow>(
+			env,
+			`SELECT id, book_id, chapter_ref, cfi, selected_text, prefix, suffix, kind, body, status, visibility
+			 FROM editorial_feedback
+			 WHERE book_id = ? AND id IN (${placeholders}) AND status = 'accepted' AND visibility = 'private'`,
+			[bookId, ...feedbackIds],
+		);
+
+		return rows.map((row) => ({
+			id: row.id,
+			type: row.kind === 'suggestion' ? 'comment' : 'comment',
+			body: row.body,
+			selectedText: row.selected_text,
+			chapterRef: row.chapter_ref,
+			cfi: row.cfi,
+			locatorContext:
+				row.prefix || row.suffix
+					? JSON.stringify({ prefix: row.prefix, suffix: row.suffix })
+					: null,
+		}));
+	}
+
 function draftConflictResponse(
   c: AuthorContext,
   draft: { publication_json: string; draft_version: number },
@@ -156,10 +211,22 @@ export async function handlePublishManuscript(
 
   const publication = AuthorPublicationSchema.parse(JSON.parse(draftRow.publication_json));
   const assets = await loadPackagedAssets(c.env, book.id, publication);
-  const epubBuffer = await packageEpub3(publication, assets, {
+  let epubBuffer = await packageEpub3(publication, assets, {
     identifier: publication.identifier ?? `urn:uuid:${book.id}`,
     modifiedAt: normalizeDraftTimestamp(draftRow.updated_at),
   });
+
+  // Opt-in editorial feedback annotations (#1703). Default publication remains
+  // annotation-free; only explicitly selected accepted feedback is included.
+  // Export-time permission and visibility checks are enforced in the lookup.
+  if (body.feedbackIds && body.feedbackIds.length > 0) {
+    const annotations = await loadSelectedFeedbackAnnotations(c.env, book.id, body.feedbackIds);
+    if (annotations.length > 0) {
+      epubBuffer = await exportAnnotationsToEpub(epubBuffer, annotations, {
+        revisionId: null,
+      });
+    }
+  }
 
   // Validate archive safety prior to R2 storage.
   try {
