@@ -1,5 +1,8 @@
 # 318 — GOAP: Impeccable round 2 — reader regression + detector, library a11y, admin colorize
 
+**Status:** IN PROGRESS
+**Date:** 2026-12-29
+
 ## Goal
 
 Fix the user-approved round-2 findings from the post-merge re-evaluation (reader critique 29/40, library audit 16/20, both persisted 2026-12-28T17:0xZ): the confirmed F4 draft-hydration regression introduced by the F6 re-homing in PR #1735, the detector-verified F11 undersized toolbar text, the two library accessibility P2s, and the approved admin/author semantic-text token migration. Two PRs, sequential. Branch 1: `fix/impeccable-round2-regression-a11y` (cut from up-to-date `main`, rebased onto `e86944b7`).

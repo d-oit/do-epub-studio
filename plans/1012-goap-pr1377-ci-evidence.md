@@ -1,5 +1,6 @@
 # GOAP-1012: Repair the CI evidence surfaced by PR #1377
 
+**Date:** 2026-10-22
 **Status:** DONE — repairs and local runtime verification complete; final-head CI remains the PR merge prerequisite.
 **Owner:** PR #1377 repair
 **Related:** ADR-1012 (`plans/1012-adr-ci-evidence-prerequisites.md`)

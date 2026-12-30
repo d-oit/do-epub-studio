@@ -1,5 +1,6 @@
 # GOAP Plan 081 — Additional Codebase Improvements Beyond Open Issues
 
+**Status:** Archived
 **Date:** 2026-06-11
 **Goal:** Address 10 improvements found during analysis not covered by existing issues
 **Strategy:** Integrate into existing phase execution from plan 079

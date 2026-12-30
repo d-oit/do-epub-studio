@@ -1,7 +1,9 @@
 # GOAP-315 — View Transitions for Page Navigation
 
+**Status:** Implemented on main; verified this sprint.
+**Date:** 2026-05-26
+
 Issue: [#315](https://github.com/d-oit/do-epub-studio/issues/315) — CLOSED 2026-05-26 (COMPLETED)
-Status: **Implemented on main; verified this sprint.**
 
 ## Goal
 
