@@ -1,5 +1,6 @@
 # GOAP-316: Adapt do-harness release governance for d.o.EPUB Studio (issue #1525)
 
+**Date:** 2026-12-02
 **Status:** DONE — #1525 closed. PR #1530 added release checks and PR #1594 automated governed proposals.
 
 ## Goal

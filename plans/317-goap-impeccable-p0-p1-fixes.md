@@ -1,5 +1,8 @@
 # 317 — GOAP: Impeccable reader/library P0/P1 fixes
 
+**Status:** DONE
+**Date:** 2026-12-28
+
 ## Goal
 
 Fix the 9 user-approved findings from the impeccable critique (reader baseline 22/40) and audit (library baseline 14/20): the 8 P0/P1 findings plus F6 (user-directed despite P2). Branch: `fix/impeccable-p0-p1-reader-library` (cut from up-to-date `main`).

@@ -1,5 +1,6 @@
 # GOAP-1432 — EPUB Annotation Re-export
 
+**Date:** 2026-11-11
 **Status:** Completed 2026-11-11
 
 **Goal:** Export authorized highlights, comments, and bookmarks as a readable, bounded, EPUBCheck-validated copy of the original EPUB while preserving existing Markdown/HTML contracts.

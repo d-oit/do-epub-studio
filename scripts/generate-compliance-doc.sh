@@ -6,7 +6,8 @@
 # `do-harness compliance` prints the OWASP Agentic Top 10 / NIST AI RMF /
 # EU AI Act / SOC 2 mapping to stdout; `--output` is not honored by that
 # subcommand, so the document is generated here and compared against the
-# committed copy.
+# committed copy. The mapping links the harness's own repository paths, so
+# relative links that do not resolve from docs/ are reduced to their labels.
 #
 # Usage:
 #   ./scripts/generate-compliance-doc.sh            # write the document
@@ -71,6 +72,31 @@ normalize_tables() {
   '
 }
 
+# The harness describes its own repository, so its evidence links point at
+# paths that do not exist here (crates/, scripts/, harness docs). Keep the
+# link only when its relative target resolves from the document's folder;
+# otherwise keep the label text (an inline code span) and drop the target.
+unlink_missing_targets() {
+  node -e '
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const docDir = process.argv[process.argv.length - 1];
+    let text = "";
+    process.stdin.setEncoding("utf8");
+    process.stdin.on("data", (chunk) => { text += chunk; });
+    process.stdin.on("end", () => {
+      const markdownLink = /\[([^\]]+)\]\(([^)\s]+)\)/g;
+      const output = text.replace(markdownLink, (match, label, target) => {
+        if (/^(?:https?:|mailto:|ftp:|#)/.test(target)) return match;
+        const localPath = target.split("#")[0];
+        if (!localPath) return match;
+        return fs.existsSync(path.resolve(docDir, localPath)) ? match : label;
+      });
+      process.stdout.write(output);
+    });
+  ' "$(dirname "${TARGET}")"
+}
+
 # The generated mapping describes the harness itself, not this repository, so
 # it is stored with a header that states what it is and is not.
 {
@@ -85,7 +111,7 @@ normalize_tables() {
   echo "repository's production posture, and it makes no statement about the"
   echo 'deployed application.'
   echo
-  printf '%s\n' "${GENERATED}" | normalize_tables
+  printf '%s\n' "${GENERATED}" | normalize_tables | unlink_missing_targets
 } > "${TARGET}.new.md"
 
 # The repository is Prettier-clean, so the generated document must be too —
