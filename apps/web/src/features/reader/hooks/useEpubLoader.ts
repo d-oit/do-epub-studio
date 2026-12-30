@@ -62,6 +62,7 @@ export function useEpubLoader({ epubUrl, bookId, t }: EpubLoaderOptions) {
   const directionRef = useRef<PageDirection>('default');
   const fixedLayoutRef = useRef(false);
   const prefetchManagerRef = useRef<PrefetchManager | null>(null);
+  const prefetchUrlsRef = useRef<string[]>([]);
   const translationRef = useRef(t);
   translationRef.current = t;
   const [loadedEpub, setLoadedEpub] = useState<LoadedEpub | null>(null);
@@ -131,9 +132,37 @@ export function useEpubLoader({ epubUrl, bookId, t }: EpubLoaderOptions) {
 
         const spineItems = collectSpineItems(book);
         if (spineItems.length > 0) {
-          const manager = new PrefetchManager();
+          // Pre-resolve spine item hrefs to the same blob/signed URLs the
+          // renderer will request, using the book's own Resources instance.
+          // This ensures prefetch warms the exact resources navigation uses,
+          // rather than guessing web-origin URLs that waste bytes.
+          const resolvedUrls = new Map<string, string>();
+          const createdUrls: string[] = [];
+          try {
+            await Promise.all(
+              spineItems.map(async (item) => {
+                if (!item.href) return;
+                try {
+                  const url = await book.resources.createUrl(item.href);
+                  resolvedUrls.set(item.href, url);
+                  createdUrls.push(url);
+                } catch {
+                  // Unresolvable item — prefetch will skip it (safe no-op).
+                }
+              }),
+            );
+          } catch {
+            // Resource resolution unavailable — prefetch stays disabled.
+          }
+
+          const manager = new PrefetchManager({
+            resolveResource: (href: string) => resolvedUrls.get(href) ?? null,
+          });
           manager.setSpine(spineItems);
           prefetchManagerRef.current = manager;
+
+          // Track created blob URLs for cleanup on teardown.
+          prefetchUrlsRef.current = createdUrls;
         }
 
         directionRef.current = direction;
@@ -174,6 +203,18 @@ export function useEpubLoader({ epubUrl, bookId, t }: EpubLoaderOptions) {
       active = false;
       prefetchManagerRef.current?.destroy();
       prefetchManagerRef.current = null;
+      // Revoke any blob URLs created for prefetch resolution.
+      const book = bookRef.current;
+      if (book?.resources) {
+        for (const url of prefetchUrlsRef.current) {
+          try {
+            book.resources.revokeUrl(url);
+          } catch {
+            // Already revoked or invalid — safe to ignore.
+          }
+        }
+      }
+      prefetchUrlsRef.current = [];
       loader.destroy();
       if (loaderRef.current === loader) loaderRef.current = null;
       bookRef.current = null;

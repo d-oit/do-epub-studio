@@ -36,9 +36,24 @@ interface PrefetchConfig {
   minStorageFreePercent?: number;
   /** Network types to skip (default: ['slow-2g', '2g']) */
   skipNetworkTypes?: string[];
+  /**
+   * Book-scoped resource resolver. Maps an EPUB-relative href to the actual
+   * authorized resource URL (blob: or signed URL) that the renderer will
+   * request. When provided, prefetch uses this resolver instead of guessing
+   * web-origin URLs. When absent or returning null, prefetch is skipped for
+   * that item — safer than prefetching a URL the renderer will never use.
+   */
+  resolveResource?: (href: string) => string | null;
 }
 
-const DEFAULT_CONFIG: Required<PrefetchConfig> = {
+type ResolvedPrefetchConfig = {
+  idleDelayMs: number;
+  minStorageFreePercent: number;
+  skipNetworkTypes: string[];
+  resolveResource?: (href: string) => string | null;
+};
+
+const DEFAULT_CONFIG: ResolvedPrefetchConfig = {
   idleDelayMs: 500,
   minStorageFreePercent: 10,
   skipNetworkTypes: ['slow-2g', '2g'],
@@ -50,7 +65,7 @@ export class PrefetchManager {
   private prefetchLink: HTMLLinkElement | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private prefetchInFlight = false;
-  private config: Required<PrefetchConfig>;
+  private config: ResolvedPrefetchConfig;
   private onPrefetch?: (url: string) => void;
 
   constructor(config: PrefetchConfig = {}, onPrefetch?: (url: string) => void) {
@@ -184,22 +199,21 @@ export class PrefetchManager {
   }
 
   /**
-   * Build absolute URL for prefetch
+   * Build the prefetch URL for an EPUB-relative href. Uses the book-scoped
+   * resolver when provided; otherwise returns null (skip prefetch) rather
+   * than guessing a web-origin URL the renderer will never request.
    */
   private buildPrefetchUrl(href: string): string | null {
-    try {
-      // If href is already absolute, return as-is
-      if (href.startsWith('http://') || href.startsWith('https://')) {
-        return href;
+    if (this.config.resolveResource) {
+      try {
+        return this.config.resolveResource(href);
+      } catch {
+        return null;
       }
-
-      // Resolve relative to current location
-      const base = window.location.origin;
-      const path = href.startsWith('/') ? href : `/${href}`;
-      return `${base}${path}`;
-    } catch {
-      return null;
     }
+    // No resolver provided — cannot determine the authorized resource URL.
+    // Skip prefetch rather than prefetching a wrong web-origin URL.
+    return null;
   }
 
   /**
