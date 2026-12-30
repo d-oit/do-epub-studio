@@ -18,6 +18,7 @@ import {
   isTextNode,
   truncateSafeFragment,
   truncateToCodePoints,
+  buildChapterRef,
 } from './epub-draft-content';
 import {
   EpubDraftImportError,
@@ -106,6 +107,8 @@ export interface EpubToDraftResult {
   assetReferencesUnresolved: number;
   /** IDs of publication chapters whose content was truncated to the limit. */
   truncatedChapters: string[];
+  /** Cross-chapter links whose target could not be resolved to a draft chapter. */
+  unresolvedChapterRefs: number;
 }
 
 /** Walk and sanitize a node's children in place; image paths become draft asset refs. */
@@ -114,6 +117,8 @@ function sanitizeChildren(
   refs: string[],
   chapterBaseDir: string,
   assetPathToId: ReadonlyMap<string, string>,
+  sourcePathToChapterId: ReadonlyMap<string, string>,
+  unresolvedChapterRefs: { count: number },
   depth = 0,
 ): void {
   if (depth > 128) {
@@ -130,7 +135,15 @@ function sanitizeChildren(
       const tag = child.tagName.toLowerCase();
       if (DROP_CONTENT_TAGS.has(tag)) continue;
       if (!ALLOWED_TAGS.has(tag)) {
-        sanitizeChildren(child, refs, chapterBaseDir, assetPathToId, depth + 1);
+        sanitizeChildren(
+          child,
+          refs,
+          chapterBaseDir,
+          assetPathToId,
+          sourcePathToChapterId,
+          unresolvedChapterRefs,
+          depth + 1,
+        );
         for (const grandchild of child.childNodes) output.push(grandchild);
         continue;
       }
@@ -156,11 +169,39 @@ function sanitizeChildren(
           attr.value = `asset:${assetId}`;
         } else if (REF_ATTRIBUTES.has(name)) {
           if (name !== 'href' || tag !== 'a' || !isSafeHref(attr.value)) continue;
+          // Rewrite cross-chapter links to the internal `chapter:` scheme so
+          // packaging can resolve them to the generated chapter paths.
+          const href = attr.value.trim();
+          if (href.startsWith('chapter:')) {
+            // Already an internal ref — keep as-is (idempotent re-import).
+          } else if (!href.startsWith('#') && !href.includes(':')) {
+            // Relative path — check if it resolves to a known spine chapter.
+            const hashIndex = href.indexOf('#');
+            const pathPart = hashIndex >= 0 ? href.slice(0, hashIndex) : href;
+            const fragment = hashIndex >= 0 ? href.slice(hashIndex + 1) : null;
+            const targetPath = normalizeArchivePath(chapterBaseDir, pathPart);
+            const targetChapterId = targetPath ? sourcePathToChapterId.get(targetPath) : undefined;
+            if (targetChapterId) {
+              attr.value = buildChapterRef(targetChapterId, fragment || null);
+            } else if (targetPath && pathPart) {
+              // Path looks like a chapter link but target is unknown — strip and count.
+              unresolvedChapterRefs.count += 1;
+              continue;
+            }
+          }
         }
         safeAttrs.push(attr);
       }
       child.attrs = safeAttrs;
-      sanitizeChildren(child, refs, chapterBaseDir, assetPathToId, depth + 1);
+      sanitizeChildren(
+        child,
+        refs,
+        chapterBaseDir,
+        assetPathToId,
+        sourcePathToChapterId,
+        unresolvedChapterRefs,
+        depth + 1,
+      );
       output.push(child);
       continue;
     }
@@ -181,6 +222,8 @@ function parseChapterXhtml(
   limit: number,
   baseDir: string,
   assetPathToId: ReadonlyMap<string, string>,
+  sourcePathToChapterId: ReadonlyMap<string, string>,
+  unresolvedChapterRefs: { count: number },
   xmlBudget: XmlReadBudget,
 ): ParsedChapter {
   validateXmlDocument(source, xmlBudget);
@@ -202,7 +245,14 @@ function parseChapterXhtml(
     return { title: '', contentHtml: '', refs: [], truncated: false };
   }
   const refs: string[] = [];
-  sanitizeChildren(body, refs, baseDir, assetPathToId);
+  sanitizeChildren(
+    body,
+    refs,
+    baseDir,
+    assetPathToId,
+    sourcePathToChapterId,
+    unresolvedChapterRefs,
+  );
   if (!title) title = firstHeadingText(body) ?? '';
   const serialized = serialize(body);
   const truncated = serialized.length > limit;
@@ -305,9 +355,23 @@ export async function convertEpubToDraft(
   const truncatedChapters: string[] = [];
   const usedIds = new Set<string>();
   let assetReferencesUnresolved = 0;
+  const unresolvedChapterRefs = { count: 0 };
+
+  // Pass 1: collect valid spine entries and allocate chapter IDs so that
+  // cross-chapter links can be resolved during content parsing (pass 2).
+  interface SpineEntry {
+    index: number;
+    idref: string;
+    path: string;
+    baseDir: string;
+    entry: Uint8Array;
+    chapterId: string;
+  }
+  const spineEntries: SpineEntry[] = [];
+  const sourcePathToChapterId = new Map<string, string>();
 
   for (const [index, idref] of opf.spine.entries()) {
-    if (chapters.length >= 100) {
+    if (spineEntries.length >= 100) {
       addWarning('Additional spine chapters were skipped after the 100-chapter authoring limit');
       break;
     }
@@ -334,19 +398,30 @@ export async function convertEpubToDraft(
       );
       continue;
     }
+    const chapterId = allocateChapterId(idref, index, usedIds);
     const baseDir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+    spineEntries.push({ index, idref, path, baseDir, entry, chapterId });
+    sourcePathToChapterId.set(path, chapterId);
+  }
+
+  // Pass 2: parse chapter content with the full source-path → chapter-ID map
+  // available for cross-chapter link rewriting.
+  for (const spineEntry of spineEntries) {
+    const { index, idref, path, baseDir, entry, chapterId } = spineEntry;
+    const item = manifestById.get(idref);
     const chapter = parseChapterXhtml(
       new TextDecoder().decode(entry),
       chapterLimit,
       baseDir,
       assetPathToId,
+      sourcePathToChapterId,
+      unresolvedChapterRefs,
       xmlBudget,
     );
-    const chapterId = allocateChapterId(idref, index, usedIds);
     if (chapter.truncated) {
       truncatedChapters.push(chapterId);
       addWarning(
-        `Chapter "${safeRef(item.href)}" exceeded ${String(chapterLimit)} characters and was truncated`,
+        `Chapter "${safeRef(item?.href ?? idref)}" exceeded ${String(chapterLimit)} characters and was truncated`,
       );
     }
     chapters.push({
@@ -360,6 +435,12 @@ export async function convertEpubToDraft(
       const target = normalizeArchivePath(baseDir, ref);
       if (target && manifestPaths.has(target)) assetReferencesUnresolved += 1;
     }
+  }
+
+  if (unresolvedChapterRefs.count > 0) {
+    addWarning(
+      `${String(unresolvedChapterRefs.count)} cross-chapter link(s) could not be resolved and were removed`,
+    );
   }
 
   const metadata = opf.metadata;
@@ -398,5 +479,6 @@ export async function convertEpubToDraft(
     warnings,
     assetReferencesUnresolved,
     truncatedChapters,
+    unresolvedChapterRefs: unresolvedChapterRefs.count,
   };
 }
