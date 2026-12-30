@@ -95,5 +95,145 @@ describe('Files Routes', () => {
       // the ADR-035 EPUB sandbox contract.
       expect(csp).not.toMatch(/script-src 'self'/);
     });
+
+    it('returns 304 when If-None-Match matches the current ETag', async () => {
+      const { verifySignedUrlSignature, verifySignedUrlExpiry } =
+        await import('../storage/signed-url');
+      vi.mocked(verifySignedUrlSignature).mockResolvedValue(true);
+      vi.mocked(verifySignedUrlExpiry).mockReturnValue(true);
+
+      const mockObject = {
+        body: new ReadableStream(),
+        httpEtag: '"abc123"',
+        writeHttpMetadata: (h: Headers) => h.set('Content-Type', 'application/epub+zip'),
+      };
+
+      mockQueryFirst.mockResolvedValue({ id: '1', storage_key: 'key' });
+      vi.spyOn(env.BOOKS_BUCKET, 'get').mockResolvedValue(mockObject as unknown as R2ObjectBody);
+
+      const req = new Request(
+        'http://localhost/api/files/book-1/key?expires=9999999999&signature=sig',
+        { headers: { 'If-None-Match': '"abc123"' } },
+      );
+      const res = await app.fetch(req, env);
+
+      expect(res.status).toBe(304);
+      expect(res.headers.get('etag')).toBe('"abc123"');
+      // 304 must not include a body.
+      expect(await res.text()).toBe('');
+    });
+
+    it('returns 304 for weak validator match (W/ prefix)', async () => {
+      const { verifySignedUrlSignature, verifySignedUrlExpiry } =
+        await import('../storage/signed-url');
+      vi.mocked(verifySignedUrlSignature).mockResolvedValue(true);
+      vi.mocked(verifySignedUrlExpiry).mockReturnValue(true);
+
+      const mockObject = {
+        body: new ReadableStream(),
+        httpEtag: '"abc123"',
+        writeHttpMetadata: (h: Headers) => h.set('Content-Type', 'application/epub+zip'),
+      };
+
+      mockQueryFirst.mockResolvedValue({ id: '1', storage_key: 'key' });
+      vi.spyOn(env.BOOKS_BUCKET, 'get').mockResolvedValue(mockObject as unknown as R2ObjectBody);
+
+      const req = new Request(
+        'http://localhost/api/files/book-1/key?expires=9999999999&signature=sig',
+        { headers: { 'If-None-Match': 'W/"abc123"' } },
+      );
+      const res = await app.fetch(req, env);
+
+      expect(res.status).toBe(304);
+    });
+
+    it('returns 304 for wildcard If-None-Match (*)', async () => {
+      const { verifySignedUrlSignature, verifySignedUrlExpiry } =
+        await import('../storage/signed-url');
+      vi.mocked(verifySignedUrlSignature).mockResolvedValue(true);
+      vi.mocked(verifySignedUrlExpiry).mockReturnValue(true);
+
+      const mockObject = {
+        body: new ReadableStream(),
+        httpEtag: '"abc123"',
+        writeHttpMetadata: (h: Headers) => h.set('Content-Type', 'application/epub+zip'),
+      };
+
+      mockQueryFirst.mockResolvedValue({ id: '1', storage_key: 'key' });
+      vi.spyOn(env.BOOKS_BUCKET, 'get').mockResolvedValue(mockObject as unknown as R2ObjectBody);
+
+      const req = new Request(
+        'http://localhost/api/files/book-1/key?expires=9999999999&signature=sig',
+        { headers: { 'If-None-Match': '*' } },
+      );
+      const res = await app.fetch(req, env);
+
+      expect(res.status).toBe(304);
+    });
+
+    it('returns 304 when any of multiple If-None-Match candidates matches', async () => {
+      const { verifySignedUrlSignature, verifySignedUrlExpiry } =
+        await import('../storage/signed-url');
+      vi.mocked(verifySignedUrlSignature).mockResolvedValue(true);
+      vi.mocked(verifySignedUrlExpiry).mockReturnValue(true);
+
+      const mockObject = {
+        body: new ReadableStream(),
+        httpEtag: '"abc123"',
+        writeHttpMetadata: (h: Headers) => h.set('Content-Type', 'application/epub+zip'),
+      };
+
+      mockQueryFirst.mockResolvedValue({ id: '1', storage_key: 'key' });
+      vi.spyOn(env.BOOKS_BUCKET, 'get').mockResolvedValue(mockObject as unknown as R2ObjectBody);
+
+      const req = new Request(
+        'http://localhost/api/files/book-1/key?expires=9999999999&signature=sig',
+        { headers: { 'If-None-Match': '"old-etag", "abc123", "another"' } },
+      );
+      const res = await app.fetch(req, env);
+
+      expect(res.status).toBe(304);
+    });
+
+    it('returns 200 with body when If-None-Match does not match', async () => {
+      const { verifySignedUrlSignature, verifySignedUrlExpiry } =
+        await import('../storage/signed-url');
+      vi.mocked(verifySignedUrlSignature).mockResolvedValue(true);
+      vi.mocked(verifySignedUrlExpiry).mockReturnValue(true);
+
+      const mockObject = {
+        body: new ReadableStream(),
+        httpEtag: '"abc123"',
+        writeHttpMetadata: (h: Headers) => h.set('Content-Type', 'application/epub+zip'),
+      };
+
+      mockQueryFirst.mockResolvedValue({ id: '1', storage_key: 'key' });
+      vi.spyOn(env.BOOKS_BUCKET, 'get').mockResolvedValue(mockObject as unknown as R2ObjectBody);
+
+      const req = new Request(
+        'http://localhost/api/files/book-1/key?expires=9999999999&signature=sig',
+        { headers: { 'If-None-Match': '"different-etag"' } },
+      );
+      const res = await app.fetch(req, env);
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get('etag')).toBe('"abc123"');
+    });
+
+    it('returns 403 before evaluating If-None-Match when signature is invalid', async () => {
+      const { verifySignedUrlSignature, verifySignedUrlExpiry } =
+        await import('../storage/signed-url');
+      vi.mocked(verifySignedUrlSignature).mockResolvedValue(false);
+      vi.mocked(verifySignedUrlExpiry).mockReturnValue(true);
+
+      // Even with a matching If-None-Match, auth must fail first.
+      const req = new Request(
+        'http://localhost/api/files/book-1/key?expires=9999999999&signature=bad',
+        { headers: { 'If-None-Match': '*' } },
+      );
+      const res = await app.fetch(req, env);
+
+      expect(res.status).toBe(403);
+    });
   });
 });

@@ -57,6 +57,25 @@ filesRouter.get('/:bookId/:remainder{.+}', zValidator('query', SignedUrlSchema),
   headers.set('etag', object.httpEtag);
 
   const ctx = c.get('requestContext') ?? createRequestContext(c.req.raw);
+
+  // Conditional download support (RFC 9110 §13.1.2): if the client's
+  // If-None-Match validator matches the current object ETag, return 304
+  // without the body. Auth (signed URL + DB lookup + R2 fetch) has ALREADY
+  // run above, so a 304 cannot be used as an authorization oracle.
+  const ifNoneMatch = c.req.header('if-none-match');
+  if (ifNoneMatch && object.httpEtag) {
+    const etagMatches = parseIfNoneMatch(ifNoneMatch, object.httpEtag);
+    if (etagMatches) {
+      logRequestEnd(ctx, 304, {
+        route: '/files/:bookId/:remainder',
+        assetType: object.httpMetadata?.contentType || 'unknown',
+        fetchSource: 'r2',
+        cacheStatus: 'HIT',
+      });
+      return withTraceHeaders(new Response(null, { status: 304, headers }), ctx);
+    }
+  }
+
   logRequestEnd(ctx, 200, {
     route: '/files/:bookId/:remainder',
     assetType: object.httpMetadata?.contentType || 'unknown',
@@ -71,3 +90,21 @@ filesRouter.get('/:bookId/:remainder{.+}', zValidator('query', SignedUrlSchema),
     ctx,
   );
 });
+
+/**
+ * Parse an If-None-Match header value and check whether any candidate
+ * matches the current ETag. Handles weak validators (W/), multiple
+ * comma-separated candidates, and the wildcard (*). Per RFC 9110 §13.1.2,
+ * weak comparison is used for If-None-Match.
+ */
+function parseIfNoneMatch(headerValue: string, currentEtag: string): boolean {
+  const normalizedEtag = currentEtag.replace(/^W\//, '');
+  const candidates = headerValue.split(',').map((s) => s.trim());
+
+  for (const candidate of candidates) {
+    if (candidate === '*') return true;
+    const normalized = candidate.replace(/^W\//, '');
+    if (normalized === normalizedEtag) return true;
+  }
+  return false;
+}
