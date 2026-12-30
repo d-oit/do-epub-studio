@@ -10,6 +10,13 @@ import { HighlightItem } from './HighlightItem';
 import { VirtualList } from '../../../../components/VirtualList';
 import type { FeedbackItem } from '../../../../lib/api/feedback';
 import { FeedbackPanel } from './FeedbackPanel';
+import { AnnotationFilterBar } from './AnnotationFilterBar';
+import {
+  useAnnotationFilter,
+  extractHighlightColors,
+  DEFAULT_FILTER_STATE,
+  type AnnotationFilterState,
+} from './useAnnotationFilter';
 
 interface CommentsPanelProps {
   isOpen: boolean;
@@ -74,7 +81,7 @@ export function CommentsPanel({
   const [editingHighlight, setEditingHighlight] = useState<string | null>(null);
   const [highlightNote, setHighlightNote] = useState('');
 
-  const [filterUnanchored, setFilterUnanchored] = useState(false);
+  const [filter, setFilter] = useState<AnnotationFilterState>(DEFAULT_FILTER_STATE);
   // F7: mutation failures surface here (inline alert, same pattern as
   // CommentInput) and editors stay open with the user's text intact.
   const [mutationError, setMutationError] = useState<string | null>(null);
@@ -171,16 +178,9 @@ export function CommentsPanel({
     [onDeleteHighlight, t],
   );
 
-  const openComments = useMemo(() => comments.filter((c) => c.status === 'open'), [comments]);
-  const resolvedComments = useMemo(
-    () => comments.filter((c) => c.status === 'resolved'),
-    [comments],
-  );
-  const unanchoredComments = useMemo(
-    () =>
-      comments.filter((c) => c.anchorStatus === 'orphaned' || c.anchorStatus === 'needs_review'),
-    [comments],
-  );
+  const { filteredComments, filteredHighlights, openComments, resolvedComments, unanchoredComments } =
+    useAnnotationFilter(comments, highlights, filter);
+  const availableColors = useMemo(() => extractHighlightColors(highlights), [highlights]);
 
   const renderComment = useCallback(
     (comment: Comment) => (
@@ -257,9 +257,9 @@ export function CommentsPanel({
               <div className="flex items-center gap-1.5 pb-2 border-b border-border">
                 <button
                   type="button"
-                  onClick={() => setFilterUnanchored(false)}
+                  onClick={() => setFilter({ ...filter, unanchoredOnly: false })}
                   className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
-                    !filterUnanchored
+                    !filter.unanchoredOnly
                       ? 'bg-accent text-white'
                       : 'bg-background-secondary text-foreground-muted hover:text-foreground'
                   }`}
@@ -268,9 +268,9 @@ export function CommentsPanel({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setFilterUnanchored(true)}
+                  onClick={() => setFilter({ ...filter, unanchoredOnly: true })}
                   className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
-                    filterUnanchored
+                    filter.unanchoredOnly
                       ? 'bg-accent text-white'
                       : 'bg-background-secondary text-foreground-muted hover:text-foreground'
                   }`}
@@ -279,7 +279,7 @@ export function CommentsPanel({
                 </button>
               </div>
             )}
-            {filterUnanchored ? (
+            {filter.unanchoredOnly ? (
               <div className="space-y-3">
                 <h3 className="text-xs font-semibold text-foreground-muted uppercase mb-3">
                   {t('comment.unanchoredFilter')}
@@ -326,18 +326,18 @@ export function CommentsPanel({
       },
       {
         id: 'highlights',
-        label: `${t('annotation.highlight')} (${highlights.length})`,
+        label: `${t('annotation.highlight')} (${filteredHighlights.length})`,
         content: (
           <div className="space-y-3">
-            {highlights.length === 0 && (
+            {filteredHighlights.length === 0 && (
               <p className="text-sm text-foreground-muted text-center py-8">
                 {t('highlight.noHighlights')}
               </p>
             )}
-            {highlights.length > 0 &&
-              (highlights.length > HIGHLIGHT_VIRTUALIZE_THRESHOLD ? (
+            {filteredHighlights.length > 0 &&
+              (filteredHighlights.length > HIGHLIGHT_VIRTUALIZE_THRESHOLD ? (
                 <VirtualList
-                  items={highlights}
+                  items={filteredHighlights}
                   itemHeight={HIGHLIGHT_ITEM_HEIGHT}
                   className="h-full"
                   renderItem={renderHighlight}
@@ -346,7 +346,7 @@ export function CommentsPanel({
                   ariaLabel="Highlights"
                 />
               ) : (
-                highlights.map((highlight) => (
+                filteredHighlights.map((highlight) => (
                   <Fragment key={highlight.id}>{renderHighlight(highlight)}</Fragment>
                 ))
               ))}
@@ -376,8 +376,9 @@ export function CommentsPanel({
       openComments,
       resolvedComments,
       unanchoredComments,
-      filterUnanchored,
-      highlights,
+      filter,
+      filteredHighlights,
+      filter,
       t,
       renderComment,
       renderHighlight,
@@ -428,6 +429,16 @@ export function CommentsPanel({
           {mutationError}
         </div>
       )}
+
+      <div className="px-4 pt-3 shrink-0">
+        <AnnotationFilterBar
+          filter={filter}
+          onFilterChange={setFilter}
+          availableColors={availableColors}
+          resultCount={filteredComments.length + filteredHighlights.length}
+          totalCount={comments.length + highlights.length}
+        />
+      </div>
 
       <Tabs
         items={tabItems}
