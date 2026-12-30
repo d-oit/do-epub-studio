@@ -46,6 +46,13 @@ export const LibraryQuerySchema = z.object({
   // creation-time order for every existing caller; 'resume' ranks unfinished
   // books first. Unknown values fail validation.
   sort: z.enum(['recent', 'resume']).default('recent'),
+  // Scoped title/author search across all authorized pages (#1691).
+  q: z.string().min(1).max(255).optional(),
+  // Downloaded-only filter — client-verified local package state (#1691).
+  // Server returns all authorized books; the client filters by verified
+  // local download state. This param is accepted for forward-compat but
+  // the authoritative downloaded-only filtering happens client-side.
+  downloaded: z.enum(['true', 'false']).optional(),
 });
 
 export type LibraryQuery = z.infer<typeof LibraryQuerySchema>;
