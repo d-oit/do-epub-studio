@@ -32,10 +32,14 @@ export async function clearBookSearchIndex(env: Env, bookId: string): Promise<vo
  * - Chapters are inserted in batches of INDEX_BATCH_SIZE within a single
  *   transaction per batch, bounding D1 statement size.
  * - A generation counter prevents late workers from older revisions
- *   overwriting newer index rows: each replace increments the generation,
- *   and the final status update is guarded by a generation check.
+ *   overwriting newer index rows: each replace claims the next generation
+ *   atomically, and every FTS write plus the final status update is guarded
+ *   by the claimed generation, so a stale worker's writes no-op.
  * - Status transitions: indexing → complete (or failed on error).
- * - The previous index remains queryable until the new generation commits.
+ * - The previous index does not stay queryable during the rebuild: the claim
+ *   marks the row 'indexing' and the old FTS rows are deleted up front, so
+ *   search reports `indexed: false` with `indexStatus: 'indexing'` until the
+ *   new generation completes.
  *
  * Returns the timestamp and chapter count recorded in `book_search_index`.
  */
@@ -53,7 +57,8 @@ export async function replaceBookSearchIndex(
   // with concurrent indexers: two workers could read the same current
   // generation, pick the same "next" value, and defeat the generation guard
   // below. Incrementing in SQL and returning the claimed generation keeps the
-  // guard meaningful. The old FTS rows remain queryable until we replace them.
+  // guard meaningful. Search reports 'indexing' from this claim until the new
+  // generation completes; the old FTS rows are deleted below.
   const claimed = await execute(
     env,
     `INSERT INTO book_search_index (book_id, indexed_at, chapter_count, status, generation, updated_at)
@@ -69,16 +74,36 @@ export async function replaceBookSearchIndex(
   const nextGeneration = typeof claimedGeneration === 'number' ? claimedGeneration : 1;
 
   try {
-    // Clear old FTS rows, then insert new chapters in bounded batches.
-    await execute(env, `DELETE FROM book_content_fts WHERE book_id = ?`, [bookId]);
+    // Clear old FTS rows, then insert new chapters in bounded batches. Every
+    // FTS write is scoped to the claimed generation via an EXISTS guard on
+    // book_search_index: once a newer worker has claimed a later generation,
+    // these statements no-op instead of deleting or overwriting that
+    // generation's rows. The FTS5 table has no generation column, so the
+    // guard lives in the statement itself — a separate read-then-write check
+    // would race with the next generation's claim.
+    await execute(
+      env,
+      `DELETE FROM book_content_fts
+       WHERE book_id = ?
+         AND EXISTS (
+           SELECT 1 FROM book_search_index
+           WHERE book_search_index.book_id = ? AND generation = ?
+         )`,
+      [bookId, bookId, nextGeneration],
+    );
 
     for (let i = 0; i < chapters.length; i += INDEX_BATCH_SIZE) {
       const batch = chapters.slice(i, i + INDEX_BATCH_SIZE);
       await transaction(
         env,
         batch.map((chapter) => ({
-          sql: `INSERT INTO book_content_fts (book_id, chapter_ref, content) VALUES (?, ?, ?)`,
-          args: [bookId, chapter.chapterRef, chapter.content],
+          sql: `INSERT INTO book_content_fts (book_id, chapter_ref, content)
+                SELECT ?, ?, ?
+                WHERE EXISTS (
+                  SELECT 1 FROM book_search_index
+                  WHERE book_search_index.book_id = ? AND generation = ?
+                )`,
+          args: [bookId, chapter.chapterRef, chapter.content, bookId, nextGeneration],
         })),
       );
     }
