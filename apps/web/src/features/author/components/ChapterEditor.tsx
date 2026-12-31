@@ -1,9 +1,25 @@
-import { useState } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import type { AuthorAssetMetadata, ChapterDraft } from '@do-epub-studio/shared';
 import { Button } from '../../../components/ui';
 import { useTranslation } from '../../../hooks/useTranslation';
 import { escapeHtml } from '../author-html';
 import { AuthorChapterPreview } from './AuthorChapterPreview';
+import { getSelectionRange, applyFormat, applyBlockFormat } from './selectionFormat';
+
+// ─── Format tag constants ──────────────────────────────────────────────────
+// Named constants: i18next/no-literal-string (jsx-only mode) flags raw literal
+// arguments inside JSX, so the HTML tag tokens live here as canonical constants
+// (same pattern as ExportNotesPanel/ToolbarIconButton). Module-scope literals sit
+// outside JSX and the call sites pass identifiers, so the rule stays silent.
+type BlockFormatTag = 'h2' | 'h3' | 'p' | 'blockquote';
+type InlineFormatTag = 'strong' | 'em';
+
+const BLOCK_TAG_HEADING2: BlockFormatTag = 'h2';
+const BLOCK_TAG_HEADING3: BlockFormatTag = 'h3';
+const BLOCK_TAG_PARAGRAPH: BlockFormatTag = 'p';
+const BLOCK_TAG_QUOTE: BlockFormatTag = 'blockquote';
+const INLINE_TAG_STRONG: InlineFormatTag = 'strong';
+const INLINE_TAG_EMPHASIS: InlineFormatTag = 'em';
 
 interface ChapterEditorProps {
   bookId: string;
@@ -27,14 +43,73 @@ export function ChapterEditor({
   const { t } = useTranslation();
   const [linkUrl, setLinkUrl] = useState('');
   const [linkError, setLinkError] = useState<string | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  /**
+   * Apply inline formatting (strong, em) to the current selection.
+   * Toggles: if already wrapped, unwraps. Restores selection after update.
+   */
+  const applyInlineFormat = useCallback(
+    (tag: InlineFormatTag, placeholder: string) => {
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+      const range = getSelectionRange(textarea);
+      const result = applyFormat(chapter.contentHtml, range, tag, placeholder);
+      onUpdate({ contentHtml: result.newContent });
+      // Restore selection after React re-renders
+      requestAnimationFrame(() => {
+        textarea.selectionStart = result.newSelectionStart;
+        textarea.selectionEnd = result.newSelectionEnd;
+        textarea.focus();
+      });
+    },
+    [chapter.contentHtml, onUpdate],
+  );
+
+  /**
+   * Apply block formatting (h2, h3, p, blockquote) to the current line(s).
+   */
+  const applyBlock = useCallback(
+    (tag: BlockFormatTag, placeholder: string) => {
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+      const range = getSelectionRange(textarea);
+      const result = applyBlockFormat(chapter.contentHtml, range, tag, placeholder);
+      onUpdate({ contentHtml: result.newContent });
+      requestAnimationFrame(() => {
+        textarea.selectionStart = result.newSelectionStart;
+        textarea.selectionEnd = result.newSelectionEnd;
+        textarea.focus();
+      });
+    },
+    [chapter.contentHtml, onUpdate],
+  );
 
   const handleInsertLink = () => {
     try {
       const url = new URL(linkUrl);
       if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new TypeError();
-      onAppendMarkup(
-        `<a href="${escapeHtml(url.href)}">${escapeHtml(t('author.chapter.linkText'))}</a>`,
-      );
+      const textarea = textareaRef.current;
+      if (textarea) {
+        const range = getSelectionRange(textarea);
+        // Selected text is raw XHTML source (same as applyFormat): keep it raw
+        // so existing entities are not double-encoded. Only the translated
+        // fallback is plain text and needs escaping.
+        const anchorText = range.text || escapeHtml(t('author.chapter.linkText'));
+        const markup = `<a href="${escapeHtml(url.href)}">${anchorText}</a>`;
+        const newContent =
+          chapter.contentHtml.slice(0, range.start) + markup + chapter.contentHtml.slice(range.end);
+        onUpdate({ contentHtml: newContent });
+        requestAnimationFrame(() => {
+          textarea.selectionStart = range.start + markup.length;
+          textarea.selectionEnd = range.start + markup.length;
+          textarea.focus();
+        });
+      } else {
+        onAppendMarkup(
+          `<a href="${escapeHtml(url.href)}">${escapeHtml(t('author.chapter.linkText'))}</a>`,
+        );
+      }
       setLinkUrl('');
       setLinkError(null);
     } catch {
@@ -68,9 +143,7 @@ export function ChapterEditor({
                 variant="secondary"
                 size="sm"
                 className="min-h-11"
-                onClick={() =>
-                  onAppendMarkup(`<h2>${escapeHtml(t('author.chapter.heading2Text'))}</h2>`)
-                }
+                onClick={() => applyBlock(BLOCK_TAG_HEADING2, t('author.chapter.heading2Text'))}
               >
                 {t('author.chapter.heading2')}
               </Button>
@@ -79,9 +152,7 @@ export function ChapterEditor({
                 variant="secondary"
                 size="sm"
                 className="min-h-11"
-                onClick={() =>
-                  onAppendMarkup(`<h3>${escapeHtml(t('author.chapter.heading3Text'))}</h3>`)
-                }
+                onClick={() => applyBlock(BLOCK_TAG_HEADING3, t('author.chapter.heading3Text'))}
               >
                 {t('author.chapter.heading3')}
               </Button>
@@ -90,9 +161,7 @@ export function ChapterEditor({
                 variant="secondary"
                 size="sm"
                 className="min-h-11"
-                onClick={() =>
-                  onAppendMarkup(`<p>${escapeHtml(t('author.chapter.paragraphText'))}</p>`)
-                }
+                onClick={() => applyBlock(BLOCK_TAG_PARAGRAPH, t('author.chapter.paragraphText'))}
               >
                 {t('author.chapter.paragraph')}
               </Button>
@@ -101,11 +170,7 @@ export function ChapterEditor({
                 variant="secondary"
                 size="sm"
                 className="min-h-11"
-                onClick={() =>
-                  onAppendMarkup(
-                    `<blockquote>${escapeHtml(t('author.chapter.quoteText'))}</blockquote>`,
-                  )
-                }
+                onClick={() => applyBlock(BLOCK_TAG_QUOTE, t('author.chapter.quoteText'))}
               >
                 {t('author.chapter.quote')}
               </Button>
@@ -127,9 +192,7 @@ export function ChapterEditor({
                 variant="secondary"
                 size="sm"
                 className="min-h-11"
-                onClick={() =>
-                  onAppendMarkup(`<strong>${escapeHtml(t('author.chapter.boldText'))}</strong>`)
-                }
+                onClick={() => applyInlineFormat(INLINE_TAG_STRONG, t('author.chapter.boldText'))}
               >
                 {t('author.chapter.bold')}
               </Button>
@@ -139,7 +202,7 @@ export function ChapterEditor({
                 size="sm"
                 className="min-h-11"
                 onClick={() =>
-                  onAppendMarkup(`<em>${escapeHtml(t('author.chapter.italicText'))}</em>`)
+                  applyInlineFormat(INLINE_TAG_EMPHASIS, t('author.chapter.italicText'))
                 }
               >
                 {t('author.chapter.italic')}
@@ -190,6 +253,7 @@ export function ChapterEditor({
               {t('author.chapter.contentHint')}
             </p>
             <textarea
+              ref={textareaRef}
               id="chapter-body-editor"
               rows={18}
               value={chapter.contentHtml}
