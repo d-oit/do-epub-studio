@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-31T08:11:25.985Z",
+  "generatedAt": "2026-12-31T08:30:42.051Z",
   "routes": [
     {
       "path": "/api/admin/account/mfa/passkey/:id",
@@ -3339,13 +3339,7 @@
             },
             "status": {
               "type": "string",
-              "enum": [
-                "open",
-                "accepted",
-                "declined",
-                "resolved",
-                "withdrawn"
-              ]
+              "const": "withdrawn"
             }
           },
           "required": [

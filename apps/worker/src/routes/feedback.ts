@@ -260,7 +260,10 @@ feedbackRouter.get(
  * Bulk status update for editorial feedback triage (#1705).
  * Returns per-item outcomes rather than false all-or-nothing success.
  * Ownership is verified per item — items not owned by the caller are
- * reported as 'not_found' without leaking existence.
+ * reported as 'not_found' without leaking existence. The schema restricts
+ * the target status to 'withdrawn', the only transition reader routes
+ * allow; creator dispositions stay on the creator route behind
+ * requireCreator + assertLegalFeedbackTransition.
  */
 feedbackRouter.patch(
   '/books/:bookId/feedback/bulk',
@@ -285,20 +288,30 @@ feedbackRouter.patch(
 
     for (const id of feedbackIds) {
       try {
-        const row = await queryFirst<{ id: string }>(
+        const row = await queryFirst<{ id: string; status: string }>(
           c.env,
-          `SELECT id FROM editorial_feedback WHERE id = ? AND book_id = ? AND submitter_email = ?`,
+          `SELECT id, status FROM editorial_feedback WHERE id = ? AND book_id = ? AND submitter_email = ?`,
           [id, bookId, auth.email],
         );
         if (!row) {
           results.push({ id, ok: false, error: 'not_found' });
           continue;
         }
-        await execute(
-          c.env,
-          `UPDATE editorial_feedback SET status = ?, updated_at = ? WHERE id = ?`,
-          [status, now, id],
-        );
+        // Idempotent like the single-item withdraw route: an item already in
+        // the target status is reported ok without a duplicate event row.
+        if (row.status !== status) {
+          await execute(
+            c.env,
+            `UPDATE editorial_feedback SET status = ?, updated_at = ? WHERE id = ?`,
+            [status, now, id],
+          );
+          await execute(
+            c.env,
+            `INSERT INTO feedback_events (id, feedback_id, actor_email, event, created_at)
+             VALUES (?, ?, ?, ?, ?)`,
+            [crypto.randomUUID(), id, auth.email, status, now],
+          );
+        }
         results.push({ id, ok: true });
       } catch {
         results.push({ id, ok: false, error: 'update_failed' });

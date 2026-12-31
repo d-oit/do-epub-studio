@@ -127,6 +127,43 @@ describe('Creator Review Routes', () => {
     expect(item.replyCount).toBe(2);
   });
 
+  it('applies the kind filter on the creator feedback list', async () => {
+    mockRequireAuth.mockResolvedValue(CREATOR_AUTH());
+    seedAssignment(true);
+    mockQueryAll.mockResolvedValueOnce([{ ...FEEDBACK_ROW }]);
+    mockQueryFirst.mockResolvedValueOnce({ n: 0 });
+
+    const res = await app.fetch(
+      new Request('http://localhost/api/creator/books/book-1/feedback?kind=suggestion', {
+        headers: { Authorization: 'Bearer valid' },
+      }),
+      env,
+      makePassThroughContext(),
+    );
+    expect(res.status).toBe(200);
+    // The shared FeedbackListQuerySchema advertises `kind` on this route, so
+    // the handler must apply it rather than silently ignore it.
+    const listCall = mockQueryAll.mock.calls[0];
+    expect(String(listCall?.[1])).toMatch(/AND kind = \?/);
+    expect(listCall?.[2]).toContain('suggestion');
+  });
+
+  it('rejects an unknown kind filter value (400)', async () => {
+    // Query validation runs before the handler, so no assignment row is read.
+    mockRequireAuth.mockResolvedValue(CREATOR_AUTH());
+
+    const res = await app.fetch(
+      new Request('http://localhost/api/creator/books/book-1/feedback?kind=rewrite', {
+        headers: { Authorization: 'Bearer valid' },
+      }),
+      env,
+      makePassThroughContext(),
+    );
+    expect(res.status).toBe(400);
+    expect(mockQueryFirst).not.toHaveBeenCalled();
+    expect(mockQueryAll).not.toHaveBeenCalled();
+  });
+
   it('accepts a suggestion (editorial agreement, files untouched)', async () => {
     mockRequireAuth.mockResolvedValue(CREATOR_AUTH());
     seedAssignment(true);

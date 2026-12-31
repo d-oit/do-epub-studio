@@ -413,4 +413,91 @@ describe('Editorial Feedback Routes (reader)', () => {
       'user@example.com',
     );
   });
+
+  describe('PATCH /books/:bookId/feedback/bulk', () => {
+    const ID_1 = '11111111-1111-4111-8111-111111111111';
+    const ID_2 = '22222222-2222-4222-8222-222222222222';
+
+    function patchBulk(body: Record<string, unknown>) {
+      return app.fetch(
+        new Request('http://localhost/api/books/book-1/feedback/bulk', {
+          method: 'PATCH',
+          body: JSON.stringify(body),
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer valid' },
+        }),
+        env,
+        makePassThroughContext(),
+      );
+    }
+
+    it('bulk-withdraws own items and records a feedback_events row per update', async () => {
+      mockRequireAuth.mockResolvedValue(makeAuthContext());
+      mockQueryFirst.mockResolvedValueOnce({ id: ID_1, status: 'open' });
+      mockQueryFirst.mockResolvedValueOnce({ id: ID_2, status: 'declined' });
+
+      const res = await patchBulk({ feedbackIds: [ID_1, ID_2], status: 'withdrawn' });
+      expect(res.status).toBe(200);
+      const payload: {
+        data: { results: { id: string; ok: boolean }[]; succeeded: number; failed: number };
+      } = await res.json();
+      expect(payload.data.results).toEqual([
+        { id: ID_1, ok: true },
+        { id: ID_2, ok: true },
+      ]);
+      expect(payload.data.succeeded).toBe(2);
+      expect(payload.data.failed).toBe(0);
+
+      const writes = mockExecute.mock.calls.map((args) => String(args[1]));
+      expect(writes.filter((sql) => sql.includes('UPDATE editorial_feedback'))).toHaveLength(2);
+      // Same event shape as the single-item withdraw handler: one row per
+      // updated item, actor = caller, event = the new status.
+      const events = mockExecute.mock.calls.filter((args) =>
+        String(args[1]).includes('INSERT INTO feedback_events'),
+      );
+      expect(events).toHaveLength(2);
+      expect(events.map((args) => args[2])).toEqual([
+        [expect.any(String), ID_1, 'user@example.com', 'withdrawn', expect.any(String)],
+        [expect.any(String), ID_2, 'user@example.com', 'withdrawn', expect.any(String)],
+      ]);
+    });
+
+    it('rejects creator disposition statuses at the boundary (400, no writes)', async () => {
+      mockRequireAuth.mockResolvedValue(makeAuthContext());
+      for (const status of ['accepted', 'declined', 'resolved', 'open']) {
+        const res = await patchBulk({ feedbackIds: [ID_1], status });
+        expect(res.status).toBe(400);
+      }
+      expect(mockExecute).not.toHaveBeenCalled();
+      expect(mockQueryFirst).not.toHaveBeenCalled();
+    });
+
+    it('reports not_found per item without leaking existence', async () => {
+      mockRequireAuth.mockResolvedValue(makeAuthContext());
+      mockQueryFirst.mockResolvedValueOnce(null); // ownership query finds nothing
+
+      const res = await patchBulk({ feedbackIds: [ID_1], status: 'withdrawn' });
+      expect(res.status).toBe(200);
+      const payload: {
+        data: { results: { id: string; ok: boolean; error?: string }[]; succeeded: number };
+      } = await res.json();
+      expect(payload.data.results).toEqual([{ id: ID_1, ok: false, error: 'not_found' }]);
+      expect(payload.data.succeeded).toBe(0);
+      const writes = mockExecute.mock.calls.map((args) => String(args[1]));
+      expect(writes.some((sql) => sql.includes('UPDATE editorial_feedback'))).toBe(false);
+      expect(writes.some((sql) => sql.includes('INSERT INTO feedback_events'))).toBe(false);
+    });
+
+    it('treats already-withdrawn items as ok without a duplicate event row', async () => {
+      mockRequireAuth.mockResolvedValue(makeAuthContext());
+      mockQueryFirst.mockResolvedValueOnce({ id: ID_1, status: 'withdrawn' });
+
+      const res = await patchBulk({ feedbackIds: [ID_1], status: 'withdrawn' });
+      expect(res.status).toBe(200);
+      const payload: { data: { results: { id: string; ok: boolean }[] } } = await res.json();
+      expect(payload.data.results).toEqual([{ id: ID_1, ok: true }]);
+      const writes = mockExecute.mock.calls.map((args) => String(args[1]));
+      expect(writes.some((sql) => sql.includes('UPDATE editorial_feedback'))).toBe(false);
+      expect(writes.some((sql) => sql.includes('INSERT INTO feedback_events'))).toBe(false);
+    });
+  });
 });

@@ -170,7 +170,7 @@ feedbackRouter.get(
     if (denied) return denied;
     await requireCreator(c.env, auth, bookId);
 
-    const { status, category, limit, offset } = c.req.valid('query');
+    const { status, category, kind, limit, offset } = c.req.valid('query');
     const args: (string | number)[] = [bookId];
     let sql = `SELECT * FROM editorial_feedback WHERE book_id = ?`;
     if (status) {
@@ -180,6 +180,10 @@ feedbackRouter.get(
     if (category) {
       sql += ` AND category = ?`;
       args.push(category);
+    }
+    if (kind) {
+      sql += ` AND kind = ?`;
+      args.push(kind);
     }
     sql += ` ORDER BY created_at DESC LIMIT ? OFFSET ?`;
     args.push(limit, offset);
