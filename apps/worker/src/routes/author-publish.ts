@@ -130,34 +130,32 @@ interface FeedbackRow extends JsonRow {
  * is included. Export-time checks prevent revoked/stale selections.
  */
 async function loadSelectedFeedbackAnnotations(
-		env: Env,
-		bookId: string,
-		feedbackIds: readonly string[],
-	): Promise<EpubExportAnnotation[]> {
-		if (feedbackIds.length === 0) return [];
+  env: Env,
+  bookId: string,
+  feedbackIds: readonly string[],
+): Promise<EpubExportAnnotation[]> {
+  if (feedbackIds.length === 0) return [];
 
-		const placeholders = feedbackIds.map(() => '?').join(', ');
-		const rows = await queryAll<FeedbackRow>(
-			env,
-			`SELECT id, book_id, chapter_ref, cfi, selected_text, prefix, suffix, kind, body, status, visibility
+  const placeholders = feedbackIds.map(() => '?').join(', ');
+  const rows = await queryAll<FeedbackRow>(
+    env,
+    `SELECT id, book_id, chapter_ref, cfi, selected_text, prefix, suffix, kind, body, status, visibility
 			 FROM editorial_feedback
 			 WHERE book_id = ? AND id IN (${placeholders}) AND status = 'accepted' AND visibility = 'private'`,
-			[bookId, ...feedbackIds],
-		);
+    [bookId, ...feedbackIds],
+  );
 
-		return rows.map((row) => ({
-			id: row.id,
-			type: row.kind === 'suggestion' ? 'comment' : 'comment',
-			body: row.body,
-			selectedText: row.selected_text,
-			chapterRef: row.chapter_ref,
-			cfi: row.cfi,
-			locatorContext:
-				row.prefix || row.suffix
-					? JSON.stringify({ prefix: row.prefix, suffix: row.suffix })
-					: null,
-		}));
-	}
+  return rows.map((row) => ({
+    id: row.id,
+    type: row.kind === 'suggestion' ? 'comment' : 'comment',
+    body: row.body,
+    selectedText: row.selected_text,
+    chapterRef: row.chapter_ref,
+    cfi: row.cfi,
+    locatorContext:
+      row.prefix || row.suffix ? JSON.stringify({ prefix: row.prefix, suffix: row.suffix }) : null,
+  }));
+}
 
 function draftConflictResponse(
   c: AuthorContext,
