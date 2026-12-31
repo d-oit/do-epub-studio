@@ -1,4 +1,5 @@
 import { parseAuthorContent, type AuthorContentNode } from '../author-content';
+import { parseChapterRef } from '../epub-draft-content';
 
 const XML_VOID_TAGS = { br: true, hr: true, img: true } as const;
 
@@ -58,6 +59,7 @@ export function escapeXml(value: string): string {
 function serializeAuthorNode(
   node: AuthorContentNode,
   assetPaths: ReadonlyMap<string, string>,
+  chapterPaths: ReadonlyMap<string, string>,
 ): string {
   if (node.type === 'text') return escapeXml(node.value);
 
@@ -71,6 +73,14 @@ function serializeAuthorNode(
       if (!assetName) throw new TypeError(`Missing author image asset: ${assetId}`);
       value = `../assets/${assetName}`;
     }
+    if (node.tag === 'a' && attribute.name === 'href' && value.startsWith('chapter:')) {
+      // Resolve internal cross-chapter ref to the generated relative path.
+      const ref = parseChapterRef(value);
+      if (!ref) continue; // Malformed chapter ref — strip the href.
+      const targetPath = chapterPaths.get(ref.chapterId);
+      if (!targetPath) continue; // Unresolved target — strip the href (safe no-op).
+      value = ref.fragment ? `${targetPath}#${ref.fragment}` : targetPath;
+    }
     if (node.tag === 'span' && attribute.name === 'role' && value === 'doc-pagebreak') {
       isPageBreak = true;
     }
@@ -82,25 +92,32 @@ function serializeAuthorNode(
 
   if (Object.hasOwn(XML_VOID_TAGS, node.tag)) return `<${node.tag}${attributes} />`;
 
-  return `<${node.tag}${attributes}>${serializeAuthorNodes(node.children, assetPaths)}</${node.tag}>`;
+  return `<${node.tag}${attributes}>${serializeAuthorNodes(node.children, assetPaths, chapterPaths)}</${node.tag}>`;
 }
 
 function serializeAuthorNodes(
   nodes: readonly AuthorContentNode[],
   assetPaths: ReadonlyMap<string, string>,
+  chapterPaths: ReadonlyMap<string, string>,
 ): string {
   const serialized: string[] = [];
-  for (const node of nodes) serialized.push(serializeAuthorNode(node, assetPaths));
+  for (const node of nodes) {
+    serialized.push(serializeAuthorNode(node, assetPaths, chapterPaths));
+  }
   return serialized.join('');
 }
 
 const EMPTY_ASSET_PATHS: ReadonlyMap<string, string> = new Map();
+const EMPTY_CHAPTER_PATHS: ReadonlyMap<string, string> = new Map();
 
 /** Converts untrusted author HTML to well-formed, allowlisted XHTML body markup. */
 export function sanitizeChapterXhtml(
   rawContent: string,
   assetPaths: ReadonlyMap<string, string> = EMPTY_ASSET_PATHS,
+  chapterPaths: ReadonlyMap<string, string> = EMPTY_CHAPTER_PATHS,
 ): string {
   if (!rawContent || !rawContent.trim()) return '<p></p>';
-  return serializeAuthorNodes(parseAuthorContent(rawContent), assetPaths) || '<p></p>';
+  return (
+    serializeAuthorNodes(parseAuthorContent(rawContent), assetPaths, chapterPaths) || '<p></p>'
+  );
 }

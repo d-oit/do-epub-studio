@@ -188,6 +188,7 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
   'reader.pagesRead': 'الصفحات المقروءة',
   'reader.estimatedRemaining': 'الوقت المتبقي المقدر',
   'reader.readingStreak': 'سلسلة القراءة',
+  'reader.longestStreak': 'أطول سلسلة',
   'reader.recentActivity': 'النشاط الأخير',
   'reader.days': 'أيام',
   'reader.pages_abbr': 'p',

@@ -1,7 +1,10 @@
+import { Buffer } from 'node:buffer';
 import { describe, expect, it } from 'vitest';
 import { buildEpubFromSpec, buildZip, xhtmlDoc, type EpubSpec } from '@do-epub-studio/testkit';
 import { ArchiveRejectionError, validateArchive } from '../archive-validator';
 import { convertEpubToDraft, EPUB_DRAFT_IMPORT_LIMITS } from '../epub-to-draft';
+import { packageEpub3 } from '../packager';
+import { readZipEntries } from './fixtures/epub-helpers';
 
 function deterministicBytes(size: number): Uint8Array {
   const bytes = new Uint8Array(size);
@@ -247,6 +250,224 @@ describe('convertEpubToDraft', () => {
     await expect(convertEpubToDraft(buildEpubFromSpec(spec))).rejects.toMatchObject({
       code: 'EPUB_IMPORT_LIMIT',
     });
+  });
+
+  // --- Cross-chapter link remapping (#1701) ---
+
+  it('rewrites cross-chapter links to internal chapter: refs during import', async () => {
+    const spec = sampleSpec();
+    spec.chapters = [
+      {
+        href: 'chapters/intro.xhtml',
+        title: 'Introduction',
+        body: xhtmlDoc(
+          '<h1>Intro</h1><p>See <a href="gossip.xhtml#rumors">the gossip chapter</a> and ' +
+            '<a href="gossip.xhtml">the gossip chapter (no fragment)</a>.</p>',
+        ),
+      },
+      {
+        href: 'chapters/gossip.xhtml',
+        title: 'Gossip',
+        body: xhtmlDoc('<h2 id="rumors">Gossip</h2><p>Rumors are cheap.</p>'),
+      },
+    ];
+    spec.items = [];
+    spec.manifestExtras = [];
+    spec.extraFiles = [];
+
+    const result = await convertEpubToDraft(buildEpubFromSpec(spec));
+    const introHtml = result.publication.chapters[0]?.contentHtml ?? '';
+    const gossipId = result.publication.chapters[1]?.id;
+
+    expect(gossipId).toBeDefined();
+    // Cross-chapter link with fragment → chapter:ID#fragment
+    expect(introHtml).toContain(`href="chapter:${gossipId}#rumors"`);
+    // Cross-chapter link without fragment → chapter:ID
+    expect(introHtml).toContain(`href="chapter:${gossipId}"`);
+    expect(result.unresolvedChapterRefs).toBe(0);
+  });
+
+  it('resolves chapter: refs to generated paths during packaging', async () => {
+    const spec = sampleSpec();
+    spec.chapters = [
+      {
+        href: 'chapters/intro.xhtml',
+        title: 'Introduction',
+        body: xhtmlDoc(
+          '<h1>Intro</h1><p>See <a href="gossip.xhtml#rumors">the gossip chapter</a>.</p>',
+        ),
+      },
+      {
+        href: 'chapters/gossip.xhtml',
+        title: 'Gossip',
+        body: xhtmlDoc('<h2 id="rumors">Gossip</h2><p>Rumors are cheap.</p>'),
+      },
+    ];
+    spec.items = [];
+    spec.manifestExtras = [];
+    spec.extraFiles = [];
+
+    const result = await convertEpubToDraft(buildEpubFromSpec(spec));
+    const gossipId = result.publication.chapters[1]?.id;
+    expect(gossipId).toBeDefined();
+
+    // Package the imported publication back to EPUB.
+    const packaged = await packageEpub3(result.publication, [], {
+      identifier: 'urn:uuid:test-link-remap',
+      modifiedAt: '2026-01-01T00:00:00.000Z',
+    });
+
+    // Read back the packed chapter and verify the link resolves to the generated path.
+    const entries = readZipEntries(Buffer.from(packaged));
+    const introEntry = entries.get(`OEBPS/chapters/${result.publication.chapters[0]?.id}.xhtml`);
+    expect(introEntry).toBeDefined();
+    const introXml = introEntry?.toString('utf-8') ?? '';
+    // The chapter: ref should be resolved to the relative generated path.
+    expect(introXml).toContain(`href="${gossipId}.xhtml#rumors"`);
+    expect(introXml).not.toContain('chapter:');
+  });
+
+  it('preserves fragment-only links as same-chapter references', async () => {
+    const spec = sampleSpec();
+    spec.chapters = [
+      {
+        href: 'chapters/intro.xhtml',
+        title: 'Introduction',
+        body: xhtmlDoc('<h1 id="top">Intro</h1><p>Back to <a href="#top">the top</a>.</p>'),
+      },
+    ];
+    spec.items = [];
+    spec.manifestExtras = [];
+    spec.extraFiles = [];
+
+    const result = await convertEpubToDraft(buildEpubFromSpec(spec));
+    const html = result.publication.chapters[0]?.contentHtml ?? '';
+    // Fragment-only links are same-chapter refs and should be preserved as-is.
+    expect(html).toContain('href="#top"');
+    expect(result.unresolvedChapterRefs).toBe(0);
+  });
+
+  it('strips cross-chapter links to unknown targets and counts them', async () => {
+    const spec = sampleSpec();
+    spec.chapters = [
+      {
+        href: 'chapters/intro.xhtml',
+        title: 'Introduction',
+        body: xhtmlDoc(
+          '<h1>Intro</h1><p>See <a href="nonexistent.xhtml#foo">missing chapter</a>.</p>',
+        ),
+      },
+    ];
+    spec.items = [];
+    spec.manifestExtras = [];
+    spec.extraFiles = [];
+
+    const result = await convertEpubToDraft(buildEpubFromSpec(spec));
+    const html = result.publication.chapters[0]?.contentHtml ?? '';
+    // The link to a non-spine target should be stripped (safe no-op).
+    expect(html).not.toContain('nonexistent.xhtml');
+    expect(html).not.toContain('chapter:');
+    expect(result.unresolvedChapterRefs).toBe(1);
+    expect(
+      result.warnings.some((w) => w.includes('cross-chapter link') && w.includes('removed')),
+    ).toBe(true);
+  });
+
+  it('preserves external and mailto links unchanged', async () => {
+    const spec = sampleSpec();
+    spec.chapters = [
+      {
+        href: 'chapters/intro.xhtml',
+        title: 'Introduction',
+        body: xhtmlDoc(
+          '<h1>Intro</h1><p><a href="mailto:author@example.com">Email</a> and ' +
+            '<a href="#local">local</a>.</p>',
+        ),
+      },
+    ];
+    spec.items = [];
+    spec.manifestExtras = [];
+    spec.extraFiles = [];
+
+    const result = await convertEpubToDraft(buildEpubFromSpec(spec));
+    const html = result.publication.chapters[0]?.contentHtml ?? '';
+    expect(html).toContain('href="mailto:author@example.com"');
+    expect(html).toContain('href="#local"');
+    expect(result.unresolvedChapterRefs).toBe(0);
+  });
+
+  it('handles duplicate fragment IDs across chapters by document identity', async () => {
+    const spec = sampleSpec();
+    spec.chapters = [
+      {
+        href: 'chapters/ch1.xhtml',
+        title: 'Chapter 1',
+        body: xhtmlDoc(
+          '<h1 id="section">One</h1><p>See <a href="ch2.xhtml#section">ch2 section</a>.</p>',
+        ),
+      },
+      {
+        href: 'chapters/ch2.xhtml',
+        title: 'Chapter 2',
+        body: xhtmlDoc(
+          '<h1 id="section">Two</h1><p>See <a href="ch1.xhtml#section">ch1 section</a>.</p>',
+        ),
+      },
+    ];
+    spec.items = [];
+    spec.manifestExtras = [];
+    spec.extraFiles = [];
+
+    const result = await convertEpubToDraft(buildEpubFromSpec(spec));
+    const ch1Id = result.publication.chapters[0]?.id;
+    const ch2Id = result.publication.chapters[1]?.id;
+    const ch1Html = result.publication.chapters[0]?.contentHtml ?? '';
+    const ch2Html = result.publication.chapters[1]?.contentHtml ?? '';
+
+    // Each chapter's link should point to the OTHER chapter's ID, not resolved
+    // by a global first-matching-ID lookup.
+    expect(ch1Html).toContain(`href="chapter:${ch2Id}#section"`);
+    expect(ch2Html).toContain(`href="chapter:${ch1Id}#section"`);
+    expect(result.unresolvedChapterRefs).toBe(0);
+  });
+
+  it('handles nested source folders and ../ paths in cross-chapter links', async () => {
+    const spec = sampleSpec();
+    spec.chapters = [
+      {
+        href: 'text/ch1.xhtml',
+        title: 'Chapter 1',
+        body: xhtmlDoc(
+          '<h1>One</h1><p>See <a href="../text/ch2.xhtml#target">ch2</a> and ' +
+            '<a href="sub/ch3.xhtml">ch3</a>.</p>',
+        ),
+      },
+      {
+        href: 'text/ch2.xhtml',
+        title: 'Chapter 2',
+        body: xhtmlDoc('<h1 id="target">Two</h1>'),
+      },
+      {
+        href: 'text/sub/ch3.xhtml',
+        title: 'Chapter 3',
+        body: xhtmlDoc('<h1>Three</h1><p>Back to <a href="../ch1.xhtml">ch1</a>.</p>'),
+      },
+    ];
+    spec.items = [];
+    spec.manifestExtras = [];
+    spec.extraFiles = [];
+
+    const result = await convertEpubToDraft(buildEpubFromSpec(spec));
+    const ch1Id = result.publication.chapters[0]?.id;
+    const ch2Id = result.publication.chapters[1]?.id;
+    const ch3Id = result.publication.chapters[2]?.id;
+    const ch1Html = result.publication.chapters[0]?.contentHtml ?? '';
+    const ch3Html = result.publication.chapters[2]?.contentHtml ?? '';
+
+    expect(ch1Html).toContain(`href="chapter:${ch2Id}#target"`);
+    expect(ch1Html).toContain(`href="chapter:${ch3Id}"`);
+    expect(ch3Html).toContain(`href="chapter:${ch1Id}"`);
+    expect(result.unresolvedChapterRefs).toBe(0);
   });
 });
 

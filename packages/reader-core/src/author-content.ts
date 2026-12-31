@@ -69,6 +69,9 @@ const TABLE_CELL_ATTRIBUTES = { colspan: true, headers: true, rowspan: true } as
 const AUTHOR_ASSET_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+/** Matches `chapter:<id>` or `chapter:<id>#<fragment>` internal cross-chapter refs. */
+const CHAPTER_REF_PATTERN = /^chapter:[a-z0-9_-]{1,100}(#[^\s]*)?$/i;
+
 const MAX_NESTED_AUTHOR_TAGS = 64;
 
 type ParsedChild = DefaultTreeAdapterMap['childNode'];
@@ -129,6 +132,9 @@ function isSafeContentUrl(value: string, attribute: 'href' | 'src'): boolean {
       AUTHOR_ASSET_ID_PATTERN.test(candidate.slice('asset:'.length))
     );
   }
+
+  // Internal cross-chapter reference (rewritten during EPUB import, resolved at packaging).
+  if (candidate.startsWith('chapter:')) return CHAPTER_REF_PATTERN.test(candidate);
 
   try {
     const absolute = new URL(candidate);

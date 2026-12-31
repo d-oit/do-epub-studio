@@ -190,6 +190,7 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   'reader.pagesRead': "Gelezen pagina's",
   'reader.estimatedRemaining': 'Geschatte resterende tijd',
   'reader.readingStreak': 'Leesreeks',
+  'reader.longestStreak': 'Langste reeks',
   'reader.recentActivity': 'Recente activiteit',
   'reader.days': 'dagen',
   'reader.pages_abbr': 'p',

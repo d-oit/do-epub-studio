@@ -194,6 +194,7 @@ export const en = {
   'reader.pagesRead': 'Pages Read',
   'reader.estimatedRemaining': 'Estimated Remaining',
   'reader.readingStreak': 'Reading Streak',
+  'reader.longestStreak': 'Longest Streak',
   'reader.recentActivity': 'Recent Activity',
   'reader.days': 'days',
   'reader.pages_abbr': 'p',

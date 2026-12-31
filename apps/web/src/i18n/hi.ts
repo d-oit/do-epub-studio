@@ -188,6 +188,7 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
   'reader.pagesRead': 'पढ़े गए पृष्ठ',
   'reader.estimatedRemaining': 'अनुमानित शेष समय',
   'reader.readingStreak': 'पठन श्रृंखला',
+  'reader.longestStreak': 'सबसे लंबी श्रृंखला',
   'reader.recentActivity': 'हालिया गतिविधि',
   'reader.days': 'दिन',
   'reader.pages_abbr': 'p',

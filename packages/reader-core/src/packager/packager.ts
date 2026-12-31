@@ -385,6 +385,13 @@ ${landmarksNav}${pageListNav}
     })),
   ];
 
+  // Map chapter IDs to their generated relative filenames for cross-chapter
+  // link resolution. All chapters live in OEBPS/chapters/, so the relative
+  // path from one chapter to another is just the target filename.
+  const chapterPaths = new Map(
+    sortedChapters.map((chapter) => [chapter.id, `${chapter.id}.xhtml`] as const),
+  );
+
   for (const chapter of sortedChapters) {
     const chapterXml = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
@@ -403,7 +410,7 @@ ${stylesheets
   <body>
     <section epub:type="chapter" role="doc-chapter">
       <h1 id="chapter-title">${escapeXml(chapter.title)}</h1>
-      ${sanitizeChapterXhtml(chapter.contentHtml, assetPaths)}
+      ${sanitizeChapterXhtml(chapter.contentHtml, assetPaths, chapterPaths)}
     </section>
   </body>
 </html>`;

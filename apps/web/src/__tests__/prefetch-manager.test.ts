@@ -8,7 +8,11 @@ describe('PrefetchManager', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     createdLinks = [];
-    manager = new PrefetchManager();
+    // Provide a resolver so prefetch is enabled (without one, prefetch is
+    // safely disabled per #1710 — no web-origin URL guessing).
+    manager = new PrefetchManager({
+      resolveResource: (href: string) => `blob:mock-book/${href}`,
+    });
 
     vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
       if (tag === 'link') {
@@ -48,6 +52,88 @@ describe('PrefetchManager', () => {
       manager.setSpine([{ href: 'chapter1.html' }, { href: 'chapter2.html' }]);
       manager.onChapterChange('chapter2.html');
       expect(manager.getState().currentIndex).toBe(1);
+    });
+
+    it('should skip prefetch when no resolver is provided (#1710)', async () => {
+      const noResolverManager = new PrefetchManager();
+      Object.defineProperty(navigator, 'connection', {
+        value: { saveData: false, effectiveType: '4g' },
+        writable: true,
+        configurable: true,
+      });
+      noResolverManager.setSpine([{ href: 'chapter1.html' }, { href: 'chapter2.html' }]);
+      noResolverManager.onChapterChange('chapter1.html');
+      await vi.advanceTimersByTimeAsync(600);
+      // Without a book-scoped resolver, prefetch is safely disabled rather
+      // than guessing web-origin URLs the renderer will never request.
+      expect(noResolverManager.getState().hasPrefetchLink).toBe(false);
+      expect(createdLinks.length).toBe(0);
+      noResolverManager.destroy();
+    });
+
+    it('should use the resolver URL for prefetch links', async () => {
+      Object.defineProperty(navigator, 'connection', {
+        value: { saveData: false, effectiveType: '4g' },
+        writable: true,
+        configurable: true,
+      });
+      manager.setSpine([{ href: 'chapter1.html' }, { href: 'chapter2.html' }]);
+      manager.onChapterChange('chapter1.html');
+      await vi.advanceTimersByTimeAsync(600);
+      expect(createdLinks.length).toBe(1);
+      expect(createdLinks[0]?.href).toBe('blob:mock-book/chapter2.html');
+    });
+
+    it('should resolve only the next chapter lazily via an async resolver', async () => {
+      const resolveResource = vi.fn((href: string) => Promise.resolve(`blob:mock-book/${href}`));
+      const lazyManager = new PrefetchManager({ resolveResource });
+      Object.defineProperty(navigator, 'connection', {
+        value: { saveData: false, effectiveType: '4g' },
+        writable: true,
+        configurable: true,
+      });
+      lazyManager.setSpine([
+        { href: 'chapter1.html' },
+        { href: 'chapter2.html' },
+        { href: 'chapter3.html' },
+      ]);
+      lazyManager.onChapterChange('chapter1.html');
+      await vi.advanceTimersByTimeAsync(600);
+      // Only the next spine item is resolved when prefetch fires — never the
+      // whole spine upfront (which would decompress every chapter at load).
+      expect(resolveResource).toHaveBeenCalledTimes(1);
+      expect(resolveResource).toHaveBeenCalledWith('chapter2.html');
+      expect(createdLinks.length).toBe(1);
+      expect(createdLinks[0]?.href).toBe('blob:mock-book/chapter2.html');
+      lazyManager.destroy();
+    });
+
+    it('should not create a prefetch link when destroyed while the resolver is pending', async () => {
+      let resolvePending!: (url: string) => void;
+      const resolveResource = vi.fn(
+        () =>
+          new Promise<string>((resolve) => {
+            resolvePending = resolve;
+          }),
+      );
+      const pendingManager = new PrefetchManager({ resolveResource });
+      Object.defineProperty(navigator, 'connection', {
+        value: { saveData: false, effectiveType: '4g' },
+        writable: true,
+        configurable: true,
+      });
+      pendingManager.setSpine([{ href: 'chapter1.html' }, { href: 'chapter2.html' }]);
+      pendingManager.onChapterChange('chapter1.html');
+      await vi.advanceTimersByTimeAsync(600);
+      expect(resolveResource).toHaveBeenCalledWith('chapter2.html');
+
+      // Teardown while the resource resolution is still in flight.
+      pendingManager.destroy();
+      resolvePending('blob:mock-book/chapter2.html');
+      await vi.advanceTimersByTimeAsync(10);
+
+      expect(createdLinks.length).toBe(0);
+      expect(pendingManager.getState().hasPrefetchLink).toBe(false);
     });
   });
 
@@ -296,7 +382,10 @@ describe('PrefetchManager', () => {
 
   describe('custom configuration', () => {
     it('should respect custom idle delay', async () => {
-      const customManager = new PrefetchManager({ idleDelayMs: 1000 });
+      const customManager = new PrefetchManager({
+        idleDelayMs: 1000,
+        resolveResource: (href: string) => `blob:mock-book/${href}`,
+      });
       Object.defineProperty(navigator, 'connection', {
         value: { saveData: false, effectiveType: '4g' },
         writable: true,
@@ -314,7 +403,10 @@ describe('PrefetchManager', () => {
     });
 
     it('should respect custom skip network types', async () => {
-      const customManager = new PrefetchManager({ skipNetworkTypes: ['slow-2g', '2g', '3g'] });
+      const customManager = new PrefetchManager({
+        skipNetworkTypes: ['slow-2g', '2g', '3g'],
+        resolveResource: (href: string) => `blob:mock-book/${href}`,
+      });
       Object.defineProperty(navigator, 'connection', {
         value: { saveData: false, effectiveType: '3g' },
         writable: true,
@@ -329,7 +421,10 @@ describe('PrefetchManager', () => {
     });
 
     it('should respect custom min storage free percent', async () => {
-      const customManager = new PrefetchManager({ minStorageFreePercent: 30 });
+      const customManager = new PrefetchManager({
+        minStorageFreePercent: 30,
+        resolveResource: (href: string) => `blob:mock-book/${href}`,
+      });
       Object.defineProperty(navigator, 'storage', {
         value: {
           estimate: vi.fn().mockResolvedValue({ usage: 800, quota: 1000 }),
