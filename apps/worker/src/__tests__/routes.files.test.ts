@@ -195,6 +195,114 @@ describe('Files Routes', () => {
       expect(res.status).toBe(304);
     });
 
+    it('cancels the R2 object body stream when returning 304', async () => {
+      const { verifySignedUrlSignature, verifySignedUrlExpiry } =
+        await import('../storage/signed-url');
+      vi.mocked(verifySignedUrlSignature).mockResolvedValue(true);
+      vi.mocked(verifySignedUrlExpiry).mockReturnValue(true);
+
+      const mockBody = new ReadableStream();
+      const cancelSpy = vi.spyOn(mockBody, 'cancel');
+      const mockObject = {
+        body: mockBody,
+        httpEtag: '"abc123"',
+        writeHttpMetadata: (h: Headers) => h.set('Content-Type', 'application/epub+zip'),
+      };
+
+      mockQueryFirst.mockResolvedValue({ id: '1', storage_key: 'key' });
+      vi.spyOn(env.BOOKS_BUCKET, 'get').mockResolvedValue(mockObject as unknown as R2ObjectBody);
+
+      const req = new Request(
+        'http://localhost/api/files/book-1/key?expires=9999999999&signature=sig',
+        { headers: { 'If-None-Match': '"abc123"' } },
+      );
+      const res = await app.fetch(req, env);
+
+      expect(res.status).toBe(304);
+      // The 304 response has no body, so the unconsumed R2 stream must be
+      // cancelled explicitly to release the underlying storage connection.
+      expect(cancelSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not cancel the R2 body stream on the 200 path (body is streamed)', async () => {
+      const { verifySignedUrlSignature, verifySignedUrlExpiry } =
+        await import('../storage/signed-url');
+      vi.mocked(verifySignedUrlSignature).mockResolvedValue(true);
+      vi.mocked(verifySignedUrlExpiry).mockReturnValue(true);
+
+      const mockBody = new ReadableStream();
+      const cancelSpy = vi.spyOn(mockBody, 'cancel');
+      const mockObject = {
+        body: mockBody,
+        httpEtag: '"abc123"',
+        writeHttpMetadata: (h: Headers) => h.set('Content-Type', 'application/epub+zip'),
+      };
+
+      mockQueryFirst.mockResolvedValue({ id: '1', storage_key: 'key' });
+      vi.spyOn(env.BOOKS_BUCKET, 'get').mockResolvedValue(mockObject as unknown as R2ObjectBody);
+
+      const res = await app.fetch(makeFileUrlRequest('book-1', 'key', '9999999999', 'sig'), env);
+
+      expect(res.status).toBe(200);
+      // The 200 path hands the stream to the Response instead of cancelling it.
+      expect(cancelSpy).not.toHaveBeenCalled();
+      expect(res.body).toBe(mockBody);
+    });
+
+    it('returns 304 when an entity-tag opaque value contains a comma inside quotes', async () => {
+      // RFC 9110 §5.6.1.3: etagc includes 0x2C, so "foo,bar" is a single
+      // entity-tag. Splitting the header on every comma corrupts the tag
+      // and misses the match (200 instead of 304).
+      const { verifySignedUrlSignature, verifySignedUrlExpiry } =
+        await import('../storage/signed-url');
+      vi.mocked(verifySignedUrlSignature).mockResolvedValue(true);
+      vi.mocked(verifySignedUrlExpiry).mockReturnValue(true);
+
+      const mockObject = {
+        body: new ReadableStream(),
+        httpEtag: '"foo,bar"',
+        writeHttpMetadata: (h: Headers) => h.set('Content-Type', 'application/epub+zip'),
+      };
+
+      mockQueryFirst.mockResolvedValue({ id: '1', storage_key: 'key' });
+      vi.spyOn(env.BOOKS_BUCKET, 'get').mockResolvedValue(mockObject as unknown as R2ObjectBody);
+
+      const req = new Request(
+        'http://localhost/api/files/book-1/key?expires=9999999999&signature=sig',
+        { headers: { 'If-None-Match': '"other", "foo,bar"' } },
+      );
+      const res = await app.fetch(req, env);
+
+      expect(res.status).toBe(304);
+      expect(res.headers.get('etag')).toBe('"foo,bar"');
+    });
+
+    it('returns 200 when a comma-containing tag does not match the current ETag', async () => {
+      // False-positive guard: "foo,bar" is one tag and must NOT match an
+      // etag of "bar" (nor any fragment produced by splitting on the comma).
+      const { verifySignedUrlSignature, verifySignedUrlExpiry } =
+        await import('../storage/signed-url');
+      vi.mocked(verifySignedUrlSignature).mockResolvedValue(true);
+      vi.mocked(verifySignedUrlExpiry).mockReturnValue(true);
+
+      const mockObject = {
+        body: new ReadableStream(),
+        httpEtag: '"bar"',
+        writeHttpMetadata: (h: Headers) => h.set('Content-Type', 'application/epub+zip'),
+      };
+
+      mockQueryFirst.mockResolvedValue({ id: '1', storage_key: 'key' });
+      vi.spyOn(env.BOOKS_BUCKET, 'get').mockResolvedValue(mockObject as unknown as R2ObjectBody);
+
+      const req = new Request(
+        'http://localhost/api/files/book-1/key?expires=9999999999&signature=sig',
+        { headers: { 'If-None-Match': '"foo,bar"' } },
+      );
+      const res = await app.fetch(req, env);
+
+      expect(res.status).toBe(200);
+    });
+
     it('returns 200 with body when If-None-Match does not match', async () => {
       const { verifySignedUrlSignature, verifySignedUrlExpiry } =
         await import('../storage/signed-url');

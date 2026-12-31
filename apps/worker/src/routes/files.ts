@@ -66,6 +66,12 @@ filesRouter.get('/:bookId/:remainder{.+}', zValidator('query', SignedUrlSchema),
   if (ifNoneMatch && object.httpEtag) {
     const etagMatches = parseIfNoneMatch(ifNoneMatch, object.httpEtag);
     if (etagMatches) {
+      // A 304 carries no body, so release the R2 object stream explicitly:
+      // an R2ObjectBody body that is neither consumed nor cancelled keeps
+      // the underlying storage connection open.
+      await object.body.cancel().catch(() => {
+        // Ignore cancel errors — the 304 response discards the body either way.
+      });
       logRequestEnd(ctx, 304, {
         route: '/files/:bookId/:remainder',
         assetType: object.httpMetadata?.contentType || 'unknown',
@@ -99,12 +105,37 @@ filesRouter.get('/:bookId/:remainder{.+}', zValidator('query', SignedUrlSchema),
  */
 function parseIfNoneMatch(headerValue: string, currentEtag: string): boolean {
   const normalizedEtag = currentEtag.replace(/^W\//, '');
-  const candidates = headerValue.split(',').map((s) => s.trim());
 
-  for (const candidate of candidates) {
+  for (const candidate of splitEntityTags(headerValue)) {
     if (candidate === '*') return true;
     const normalized = candidate.replace(/^W\//, '');
     if (normalized === normalizedEtag) return true;
   }
   return false;
+}
+
+/**
+ * Split an If-None-Match header value into its candidate entity-tags.
+ * A comma inside a quoted opaque value is legal (RFC 9110 §5.6.1.3:
+ * etagc includes 0x2C), so splitting on every comma would corrupt tags
+ * such as "foo,bar" and miss valid matches. Entity-tags cannot contain
+ * DQUOTE or backslash escapes, so toggling on '"' is sufficient.
+ */
+function splitEntityTags(headerValue: string): string[] {
+  const candidates: string[] = [];
+  let current = '';
+  let inQuotes = false;
+  for (const char of headerValue) {
+    if (char === '"') {
+      inQuotes = !inQuotes;
+      current += char;
+    } else if (char === ',' && !inQuotes) {
+      candidates.push(current);
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  candidates.push(current);
+  return candidates.map((s) => s.trim()).filter((s) => s.length > 0);
 }
