@@ -48,11 +48,9 @@ searchRouter.get(
       indexed_at: string;
       chapter_count: number;
       status: string;
-    }>(
-      c.env,
-      `SELECT indexed_at, chapter_count, status FROM book_search_index WHERE book_id = ?`,
-      [bookId],
-    );
+    }>(c.env, `SELECT indexed_at, chapter_count, status FROM book_search_index WHERE book_id = ?`, [
+      bookId,
+    ]);
 
     if (!indexStatus) {
       // Book not indexed — fall back to LIKE search on comments/highlights
