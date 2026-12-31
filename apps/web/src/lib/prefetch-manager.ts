@@ -36,9 +36,26 @@ interface PrefetchConfig {
   minStorageFreePercent?: number;
   /** Network types to skip (default: ['slow-2g', '2g']) */
   skipNetworkTypes?: string[];
+  /**
+   * Book-scoped resource resolver. Maps an EPUB-relative href to the actual
+   * authorized resource URL (blob: or signed URL) that the renderer will
+   * request. May be async (e.g. book.resources.createUrl); it is awaited and
+   * invoked only for the next spine item when prefetch actually fires, never
+   * for the whole spine upfront. When absent or returning null, prefetch is
+   * skipped for that item — safer than prefetching a URL the renderer will
+   * never use.
+   */
+  resolveResource?: (href: string) => string | null | Promise<string | null>;
 }
 
-const DEFAULT_CONFIG: Required<PrefetchConfig> = {
+type ResolvedPrefetchConfig = {
+  idleDelayMs: number;
+  minStorageFreePercent: number;
+  skipNetworkTypes: string[];
+  resolveResource?: (href: string) => string | null | Promise<string | null>;
+};
+
+const DEFAULT_CONFIG: ResolvedPrefetchConfig = {
   idleDelayMs: 500,
   minStorageFreePercent: 10,
   skipNetworkTypes: ['slow-2g', '2g'],
@@ -50,7 +67,8 @@ export class PrefetchManager {
   private prefetchLink: HTMLLinkElement | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private prefetchInFlight = false;
-  private config: Required<PrefetchConfig>;
+  private destroyed = false;
+  private config: ResolvedPrefetchConfig;
   private onPrefetch?: (url: string) => void;
 
   constructor(config: PrefetchConfig = {}, onPrefetch?: (url: string) => void) {
@@ -146,26 +164,28 @@ export class PrefetchManager {
    * Prefetch next spine item
    */
   private async prefetchNext(): Promise<void> {
-    // Already prefetching or at end of spine
-    if (this.prefetchInFlight || this.currentIndex >= this.spine.length - 1) {
+    // Already prefetching, destroyed, or at end of spine
+    if (this.destroyed || this.prefetchInFlight || this.currentIndex >= this.spine.length - 1) {
       return;
     }
-
-    // Check storage quota
-    if (!(await this.canPrefetchOnStorage())) {
-      return;
-    }
-
-    const nextItem = this.spine[this.currentIndex + 1];
-    if (!nextItem?.href) return;
-
-    // Build full URL (relative to current origin)
-    const prefetchUrl = this.buildPrefetchUrl(nextItem.href);
-    if (!prefetchUrl) return;
 
     this.prefetchInFlight = true;
-
     try {
+      // Check storage quota
+      if (!(await this.canPrefetchOnStorage())) {
+        return;
+      }
+
+      const nextItem = this.spine[this.currentIndex + 1];
+      if (!nextItem?.href) return;
+
+      // Resolve the exact resource URL lazily — only the next item, only
+      // when prefetch fires (never the whole spine upfront).
+      const prefetchUrl = await this.buildPrefetchUrl(nextItem.href);
+      // Teardown may have run while resolving — never create a link after
+      // destroy().
+      if (!prefetchUrl || this.destroyed) return;
+
       // Use link prefetch with low priority
       this.prefetchLink = this.createPrefetchLink(prefetchUrl);
 
@@ -184,22 +204,22 @@ export class PrefetchManager {
   }
 
   /**
-   * Build absolute URL for prefetch
+   * Build the prefetch URL for an EPUB-relative href. Uses the book-scoped
+   * resolver when provided (awaited — it may be async); otherwise returns
+   * null (skip prefetch) rather than guessing a web-origin URL the renderer
+   * will never request.
    */
-  private buildPrefetchUrl(href: string): string | null {
-    try {
-      // If href is already absolute, return as-is
-      if (href.startsWith('http://') || href.startsWith('https://')) {
-        return href;
+  private async buildPrefetchUrl(href: string): Promise<string | null> {
+    if (this.config.resolveResource) {
+      try {
+        return await this.config.resolveResource(href);
+      } catch {
+        return null;
       }
-
-      // Resolve relative to current location
-      const base = window.location.origin;
-      const path = href.startsWith('/') ? href : `/${href}`;
-      return `${base}${path}`;
-    } catch {
-      return null;
     }
+    // No resolver provided — cannot determine the authorized resource URL.
+    // Skip prefetch rather than prefetching a wrong web-origin URL.
+    return null;
   }
 
   /**
@@ -257,6 +277,7 @@ export class PrefetchManager {
    * Cleanup resources
    */
   destroy(): void {
+    this.destroyed = true;
     this.cancelPendingPrefetch();
     this.clearPrefetchLink();
     this.spine = [];
