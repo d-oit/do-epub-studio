@@ -39,18 +39,20 @@ interface PrefetchConfig {
   /**
    * Book-scoped resource resolver. Maps an EPUB-relative href to the actual
    * authorized resource URL (blob: or signed URL) that the renderer will
-   * request. When provided, prefetch uses this resolver instead of guessing
-   * web-origin URLs. When absent or returning null, prefetch is skipped for
-   * that item — safer than prefetching a URL the renderer will never use.
+   * request. May be async (e.g. book.resources.createUrl); it is awaited and
+   * invoked only for the next spine item when prefetch actually fires, never
+   * for the whole spine upfront. When absent or returning null, prefetch is
+   * skipped for that item — safer than prefetching a URL the renderer will
+   * never use.
    */
-  resolveResource?: (href: string) => string | null;
+  resolveResource?: (href: string) => string | null | Promise<string | null>;
 }
 
 type ResolvedPrefetchConfig = {
   idleDelayMs: number;
   minStorageFreePercent: number;
   skipNetworkTypes: string[];
-  resolveResource?: (href: string) => string | null;
+  resolveResource?: (href: string) => string | null | Promise<string | null>;
 };
 
 const DEFAULT_CONFIG: ResolvedPrefetchConfig = {
@@ -65,6 +67,7 @@ export class PrefetchManager {
   private prefetchLink: HTMLLinkElement | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private prefetchInFlight = false;
+  private destroyed = false;
   private config: ResolvedPrefetchConfig;
   private onPrefetch?: (url: string) => void;
 
@@ -161,26 +164,28 @@ export class PrefetchManager {
    * Prefetch next spine item
    */
   private async prefetchNext(): Promise<void> {
-    // Already prefetching or at end of spine
-    if (this.prefetchInFlight || this.currentIndex >= this.spine.length - 1) {
+    // Already prefetching, destroyed, or at end of spine
+    if (this.destroyed || this.prefetchInFlight || this.currentIndex >= this.spine.length - 1) {
       return;
     }
-
-    // Check storage quota
-    if (!(await this.canPrefetchOnStorage())) {
-      return;
-    }
-
-    const nextItem = this.spine[this.currentIndex + 1];
-    if (!nextItem?.href) return;
-
-    // Build full URL (relative to current origin)
-    const prefetchUrl = this.buildPrefetchUrl(nextItem.href);
-    if (!prefetchUrl) return;
 
     this.prefetchInFlight = true;
-
     try {
+      // Check storage quota
+      if (!(await this.canPrefetchOnStorage())) {
+        return;
+      }
+
+      const nextItem = this.spine[this.currentIndex + 1];
+      if (!nextItem?.href) return;
+
+      // Resolve the exact resource URL lazily — only the next item, only
+      // when prefetch fires (never the whole spine upfront).
+      const prefetchUrl = await this.buildPrefetchUrl(nextItem.href);
+      // Teardown may have run while resolving — never create a link after
+      // destroy().
+      if (!prefetchUrl || this.destroyed) return;
+
       // Use link prefetch with low priority
       this.prefetchLink = this.createPrefetchLink(prefetchUrl);
 
@@ -200,13 +205,14 @@ export class PrefetchManager {
 
   /**
    * Build the prefetch URL for an EPUB-relative href. Uses the book-scoped
-   * resolver when provided; otherwise returns null (skip prefetch) rather
-   * than guessing a web-origin URL the renderer will never request.
+   * resolver when provided (awaited — it may be async); otherwise returns
+   * null (skip prefetch) rather than guessing a web-origin URL the renderer
+   * will never request.
    */
-  private buildPrefetchUrl(href: string): string | null {
+  private async buildPrefetchUrl(href: string): Promise<string | null> {
     if (this.config.resolveResource) {
       try {
-        return this.config.resolveResource(href);
+        return await this.config.resolveResource(href);
       } catch {
         return null;
       }
@@ -271,6 +277,7 @@ export class PrefetchManager {
    * Cleanup resources
    */
   destroy(): void {
+    this.destroyed = true;
     this.cancelPendingPrefetch();
     this.clearPrefetchLink();
     this.spine = [];

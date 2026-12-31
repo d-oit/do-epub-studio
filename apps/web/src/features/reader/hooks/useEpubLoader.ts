@@ -130,39 +130,47 @@ export function useEpubLoader({ epubUrl, bookId, t }: EpubLoaderOptions) {
           setActiveRendition?.(currentRendition);
         }
 
+        // Re-check after the rendition awaits above: teardown may have run
+        // while they were pending — never assign refs after cleanup.
+        if (!active) return;
+
         const spineItems = collectSpineItems(book);
         if (spineItems.length > 0) {
-          // Pre-resolve spine item hrefs to the same blob/signed URLs the
-          // renderer will request, using the book's own Resources instance.
-          // This ensures prefetch warms the exact resources navigation uses,
-          // rather than guessing web-origin URLs that waste bytes.
-          const resolvedUrls = new Map<string, string>();
-          const createdUrls: string[] = [];
-          try {
-            await Promise.all(
-              spineItems.map(async (item) => {
-                if (!item.href) return;
-                try {
-                  const url = await book.resources.createUrl(item.href);
-                  resolvedUrls.set(item.href, url);
-                  createdUrls.push(url);
-                } catch {
-                  // Unresolvable item — prefetch will skip it (safe no-op).
-                }
-              }),
-            );
-          } catch {
-            // Resource resolution unavailable — prefetch stays disabled.
-          }
-
+          // Resolve spine item hrefs lazily through the book's own Resources
+          // instance, only when prefetch fires for the next chapter. Resolving
+          // the whole spine upfront would decompress every chapter into memory
+          // and delay the reader ready state; the rendition itself loads each
+          // chapter from the archive on demand at render time.
           const manager = new PrefetchManager({
-            resolveResource: (href: string) => resolvedUrls.get(href) ?? null,
+            resolveResource: async (href: string) => {
+              try {
+                const url = await book.resources.createUrl(href);
+                if (!active) {
+                  // Teardown ran while resolving — revoke immediately and
+                  // report no URL so no prefetch link is created.
+                  URL.revokeObjectURL(url);
+                  return null;
+                }
+                // Only the latest prefetch target is referenced by the
+                // prefetch link; revoke superseded URLs so chapter blobs do
+                // not accumulate in memory over a long reading session.
+                for (const staleUrl of prefetchUrlsRef.current) {
+                  try {
+                    URL.revokeObjectURL(staleUrl);
+                  } catch {
+                    // Already revoked or invalid — safe to ignore.
+                  }
+                }
+                prefetchUrlsRef.current = [url];
+                return url;
+              } catch {
+                // Unresolvable item — prefetch will skip it (safe no-op).
+                return null;
+              }
+            },
           });
           manager.setSpine(spineItems);
           prefetchManagerRef.current = manager;
-
-          // Track created blob URLs for cleanup on teardown.
-          prefetchUrlsRef.current = createdUrls;
         }
 
         directionRef.current = direction;
@@ -203,15 +211,15 @@ export function useEpubLoader({ epubUrl, bookId, t }: EpubLoaderOptions) {
       active = false;
       prefetchManagerRef.current?.destroy();
       prefetchManagerRef.current = null;
-      // Revoke any blob URLs created for prefetch resolution.
-      const book = bookRef.current;
-      if (book?.resources) {
-        for (const url of prefetchUrlsRef.current) {
-          try {
-            book.resources.revokeUrl(url);
-          } catch {
-            // Already revoked or invalid — safe to ignore.
-          }
+      // Revoke any blob URLs created for prefetch resolution. Note:
+      // book.resources.revokeUrl() only revokes URLs tracked in the
+      // resources map (keyed by href, populated during unpack); createUrl()
+      // URLs are never tracked there, so revoke them directly.
+      for (const url of prefetchUrlsRef.current) {
+        try {
+          URL.revokeObjectURL(url);
+        } catch {
+          // Already revoked or invalid — safe to ignore.
         }
       }
       prefetchUrlsRef.current = [];

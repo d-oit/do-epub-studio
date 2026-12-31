@@ -83,6 +83,58 @@ describe('PrefetchManager', () => {
       expect(createdLinks.length).toBe(1);
       expect(createdLinks[0]?.href).toBe('blob:mock-book/chapter2.html');
     });
+
+    it('should resolve only the next chapter lazily via an async resolver', async () => {
+      const resolveResource = vi.fn((href: string) => Promise.resolve(`blob:mock-book/${href}`));
+      const lazyManager = new PrefetchManager({ resolveResource });
+      Object.defineProperty(navigator, 'connection', {
+        value: { saveData: false, effectiveType: '4g' },
+        writable: true,
+        configurable: true,
+      });
+      lazyManager.setSpine([
+        { href: 'chapter1.html' },
+        { href: 'chapter2.html' },
+        { href: 'chapter3.html' },
+      ]);
+      lazyManager.onChapterChange('chapter1.html');
+      await vi.advanceTimersByTimeAsync(600);
+      // Only the next spine item is resolved when prefetch fires — never the
+      // whole spine upfront (which would decompress every chapter at load).
+      expect(resolveResource).toHaveBeenCalledTimes(1);
+      expect(resolveResource).toHaveBeenCalledWith('chapter2.html');
+      expect(createdLinks.length).toBe(1);
+      expect(createdLinks[0]?.href).toBe('blob:mock-book/chapter2.html');
+      lazyManager.destroy();
+    });
+
+    it('should not create a prefetch link when destroyed while the resolver is pending', async () => {
+      let resolvePending!: (url: string) => void;
+      const resolveResource = vi.fn(
+        () =>
+          new Promise<string>((resolve) => {
+            resolvePending = resolve;
+          }),
+      );
+      const pendingManager = new PrefetchManager({ resolveResource });
+      Object.defineProperty(navigator, 'connection', {
+        value: { saveData: false, effectiveType: '4g' },
+        writable: true,
+        configurable: true,
+      });
+      pendingManager.setSpine([{ href: 'chapter1.html' }, { href: 'chapter2.html' }]);
+      pendingManager.onChapterChange('chapter1.html');
+      await vi.advanceTimersByTimeAsync(600);
+      expect(resolveResource).toHaveBeenCalledWith('chapter2.html');
+
+      // Teardown while the resource resolution is still in flight.
+      pendingManager.destroy();
+      resolvePending('blob:mock-book/chapter2.html');
+      await vi.advanceTimersByTimeAsync(10);
+
+      expect(createdLinks.length).toBe(0);
+      expect(pendingManager.getState().hasPrefetchLink).toBe(false);
+    });
   });
 
   describe('network constraints', () => {

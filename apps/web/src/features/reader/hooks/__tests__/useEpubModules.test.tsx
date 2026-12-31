@@ -42,6 +42,10 @@ const mocks = vi.hoisted(() => {
     packaging: { direction: 'default', metadata: new Map<string, string>() },
     locations: { size: 0, generate: vi.fn().mockResolvedValue(undefined) },
     renderTo: vi.fn(() => rendition),
+    sections: undefined as unknown,
+    resources: {
+      createUrl: vi.fn((href: string) => Promise.resolve(`blob:mock-book/${href}`)),
+    },
   };
   const loader = {
     load: vi.fn().mockResolvedValue(undefined),
@@ -136,6 +140,8 @@ function resetFixture(): void {
   mocks.book.loaded.navigation = Promise.resolve({ toc: [] });
   mocks.book.loaded.metadata = Promise.resolve(new Map<string, string>());
   mocks.book.packaging = { direction: 'default', metadata: new Map<string, string>() };
+  mocks.book.sections = undefined;
+  mocks.book.resources.createUrl.mockResolvedValue('blob:mock-book/chapter');
   mocks.loader.load.mockResolvedValue(undefined);
   mocks.loader.getBook.mockReturnValue(mocks.book);
   mocks.createEpubLoader.mockReturnValue(mocks.loader);
@@ -143,9 +149,12 @@ function resetFixture(): void {
   mocks.rendition.location = { start: { href: 'chapter.xhtml', cfi: 'epubcfi(/6/4!/4)' } };
 }
 
+const revokeObjectURLMock = vi.fn();
+
 describe('decomposed EPUB hooks', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    URL.revokeObjectURL = revokeObjectURLMock;
     resetFixture();
   });
 
@@ -183,6 +192,101 @@ describe('decomposed EPUB hooks', () => {
     expect(mocks.book.renderTo).not.toHaveBeenCalled();
     unmount();
     expect(mocks.loader.destroy).toHaveBeenCalledOnce();
+  });
+
+  it('sets up chapter prefetch lazily without resolving spine resources during load', async () => {
+    mocks.book.sections = [
+      { href: 'chapter-one.xhtml' },
+      { href: 'chapter-two.xhtml' },
+      { href: 'chapter-three.xhtml' },
+    ];
+
+    const { result, unmount } = renderHook(() =>
+      useEpubLoader({
+        epubUrl: 'https://example.test/book.epub',
+        bookId: 'book-1',
+        t: (key) => key,
+      }),
+    );
+
+    await waitFor(() => expect(result.current.loadedEpub).not.toBeNull());
+    // Reader ready state must not wait on decompressing every spine item:
+    // resolution happens lazily, only when prefetch fires for the next chapter.
+    expect(mocks.book.resources.createUrl).not.toHaveBeenCalled();
+    expect(result.current.prefetchManagerRef.current).not.toBeNull();
+    unmount();
+  });
+
+  it('revokes the tracked prefetch blob URL on unmount', async () => {
+    mocks.book.sections = [{ href: 'chapter-one.xhtml' }, { href: 'chapter-two.xhtml' }];
+    mocks.book.resources.createUrl.mockResolvedValue('blob:mock-book/chapter-two.xhtml');
+
+    const { result, unmount } = renderHook(() =>
+      useEpubLoader({
+        epubUrl: 'https://example.test/book.epub',
+        bookId: 'book-1',
+        t: (key) => key,
+      }),
+    );
+
+    await waitFor(() => expect(result.current.loadedEpub).not.toBeNull());
+    const manager = result.current.prefetchManagerRef.current;
+    expect(manager).not.toBeNull();
+
+    vi.useFakeTimers();
+    try {
+      manager?.onChapterChange('chapter-one.xhtml');
+      await vi.advanceTimersByTimeAsync(600);
+      expect(mocks.book.resources.createUrl).toHaveBeenCalledWith('chapter-two.xhtml');
+      expect(document.head.querySelector('link[rel="prefetch"]')).not.toBeNull();
+
+      unmount();
+      expect(revokeObjectURLMock).toHaveBeenCalledWith('blob:mock-book/chapter-two.xhtml');
+      expect(document.head.querySelector('link[rel="prefetch"]')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('revokes a prefetch URL that resolves after teardown and creates no link', async () => {
+    mocks.book.sections = [{ href: 'chapter-one.xhtml' }, { href: 'chapter-two.xhtml' }];
+    let resolveCreate!: (url: string) => void;
+    mocks.book.resources.createUrl.mockImplementation(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveCreate = resolve;
+        }),
+    );
+
+    const { result, unmount } = renderHook(() =>
+      useEpubLoader({
+        epubUrl: 'https://example.test/book.epub',
+        bookId: 'book-1',
+        t: (key) => key,
+      }),
+    );
+
+    await waitFor(() => expect(result.current.loadedEpub).not.toBeNull());
+    const manager = result.current.prefetchManagerRef.current;
+    expect(manager).not.toBeNull();
+
+    vi.useFakeTimers();
+    try {
+      manager?.onChapterChange('chapter-one.xhtml');
+      await vi.advanceTimersByTimeAsync(600);
+      expect(mocks.book.resources.createUrl).toHaveBeenCalledWith('chapter-two.xhtml');
+
+      // Teardown while the resource resolution is still in flight.
+      unmount();
+      resolveCreate('blob:mock-book/chapter-two.xhtml');
+      await vi.advanceTimersByTimeAsync(10);
+
+      // The late URL is revoked immediately and no prefetch link is created.
+      expect(revokeObjectURLMock).toHaveBeenCalledWith('blob:mock-book/chapter-two.xhtml');
+      expect(document.head.querySelector('link[rel="prefetch"]')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reapplies theme changes without recreating the book rendition', async () => {
