@@ -191,6 +191,7 @@ export const fr: Record<TranslationKeys, TranslationValue> = {
   'reader.pagesRead': 'Pages lues',
   'reader.estimatedRemaining': 'Temps restant estimé',
   'reader.readingStreak': 'Série de lecture',
+  'reader.longestStreak': 'Plus longue série',
   'reader.recentActivity': 'Activité récente',
   'reader.days': 'jours',
   'reader.pages_abbr': 'p',

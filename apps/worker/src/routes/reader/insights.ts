@@ -12,17 +12,6 @@ import { createRequestContext, logRequestError } from '../../lib/observability';
 
 export const insightsRouter = new Hono<{ Bindings: Env; Variables: { auth: AuthContext } }>();
 
-interface InsightRow {
-  [key: string]: string | number | null | undefined;
-  id: string;
-  book_id: string;
-  user_email: string;
-  bucket_date: string;
-  active_minutes: number;
-  active_pages: number;
-  updated_at: string;
-}
-
 insightsRouter.get('/:bookId/insights', readerAuth, async (c) => {
   const bookId = c.req.param('bookId');
   const auth = c.get('auth');
@@ -36,32 +25,57 @@ insightsRouter.get('/:bookId/insights', readerAuth, async (c) => {
   );
   if (mismatch) return mismatch.response;
 
-  const rows = await queryAll<InsightRow>(
+  // Bounded aggregation: totals via SQL SUM (single row, no unbounded row scan).
+  const totals = await queryFirst<{ totalMinutes: number; totalPages: number }>(
     c.env,
-    `SELECT * FROM reading_insights WHERE book_id = ? AND user_email = ? ORDER BY bucket_date DESC LIMIT 30`,
+    `SELECT COALESCE(SUM(active_minutes), 0) AS totalMinutes,
+            COALESCE(SUM(active_pages), 0) AS totalPages
+     FROM reading_insights WHERE book_id = ? AND user_email = ?`,
     [bookId, auth.email],
   );
 
-  const totalActiveMinutes = rows.reduce((sum, r) => sum + r.active_minutes, 0);
-  const totalActivePages = rows.reduce((sum, r) => sum + r.active_pages, 0);
+  // Streak computation needs distinct dates across full history. Bounded to
+  // ~10 years (3660 days) — NOT an unbounded SELECT; realistic streaks fit
+  // well within this window and the bound prevents unbounded scans.
+  const STREAK_DATE_LIMIT = 3660;
+  const dateRows = await queryAll<{ bucket_date: string }>(
+    c.env,
+    `SELECT DISTINCT bucket_date FROM reading_insights
+     WHERE book_id = ? AND user_email = ?
+     ORDER BY bucket_date DESC LIMIT ?`,
+    [bookId, auth.email, STREAK_DATE_LIMIT],
+  );
 
-  const currentStreakDays = computeStreak(rows.map((r) => r.bucket_date));
+  const dates = dateRows.map((r) => r.bucket_date);
+  const currentStreakDays = computeStreak(dates);
+  const longestStreakDays = computeLongestStreak(dates);
 
-  const recentActivity = rows
-    .slice(0, 7)
-    .reverse()
-    .map((r) => ({
-      date: r.bucket_date,
-      activeMinutes: r.active_minutes,
-      activePages: r.active_pages,
-    }));
+  // Recent activity for display: last 7 days with values (separate bounded query).
+  const recentRows = await queryAll<{
+    bucket_date: string;
+    active_minutes: number;
+    active_pages: number;
+  }>(
+    c.env,
+    `SELECT bucket_date, active_minutes, active_pages FROM reading_insights
+     WHERE book_id = ? AND user_email = ?
+     ORDER BY bucket_date DESC LIMIT 7`,
+    [bookId, auth.email],
+  );
+
+  const recentActivity = recentRows.reverse().map((r) => ({
+    date: r.bucket_date,
+    activeMinutes: r.active_minutes,
+    activePages: r.active_pages,
+  }));
 
   return c.json({
     ok: true,
     data: {
-      totalActiveMinutes,
-      totalActivePages,
+      totalActiveMinutes: totals?.totalMinutes ?? 0,
+      totalActivePages: totals?.totalPages ?? 0,
       currentStreakDays,
+      longestStreakDays,
       recentActivity,
     },
   });
@@ -176,4 +190,36 @@ function computeStreak(dates: string[]): number {
   }
 
   return streak;
+}
+
+/**
+ * Compute the longest consecutive-day streak from a set of ISO date strings.
+ * Dates are sorted ascending; gaps reset the running streak. Bounded by the
+ * number of distinct dates returned from the bounded query.
+ */
+function computeLongestStreak(dates: string[]): number {
+  if (dates.length === 0) return 0;
+
+  const sorted = [...new Set(dates)].sort();
+  let longest = 1;
+  let running = 1;
+
+  for (let i = 1; i < sorted.length; i++) {
+    const prevStr = sorted[i - 1];
+    const currStr = sorted[i];
+    if (!prevStr || !currStr) continue;
+    const prev = new Date(prevStr);
+    const curr = new Date(currStr);
+    const diffMs = curr.getTime() - prev.getTime();
+    const diffDays = Math.round(diffMs / 86_400_000);
+
+    if (diffDays === 1) {
+      running++;
+      if (running > longest) longest = running;
+    } else {
+      running = 1;
+    }
+  }
+
+  return longest;
 }

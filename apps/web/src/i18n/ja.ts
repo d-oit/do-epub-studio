@@ -188,6 +188,7 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   'reader.pagesRead': '読了ページ数',
   'reader.estimatedRemaining': '推定残り時間',
   'reader.readingStreak': '読書ストリーク',
+  'reader.longestStreak': '最長ストリーク',
   'reader.recentActivity': '最近のアクティビティ',
   'reader.days': '日',
   'reader.pages_abbr': 'p',

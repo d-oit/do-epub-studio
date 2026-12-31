@@ -23,6 +23,7 @@ function isSyncedInsights(value: unknown): value is SyncedInsights {
     typeof v.totalActiveMinutes !== 'number' ||
     typeof v.totalActivePages !== 'number' ||
     typeof v.currentStreakDays !== 'number' ||
+    (v.longestStreakDays !== undefined && typeof v.longestStreakDays !== 'number') ||
     !Array.isArray(v.recentActivity)
   ) {
     return false;

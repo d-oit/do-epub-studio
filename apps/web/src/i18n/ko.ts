@@ -187,6 +187,7 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   'reader.pagesRead': '읽은 페이지',
   'reader.estimatedRemaining': '예상 남은 시간',
   'reader.readingStreak': '독서 연속',
+  'reader.longestStreak': '최장 연속',
   'reader.recentActivity': '최근 활동',
   'reader.days': '일',
   'reader.pages_abbr': 'p',

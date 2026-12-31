@@ -190,6 +190,7 @@ export const ru: Record<TranslationKeys, TranslationValue> = {
   'reader.pagesRead': 'Прочитано страниц',
   'reader.estimatedRemaining': 'Оставшееся время',
   'reader.readingStreak': 'Серия чтения',
+  'reader.longestStreak': 'Самая длинная серия',
   'reader.recentActivity': 'Недавняя активность',
   'reader.days': 'дней',
   'reader.pages_abbr': 'p',
