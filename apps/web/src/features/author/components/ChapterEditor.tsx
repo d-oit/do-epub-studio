@@ -198,7 +198,9 @@ export function ChapterEditor({
                 variant="secondary"
                 size="sm"
                 className="min-h-11"
-                onClick={() => applyInlineFormat(INLINE_TAG_EMPHASIS, t('author.chapter.italicText'))}
+                onClick={() =>
+                  applyInlineFormat(INLINE_TAG_EMPHASIS, t('author.chapter.italicText'))
+                }
               >
                 {t('author.chapter.italic')}
               </Button>
