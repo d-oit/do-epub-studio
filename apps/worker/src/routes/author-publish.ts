@@ -147,7 +147,13 @@ async function loadSelectedFeedbackAnnotations(
 
   return rows.map((row) => ({
     id: row.id,
-    type: row.kind === 'suggestion' ? 'comment' : 'comment',
+    // Both editorial kinds export as 'comment': EpubExportAnnotation.type only
+    // allows 'highlight' | 'comment' | 'bookmark' and validateAnnotations
+    // rejects any other value, so the appendix format cannot represent a
+    // distinct 'suggestion' type. The suggestion/comment distinction stays in
+    // editorial_feedback.kind and revision feedback provenance, not in the
+    // exported Web Annotation.
+    type: 'comment',
     body: row.body,
     selectedText: row.selected_text,
     chapterRef: row.chapter_ref,
