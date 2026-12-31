@@ -92,8 +92,11 @@ export function ChapterEditor({
       const textarea = textareaRef.current;
       if (textarea) {
         const range = getSelectionRange(textarea);
-        const linkText = range.text || t('author.chapter.linkText');
-        const markup = `<a href="${escapeHtml(url.href)}">${escapeHtml(linkText)}</a>`;
+        // Selected text is raw XHTML source (same as applyFormat): keep it raw
+        // so existing entities are not double-encoded. Only the translated
+        // fallback is plain text and needs escaping.
+        const anchorText = range.text || escapeHtml(t('author.chapter.linkText'));
+        const markup = `<a href="${escapeHtml(url.href)}">${anchorText}</a>`;
         const newContent =
           chapter.contentHtml.slice(0, range.start) + markup + chapter.contentHtml.slice(range.end);
         onUpdate({ contentHtml: newContent });

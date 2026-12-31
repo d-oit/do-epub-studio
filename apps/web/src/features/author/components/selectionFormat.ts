@@ -1,7 +1,12 @@
+import { escapeHtml } from '../author-html';
+
 /**
  * Selection-aware formatting helpers for the chapter editor (#1697).
  * Transforms the selected range in a textarea instead of appending
  * placeholder HTML. Supports reversible toggles (wrap/unwrap).
+ *
+ * Selected text is already XHTML source and is always kept raw; only the
+ * translated placeholder (plain text) is escaped before entering markup.
  */
 
 export interface SelectionRange {
@@ -86,8 +91,8 @@ export function applyFormat(
     };
   }
 
-  // Wrap the selection (or insert placeholder if empty)
-  const textToWrap = range.text || placeholder;
+  // Wrap the selection (or insert the escaped placeholder if empty)
+  const textToWrap = range.text || escapeHtml(placeholder);
   const wrapped = `${openTag}${textToWrap}${closeTag}`;
   const newContent = content.slice(0, range.start) + wrapped + content.slice(range.end);
 
@@ -108,9 +113,51 @@ export function applyFormat(
 }
 
 /**
+ * Block-level tags recognized as an existing block wrap when applying a
+ * block format. Matching uses plain string operations (no regex) per ADR-034.
+ * Inline tags (strong, em, a, ...) are deliberately excluded so block
+ * formats compose with them instead of replacing them.
+ */
+const BLOCK_WRAP_TAGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'blockquote'] as const;
+
+interface BlockLineTransform {
+  text: string;
+  innerStart: number;
+  innerEnd: number;
+}
+
+/**
+ * Detect an exact outer block-tag wrap on a single line, e.g. `<h2>text</h2>`.
+ * Returns the wrapped tag and its inner content, or null when the line is not
+ * simply wrapped. Lines holding several same-tag blocks are rejected so an
+ * unwrap can never leave mismatched inner tags behind.
+ */
+function detectBlockWrap(line: string): { tag: string; inner: string } | null {
+  for (const candidate of BLOCK_WRAP_TAGS) {
+    const open = `<${candidate}>`;
+    const close = `</${candidate}>`;
+    if (
+      line.length >= open.length + close.length &&
+      line.startsWith(open) &&
+      line.endsWith(close)
+    ) {
+      const inner = line.slice(open.length, line.length - close.length);
+      if (inner.includes(open) || inner.includes(close)) continue;
+      return { tag: candidate, inner };
+    }
+  }
+  return null;
+}
+
+/**
  * Apply a block-level format (heading, paragraph, blockquote) to the
  * selected lines. Block formats operate on entire lines rather than
- * inline ranges.
+ * inline ranges. Each selected line is transformed independently:
+ * a line already wrapped in the same tag is unwrapped (toggle), a line
+ * wrapped in a different block tag is retagged instead of nested, and any
+ * other non-blank line is wrapped. Blank lines inside a multi-line
+ * selection are left unchanged; a fully blank selection inserts the
+ * escaped placeholder as a new wrapped block.
  */
 export function applyBlockFormat(
   content: string,
@@ -127,26 +174,55 @@ export function applyBlockFormat(
   const openTag = `<${tag}>`;
   const closeTag = `</${tag}>`;
 
-  // Check if the line is already wrapped
-  if (lineContent.startsWith(openTag) && lineContent.endsWith(closeTag)) {
-    // Unwrap
-    const unwrapped = lineContent.slice(openTag.length, -closeTag.length);
-    const newContent = content.slice(0, lineStart) + unwrapped + content.slice(lineEnd);
+  // Fully blank selection: insert the escaped placeholder as a new block
+  if (!lineContent.trim()) {
+    const text = escapeHtml(placeholder);
+    const wrapped = `${openTag}${text}${closeTag}`;
+    const newContent = content.slice(0, lineStart) + wrapped + content.slice(lineEnd);
     return {
       newContent,
-      newSelectionStart: lineStart,
-      newSelectionEnd: lineStart + unwrapped.length,
+      newSelectionStart: lineStart + openTag.length,
+      newSelectionEnd: lineStart + openTag.length + text.length,
     };
   }
 
-  // Wrap the line content
-  const textToWrap = lineContent.trim() || placeholder;
-  const wrapped = `${openTag}${textToWrap}${closeTag}`;
-  const newContent = content.slice(0, lineStart) + wrapped + content.slice(lineEnd);
+  const transforms = lineContent.split('\n').map((line): BlockLineTransform => {
+    if (!line.trim()) {
+      return { text: line, innerStart: 0, innerEnd: line.length };
+    }
+    const existing = detectBlockWrap(line);
+    if (existing?.tag === tag) {
+      // Toggle off: unwrap this line
+      return { text: existing.inner, innerStart: 0, innerEnd: existing.inner.length };
+    }
+    if (existing) {
+      // Retag: replace the existing block tag instead of nesting a new one
+      return {
+        text: `${openTag}${existing.inner}${closeTag}`,
+        innerStart: openTag.length,
+        innerEnd: openTag.length + existing.inner.length,
+      };
+    }
+    return {
+      text: `${openTag}${line}${closeTag}`,
+      innerStart: openTag.length,
+      innerEnd: openTag.length + line.length,
+    };
+  });
 
-  return {
-    newContent,
-    newSelectionStart: lineStart + openTag.length,
-    newSelectionEnd: lineStart + openTag.length + textToWrap.length,
-  };
+  const newContent =
+    content.slice(0, lineStart) +
+    transforms.map((transform) => transform.text).join('\n') +
+    content.slice(lineEnd);
+
+  // Select from the first line's inner start to the last line's inner end
+  let offset = lineStart;
+  let newSelectionStart = lineStart;
+  let newSelectionEnd = lineStart;
+  for (const [index, transform] of transforms.entries()) {
+    if (index === 0) newSelectionStart = offset + transform.innerStart;
+    newSelectionEnd = offset + transform.innerEnd;
+    offset += transform.text.length + 1;
+  }
+  return { newContent, newSelectionStart, newSelectionEnd };
 }
