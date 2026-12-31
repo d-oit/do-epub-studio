@@ -38,7 +38,14 @@ function commentMatchesFilter(comment: Comment, filter: AnnotationFilterState): 
     const query = filter.searchText.toLowerCase();
     const body = (comment.body ?? '').toLowerCase();
     const selectedText = (comment.selectedText ?? '').toLowerCase();
-    if (!body.includes(query) && !selectedText.includes(query)) return false;
+    const originalSelectedText = (comment.originalSelectedText ?? '').toLowerCase();
+    if (
+      !body.includes(query) &&
+      !selectedText.includes(query) &&
+      !originalSelectedText.includes(query)
+    ) {
+      return false;
+    }
   }
 
   return true;
