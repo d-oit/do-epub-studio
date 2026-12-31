@@ -15,6 +15,7 @@ import {
   FeedbackCreateSchema,
   FeedbackReplySchema,
   FeedbackListQuerySchema,
+  FeedbackBulkUpdateSchema,
   FeedbackDispositionSchema,
   ReferenceListQuerySchema,
   GlossaryTermQuerySchema,
@@ -277,6 +278,13 @@ export const readerRoutes: ApiContractEntry[] = [
     auth: 'reader',
     statusCodes: [201],
     request: { body: FeedbackCreateSchema },
+  },
+  {
+    path: '/api/books/:bookId/feedback/bulk',
+    method: 'PATCH',
+    auth: 'reader',
+    statusCodes: [200],
+    request: { body: FeedbackBulkUpdateSchema },
   },
   {
     path: '/api/books/:bookId/feedback/:id',

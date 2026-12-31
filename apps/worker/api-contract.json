@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2027-01-01T11:29:51.359Z",
+  "generatedAt": "2026-12-31T08:11:25.985Z",
   "routes": [
     {
       "path": "/api/admin/account/mfa/passkey/:id",
@@ -1390,18 +1390,6 @@
                 "recent",
                 "resume"
               ]
-            },
-            "q": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 255
-            },
-            "downloaded": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
             }
           },
           "required": [
@@ -1941,6 +1929,13 @@
                 "story",
                 "logic",
                 "style"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "comment",
+                "suggestion"
               ]
             },
             "limit": {
@@ -2805,6 +2800,13 @@
                 "style"
               ]
             },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "comment",
+                "suggestion"
+              ]
+            },
             "limit": {
               "default": 100,
               "type": "integer",
@@ -3306,6 +3308,50 @@
               ]
             }
           },
+          "additionalProperties": false
+        }
+      },
+      "responseSchemaShape": null
+    },
+    {
+      "path": "/api/books/:bookId/feedback/bulk",
+      "method": "PATCH",
+      "auth": "reader",
+      "statusCodes": [
+        200
+      ],
+      "responseKind": "json",
+      "requestSchemaShape": {
+        "query": null,
+        "body": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "feedbackIds": {
+              "minItems": 1,
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "open",
+                "accepted",
+                "declined",
+                "resolved",
+                "withdrawn"
+              ]
+            }
+          },
+          "required": [
+            "feedbackIds",
+            "status"
+          ],
           "additionalProperties": false
         }
       },
@@ -5572,15 +5618,6 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 9007199254740991
-            },
-            "feedbackIds": {
-              "maxItems": 50,
-              "type": "array",
-              "items": {
-                "type": "string",
-                "format": "uuid",
-                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-              }
             }
           },
           "required": [
