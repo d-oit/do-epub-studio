@@ -1,4 +1,4 @@
--- Migration: 0029-reader-collections
+-- Migration: 0031-reader-collections
 -- Description: Reader-managed personal collections/shelves (#1692)
 -- Created: 2026-12-30
 

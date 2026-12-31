@@ -29,11 +29,7 @@ interface CollectionRow {
 }
 
 /** Own collection or 404 — never 403, so users cannot probe others' collections. */
-async function ownCollectionOr404(
-  env: Env,
-  id: string,
-  email: string,
-): Promise<CollectionRow> {
+async function ownCollectionOr404(env: Env, id: string, email: string): Promise<CollectionRow> {
   const row = await queryFirst<CollectionRow>(
     env,
     `SELECT * FROM reader_collections WHERE id = ? AND user_email = ?`,
@@ -72,40 +68,35 @@ collectionsRouter.get('/', readerAuth, async (c) => {
 });
 
 /** Create a new personal collection. */
-collectionsRouter.post(
-  '/',
-  readerAuth,
-  zValidator('json', CollectionCreateSchema),
-  async (c) => {
-    const auth = c.get('auth');
-    const body = c.req.valid('json');
-    const id = crypto.randomUUID();
-    const now = new Date().toISOString();
+collectionsRouter.post('/', readerAuth, zValidator('json', CollectionCreateSchema), async (c) => {
+  const auth = c.get('auth');
+  const body = c.req.valid('json');
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
 
-    await execute(
-      c.env,
-      `INSERT INTO reader_collections (id, user_email, name, description, created_at, updated_at)
+  await execute(
+    c.env,
+    `INSERT INTO reader_collections (id, user_email, name, description, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?)`,
-      [id, auth.email, body.name, body.description ?? null, now, now],
-    );
+    [id, auth.email, body.name, body.description ?? null, now, now],
+  );
 
-    return c.json(
-      {
-        ok: true,
-        data: {
-          id,
-          name: body.name,
-          description: body.description ?? null,
-          sortOrder: 0,
-          itemCount: 0,
-          createdAt: now,
-          updatedAt: now,
-        },
+  return c.json(
+    {
+      ok: true,
+      data: {
+        id,
+        name: body.name,
+        description: body.description ?? null,
+        sortOrder: 0,
+        itemCount: 0,
+        createdAt: now,
+        updatedAt: now,
       },
-      201,
-    );
-  },
-);
+    },
+    201,
+  );
+});
 
 /** Update a collection's name, description, or sort order. */
 collectionsRouter.patch(
@@ -192,6 +183,7 @@ collectionsRouter.get('/:id/items', readerAuth, async (c) => {
      JOIN book_access_grants g ON b.id = g.book_id
      WHERE i.collection_id = ?
        AND g.email = ?
+       AND g.allowed = 1
        AND g.revoked_at IS NULL
        AND (g.expires_at IS NULL OR g.expires_at > datetime('now'))
        AND b.archived_at IS NULL
@@ -228,7 +220,7 @@ collectionsRouter.post(
     const grant = await queryFirst<{ book_id: string }>(
       c.env,
       `SELECT book_id FROM book_access_grants
-       WHERE book_id = ? AND email = ? AND revoked_at IS NULL
+       WHERE book_id = ? AND email = ? AND allowed = 1 AND revoked_at IS NULL
        AND (expires_at IS NULL OR expires_at > datetime('now'))`,
       [body.bookId, auth.email],
     );
