@@ -12,4 +12,10 @@ export {
   MULTILINGUAL_FIXTURES,
   type MultilingualFixtureId,
 } from './multilingual-epub-factory';
+export {
+  buildScreenReaderEpub,
+  SCREEN_READER_FIXTURE_ID,
+  SCREEN_READER_FIXTURE_META,
+  type ScreenReaderFixtureMeta,
+} from './screen-reader-epub-factory';
 export * from './epub-corpus';

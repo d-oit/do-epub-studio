@@ -89,3 +89,66 @@ No additional defect was observed in this limited keyboard path after the annota
 - **Reviewer:** None.
 
 This session record is limited evidence for the stated environment and actions. It is not a WCAG conformance statement or accessibility certification.
+
+---
+
+## Screen-reader session template (issue #1650)
+
+Copy this section for the manual NVDA/VoiceOver acceptance session. Follow the
+step-by-step procedure in [accessibility-screen-reader-guide.md](accessibility-screen-reader-guide.md).
+Use the synthetic fixture `screen-reader-reflow` (`buildScreenReaderEpub()` from
+`@do-epub-studio/testkit`). Run the automated structural prerequisite tests
+(`a11y-screen-reader-prerequisites.spec.ts`) before starting — if any fail, stop
+and file a defect.
+
+### Session
+
+- **Date/time and time zone:**
+- **Tester / role:**
+- **Environment / device and OS / display settings:**
+- **Browser and version:**
+- **Assistive technology and version:** (e.g. NVDA 2024.4.2 / VoiceOver macOS 15.2)
+- **App version / commit:** (record `git rev-parse HEAD`)
+- **Route(s):** `/login?book=<slug>` → `/read/<slug>`
+- **Content identifier and controlled test description:** `screen-reader-reflow` /
+  `urn:uuid:screen-reader-reflow-0001` — synthetic reflowable EPUB 3.0, 3 chapters,
+  generated content only
+- **Rendition mode:** Reflowable
+- **Viewport, zoom, text scaling, and orientation:**
+- **Structural prerequisite tests:** Pass / Fail (link CI run or local output)
+
+### Procedure and observations
+
+| Area | Actions performed | Expected behavior | Actual announcements / observations | Result | Defect ID or notes |
+| --- | --- | --- | --- | --- | --- |
+| Frame entry | Navigate SR focus into the publication iframe | Frame name is announced; focus enters content | | | |
+| Frame exit | Use SR command to leave the frame | Focus returns to reader toolbar controls; no trap | | | |
+| Heading navigation (ch.1) | SR heading command through all headings | h1→h2→h3→h2 announced with correct levels, no skips | | | |
+| Link navigation (ch.1) | SR link command through all links | Each link has discernible text; activation navigates correctly | | | |
+| List navigation (ch.1) | SR list/item command through the ul | List announced with item count; each li is a distinct stop | | | |
+| Contents dialog | Open via keyboard, navigate, select ch.2, Escape | Dialog announced; focus trapped; chapter changes; focus restored to trigger | | | |
+| Table navigation (ch.2) | SR table command through the data table | Caption, column headers, row headers announced with cells | | | |
+| Language changes (ch.2) | Read the lang="fr" and lang="de" spans | SR switches pronunciation/voice for marked language changes | | | |
+| Ordered list (ch.2) | SR list command through the ol | List announced as ordered; items announced in sequence | | | |
+| Image alternative (ch.3) | Navigate to the image in ch.3 | Descriptive alt text is announced | | | |
+| Chapter switching (ch.3) | Open contents, select ch.3, verify content | Content updates; reading position is correct | | | |
+| Reading order (all) | Continuous read through all 3 chapters | Announced sequence matches intended publication order | | | |
+
+### Defects
+
+For each failure, record: reproducible description, route/content identifier,
+exact actions, actual vs. expected outcome, impact, and classification
+(**app defect** / **fixture limitation** / **publication content defect**).
+Link the filed issue. Retest failed steps after fixes before marking passed.
+
+### Summary and limitations
+
+- **Overall outcome for this session:**
+- **Unresolved defects:**
+- **Coverage not performed / reason:**
+- **Evidence retained and storage location (redacted/synthetic only):**
+- **Reviewer:**
+
+This session record is limited evidence for the stated environment, AT, browser,
+content, and actions. It is not a WCAG conformance statement or accessibility
+certification.
