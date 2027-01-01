@@ -1,9 +1,7 @@
 import { test, expect } from '@playwright/test';
-import type { Page, Route, Request } from '@playwright/test';
+import type { Route, Request } from '@playwright/test';
 import { decryptJSON } from '../web/src/lib/offline/crypto';
-import { OFFLINE_DB_NAME, OFFLINE_DB_VERSION } from '../web/src/lib/offline/idb-schema';
 import {
-  createMinimalEpub,
   loginAsReader,
   mockReaderApi,
   selectReaderPassage,
@@ -11,141 +9,18 @@ import {
   TEST_USER,
   waitForServiceWorkerActivation,
 } from './fixtures';
-
-const EPUB_BUFFER = createMinimalEpub(
-  [
-    {
-      id: 'c1',
-      href: 'chapter1.xhtml',
-      title: 'Chapter 1',
-      body: '<p>OFFLINE ANNOTATION PASSAGE</p>',
-    },
-    {
-      id: 'c2',
-      href: 'chapter2.xhtml',
-      title: 'Chapter 2',
-      body: '<p>SECOND OFFLINE CHAPTER</p>',
-    },
-  ],
-  { title: 'A1 Offline Book', identifier: 'urn:uuid:offline-annotations-book' },
-);
-
-const EPUB_URL = 'http://127.0.0.1:0/test/offline-annotations.epub';
-const FULL_CAPABILITIES_LOGIN = {
-  ok: true,
-  data: {
-    sessionToken: 'test-offline-session-token',
-    book: {
-      id: 'book-offline-a1',
-      slug: TEST_USER.bookSlug,
-      title: 'A1 Offline Book',
-      authorName: 'Test Author',
-    },
-    capabilities: {
-      canRead: true,
-      canComment: true,
-      canHighlight: true,
-      canBookmark: true,
-      canDownloadOffline: true,
-      canExportNotes: true,
-      canManageAccess: false,
-    },
-  },
-};
-type StoredOfflineDatabase = {
-  annotations: Record<string, unknown>[];
-  queue: Record<string, unknown>[];
-};
-
-async function readOfflineDatabase(page: Page): Promise<StoredOfflineDatabase> {
-  return page.evaluate(
-    async ({ dbName, dbVersion }) => {
-      const request = indexedDB.open(dbName, dbVersion);
-      return new Promise<StoredOfflineDatabase>((resolve, reject) => {
-        request.onerror = () => reject(request.error ?? new Error('IndexedDB open failed'));
-        request.onsuccess = () => {
-          const db = request.result;
-          const tx = db.transaction(['annotations', 'syncQueue'], 'readonly');
-          const annotations = tx.objectStore('annotations').getAll();
-          const queue = tx.objectStore('syncQueue').getAll();
-          tx.oncomplete = () => {
-            db.close();
-            resolve({
-              annotations: annotations.result as Record<string, unknown>[],
-              queue: queue.result as Record<string, unknown>[],
-            });
-          };
-          tx.onerror = () => {
-            db.close();
-            reject(tx.error ?? new Error('IndexedDB transaction failed'));
-          };
-        };
-      });
-    },
-    { dbName: OFFLINE_DB_NAME, dbVersion: OFFLINE_DB_VERSION },
-  );
-}
-
-async function decryptQueueItems(
-  queue: Record<string, unknown>[],
-): Promise<Record<string, unknown>[]> {
-  return Promise.all(
-    queue.map((item) => {
-      if (typeof item.encryptedPayload !== 'string') {
-        throw new Error('Sync queue record must store its payload encrypted');
-      }
-      return decryptJSON<Record<string, unknown>>(
-        item.encryptedPayload,
-        FULL_CAPABILITIES_LOGIN.data.sessionToken,
-      );
-    }),
-  );
-}
-
-interface ServerHighlightDTO {
-  id: string;
-  chapterRef: string | null;
-  cfiRange: string | null;
-  selectedText: string;
-  note: string | null;
-  color: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-interface ServerCommentDTO {
-  id: string;
-  displayName: string;
-  isOwn: boolean;
-  chapterRef: string | null;
-  cfiRange: string | null;
-  selectedText: string | null;
-  body: string;
-  status: string;
-  visibility: string;
-  parentCommentId: string | null;
-  createdAt: string;
-  updatedAt: string;
-  resolvedAt: string | null;
-}
-interface HighlightCreateRequest {
-  mutationId?: string;
-  locator: { chapterRef: string; cfi: string; selectedText: string };
-  note?: string;
-  color?: string;
-}
-
-interface CommentCreateRequest {
-  mutationId?: string;
-  locator?: { chapterRef: string; cfi: string; selectedText: string };
-  body: string;
-  visibility?: string;
-}
-
-interface CapturedCreateRequest<T> {
-  authorization: string | undefined;
-  body: T;
-}
+import {
+  EPUB_BUFFER,
+  EPUB_URL,
+  FULL_CAPABILITIES_LOGIN,
+  decryptQueueItems,
+  readOfflineDatabase,
+  type CapturedCreateRequest,
+  type CommentCreateRequest,
+  type HighlightCreateRequest,
+  type ServerCommentDTO,
+  type ServerHighlightDTO,
+} from './offline-annotations-helpers';
 
 test.describe('Offline Annotations A1 (@pwa)', () => {
   test.beforeEach(({ page }) => {
@@ -178,7 +53,6 @@ test.describe('Offline Annotations A1 (@pwa)', () => {
       loginResponse: FULL_CAPABILITIES_LOGIN,
       includeFeedback: true,
     });
-    // Stateful endpoint overrides
     await context.route('**/api/books/*/highlights', async (route: Route, request: Request) => {
       if (isOfflineNetwork) {
         await route.abort('internetdisconnected');
@@ -307,7 +181,6 @@ test.describe('Offline Annotations A1 (@pwa)', () => {
       await route.fallback();
     });
 
-    // Route guard on context level registered last (evaluated first in Playwright)
     await context.route('**/api/**', async (route: Route) => {
       if (isOfflineNetwork) {
         await route.abort('internetdisconnected');
@@ -316,7 +189,6 @@ test.describe('Offline Annotations A1 (@pwa)', () => {
       await route.fallback();
     });
 
-    // Login and acquire service worker
     await loginAsReader(page, TEST_USER.bookSlug);
 
     async function getChapterText(): Promise<string> {
@@ -337,14 +209,8 @@ test.describe('Offline Annotations A1 (@pwa)', () => {
 
     await expect.poll(getChapterText, { timeout: 30000 }).toContain('OFFLINE ANNOTATION PASSAGE');
 
-    // Wait for the service worker to be ACTIVATED before reloading:
-    // `registerType: 'prompt'` means only pages loaded after activation are
-    // controlled, and the activation is asynchronous. A reload issued while
-    // the worker is still installing lands on an uncontrolled client, so the
-    // "must control the page" check below fails intermittently.
     await waitForServiceWorkerActivation(page);
 
-    // Reload to ensure SW controls the client
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect
       .poll(
@@ -367,7 +233,6 @@ test.describe('Offline Annotations A1 (@pwa)', () => {
       })
       .toContain('OFFLINE ANNOTATION PASSAGE');
 
-    // Seed fixture EPUB bytes into SW cache
     await page.evaluate(
       async ({ url, bytes }) => {
         const cache = await caches.open('external-assets');
@@ -381,23 +246,16 @@ test.describe('Offline Annotations A1 (@pwa)', () => {
       { url: EPUB_URL, bytes: Array.from(EPUB_BUFFER) },
     );
 
-    // Go offline
     isOfflineNetwork = true;
     await context.setOffline(true);
-    // Create yellow highlight
     await selectReaderPassage(page, 'OFFLINE ANNOTATION PASSAGE');
     await page.getByRole('button', { name: 'Highlight' }).focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('button', { name: 'Yellow' })).toBeVisible();
     await page.getByRole('button', { name: 'Yellow' }).click();
-    // Highlight persistence is async; its completion closes the selection
-    // toolbar. Let that operation settle before starting a new selection.
     await expect(page.locator('[data-container-name="annotation-toolbar"]')).not.toBeVisible();
 
-    // Select passage again and create ordinary comment
     await selectReaderPassage(page, 'OFFLINE ANNOTATION PASSAGE');
-    // Scope the locator to the selection toolbar: the reader banner carries a
-    // "Comment" button too, and acting on that one opens no comment dialog.
     const commentSelectionBtn = page
       .locator('[data-container-name="annotation-toolbar"] button')
       .filter({ hasText: /^Comment$/ });
@@ -409,7 +267,6 @@ test.describe('Offline Annotations A1 (@pwa)', () => {
     await commentModal.getByRole('button', { name: 'Comment' }).click();
     await expect(commentModal).not.toBeVisible();
 
-    // Open comments panel and verify pending state
     const commentsButton = page.getByRole('button', { name: /^Comments/ });
     await commentsButton.focus();
     await page.keyboard.press('Enter');
@@ -426,7 +283,6 @@ test.describe('Offline Annotations A1 (@pwa)', () => {
     await expect(highlightQuote).toBeVisible();
     await expect(page.getByRole('tabpanel').getByRole('status')).toContainText('Pending sync');
 
-    // Verify IDB has encrypted records and no plaintext
     const idbDump = await readOfflineDatabase(page);
 
     expect(idbDump.annotations.length).toBe(2);
@@ -458,23 +314,19 @@ test.describe('Offline Annotations A1 (@pwa)', () => {
       expect(ann.comment).toBeUndefined();
     }
 
-    // Offline reload
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect.poll(getChapterText, { timeout: 30000 }).toContain('OFFLINE ANNOTATION PASSAGE');
 
-    // Navigate to chapter 2
     const nextBtn = page.getByRole('button', { name: 'Next page' });
     if (await nextBtn.isVisible()) {
       await nextBtn.click();
     }
-    // Verify chapter 2 is rendered or navigate via TOC
     const contentsBtn = page.getByRole('button', { name: 'Contents' });
     await contentsBtn.focus();
     await page.keyboard.press('Enter');
     await page.getByRole('button', { name: 'Chapter 2' }).click();
     await expect.poll(getChapterText, { timeout: 15000 }).toContain('SECOND OFFLINE CHAPTER');
 
-    // Navigate back to each retained anchor from the corresponding annotation tab.
     await commentsButton.focus();
     await page.keyboard.press('Enter');
     await highlightsTab.click();
@@ -494,11 +346,9 @@ test.describe('Offline Annotations A1 (@pwa)', () => {
     await commentQuote.click();
     await expect.poll(getChapterText, { timeout: 15000 }).toContain('OFFLINE ANNOTATION PASSAGE');
 
-    // Reconnect
     isOfflineNetwork = false;
     await context.setOffline(false);
 
-    // Wait for server to receive records and sync to complete
     await expect.poll(() => acceptedHighlights.length, { timeout: 20000 }).toBe(1);
     await expect.poll(() => acceptedComments.length, { timeout: 20000 }).toBe(1);
     await expect(page.locator('aside [role="status"]')).toHaveCount(0, { timeout: 20000 });
@@ -533,14 +383,12 @@ test.describe('Offline Annotations A1 (@pwa)', () => {
     expect(commentRequest.body.body).toBe('My shared offline note');
     expect(commentRequest.body.visibility).toBe('shared');
 
-    // Reload online to verify persisted annotations and stable reader initialization.
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect.poll(getChapterText, { timeout: 30000 }).toContain('OFFLINE ANNOTATION PASSAGE');
     await commentsButton.focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('aside').getByText('My shared offline note')).toHaveCount(1);
 
-    // Online 403s must not create pending records or dismiss rejected comment text.
     rejectHighlightWrites = true;
     await selectReaderPassage(page, 'OFFLINE ANNOTATION PASSAGE');
     await page.getByRole('button', { name: 'Highlight' }).focus();
@@ -577,7 +425,6 @@ test.describe('Offline Annotations A1 (@pwa)', () => {
     ).toHaveLength(0);
     await rejectedCommentModal.getByRole('button', { name: 'Cancel' }).click();
 
-    // A queued create rejected on reconnect stays locally failed and no longer retries.
     isOfflineNetwork = true;
     await context.setOffline(true);
     await selectReaderPassage(page, 'OFFLINE ANNOTATION PASSAGE');
