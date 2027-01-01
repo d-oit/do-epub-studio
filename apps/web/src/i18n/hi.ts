@@ -82,6 +82,7 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
     'लॉगिन स्क्रीन पर डेमो क्रेडेंशियल से साइन इन करें, या एक-क्लिक डेमो बटन का उपयोग करें। खाता बनाने की आवश्यकता नहीं है।',
   'help.backToLogin': 'साइन इन पर वापस जाएं',
   'reader.untitledBook': 'शीर्षकहीन पुस्तक',
+  'reader.exitContent': 'पुस्तक सामग्री से बाहर निकलें',
   'reader.signOut': 'लॉग आउट',
   'reader.search': 'खोजें',
   'reader.searchPlaceholder': 'पुस्तक में खोजें…',

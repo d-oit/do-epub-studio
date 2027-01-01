@@ -29,6 +29,7 @@ import {
   TableOfContents,
   BookmarksPanel,
   ReaderViewer,
+  ContentExitControl,
   InfoPanel,
   FixedLayoutControls,
   ScrollProgressBar,
@@ -386,6 +387,10 @@ export function ReaderPage() {
         viewerRef={viewerRef}
         notAvailableText={t('reader.notAvailable')}
       />
+      {/* Keyboard exit from the publication content region: the frame is the
+          last focusable subtree, so this gives forward Tab a deterministic
+          app-owned stop in every engine (issue #1650). */}
+      <ContentExitControl />
       <ConflictResolutionPanel />
       {activePanel === 'toc' && (
         <TableOfContents

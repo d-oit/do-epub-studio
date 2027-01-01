@@ -82,6 +82,7 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
     'ログイン画面でデモの認証情報を使ってサインインするか、ワンクリックのデモボタンをお使いください。アカウント作成は不要です。',
   'help.backToLogin': 'サインインに戻る',
   'reader.untitledBook': '無題の書籍',
+  'reader.exitContent': '書籍の本文から移動',
   'reader.signOut': 'ログアウト',
   'reader.search': '検索',
   'reader.searchPlaceholder': '書籍内を検索…',

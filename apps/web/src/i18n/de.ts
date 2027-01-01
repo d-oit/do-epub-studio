@@ -84,6 +84,7 @@ export const de: Record<TranslationKeys, TranslationValue> = {
     'Melden Sie sich auf den Anmeldeseiten mit den Demo-Anmeldedaten an oder verwenden Sie die Ein-Klick-Demo-Schaltfläche. Keine Kontoerstellung erforderlich.',
   'help.backToLogin': 'Zurück zur Anmeldung',
   'reader.untitledBook': 'Unbenanntes Buch',
+  'reader.exitContent': 'Buchinhalt verlassen',
   'reader.signOut': 'Abmelden',
   'reader.search': 'Suchen',
   'reader.searchPlaceholder': 'Im Buch suchen…',

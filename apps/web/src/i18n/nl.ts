@@ -84,6 +84,7 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
     'Log in met de demogegevens op de inlogschermen, of gebruik de demoknop met één klik. Er is geen account nodig.',
   'help.backToLogin': 'Terug naar inloggen',
   'reader.untitledBook': 'Boek zonder titel',
+  'reader.exitContent': 'Boekinhoud verlaten',
   'reader.signOut': 'Uitloggen',
   'reader.search': 'Zoeken',
   'reader.searchPlaceholder': 'Zoeken in boek…',

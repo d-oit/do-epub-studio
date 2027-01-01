@@ -6,8 +6,6 @@ export interface BookChapterInput {
   content: string;
 }
 
-export type SearchIndexStatus = 'indexing' | 'complete' | 'failed' | 'stale';
-
 /** Maximum chapters per batch insert — bounds D1 statement size per request. */
 const INDEX_BATCH_SIZE = 20;
 

@@ -52,6 +52,26 @@ and contents, movement of focus while open, and focus restoration to each
 trigger. This is a regression check for those transitions, not a substitute for
 manual keyboard testing across the full interface.
 
+### Screen-reader structural prerequisites
+
+`apps/tests/a11y-screen-reader-prerequisites.spec.ts` verifies the DOM/ARIA
+structure that a manual NVDA/VoiceOver session depends on, using the
+deterministic synthetic fixture `buildScreenReaderEpub()` from
+`@do-epub-studio/testkit` (`screen-reader-reflow`). It checks frame accessible
+name, sandbox attributes, heading hierarchy without skipped levels, link text,
+table caption/headers, language attributes, image alt text, list structure,
+contents-dialog focus trap and restoration, and chapter navigation. These are
+structural regression checks only — they are not a screen-reader test and make
+no WCAG conformance claim. The manual session procedure is in the
+[screen-reader acceptance session guide](accessibility-screen-reader-guide.md).
+
+The publication frame is the last focusable subtree in the reader document, so
+`ContentExitControl` renders a visually hidden "Exit book content" control after
+it. The control appears when focused and moves focus into the reader toolbar.
+Without it, forward Tab traversal at the end of the content diverges by engine
+(Chromium falls back to `document.body`; Firefox wraps back into the frame), so
+the control is what makes the publication escapable by keyboard in every engine.
+
 ## Manual publication and reader procedure
 
 Use synthetic or approved test publications; never paste private EPUB text or
@@ -111,6 +131,7 @@ performed and documented.
 
 ## Related references
 
+- [Screen-reader acceptance session guide](accessibility-screen-reader-guide.md) (issue #1650 manual NVDA/VoiceOver procedure)
 - [WCAG 2.2 Recommendation](https://www.w3.org/TR/WCAG22/)
 - [WCAG 2.2 Understanding documents](https://www.w3.org/WAI/WCAG22/Understanding/)
 - [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/)

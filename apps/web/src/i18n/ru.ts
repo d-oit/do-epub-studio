@@ -84,6 +84,7 @@ export const ru: Record<TranslationKeys, TranslationValue> = {
     'Войдите с демо-учётными данными на экранах входа, или используйте демо-кнопку в один клик. Регистрация не требуется.',
   'help.backToLogin': 'Вернуться ко входу',
   'reader.untitledBook': 'Книга без названия',
+  'reader.exitContent': 'Выйти из содержимого книги',
   'reader.signOut': 'Выйти',
   'reader.search': 'Поиск',
   'reader.searchPlaceholder': 'Поиск по книге…',
