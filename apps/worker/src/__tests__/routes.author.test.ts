@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { strFromU8, unzipSync } from 'fflate';
 import type { Env } from '../lib/env';
 import { MAX_AUTHOR_ASSET_COUNT } from '@do-epub-studio/shared';
 import {
@@ -673,6 +674,115 @@ describe('Author API routes (/api/author/*)', () => {
       expect(putSpy.mock.calls[0]?.[0]).toBe(
         `books/book-1/author-revisions/${json.data.sha256}.epub`,
       );
+    });
+    it('exports selected accepted feedback of both kinds as comment annotations', async () => {
+      const suggestionId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
+      const commentId = '0f4a3c90-1b7e-4f3a-9c2d-5e6f7a8b9c0d';
+      mockQueryFirst
+        .mockResolvedValueOnce({ id: 'book-1', slug: 'my-book', title: 'My Book Title' })
+        .mockResolvedValueOnce({
+          draft_version: 2,
+          updated_at: '2026-11-08 10:00:00',
+          publication_json: JSON.stringify({
+            title: 'My Published Book',
+            creators: ['Author Name'],
+            language: 'en',
+            chapters: [
+              {
+                id: 'ch-1',
+                title: 'Chapter 1',
+                order: 0,
+                contentHtml: '<p>First paragraph of the published book.</p>',
+              },
+            ],
+          }),
+        })
+        .mockResolvedValueOnce(null) // no prior immutable revision
+        .mockResolvedValueOnce(null) // no validation report
+        .mockResolvedValueOnce({ count: 1 });
+      mockQueryAll.mockResolvedValueOnce([
+        {
+          id: suggestionId,
+          book_id: 'book-1',
+          chapter_ref: null,
+          cfi: null,
+          selected_text: 'First paragraph',
+          prefix: null,
+          suffix: null,
+          kind: 'suggestion',
+          body: 'Consider rewording this sentence.',
+          status: 'accepted',
+          visibility: 'private',
+        },
+        {
+          id: commentId,
+          book_id: 'book-1',
+          chapter_ref: null,
+          cfi: null,
+          selected_text: null,
+          prefix: null,
+          suffix: null,
+          kind: 'comment',
+          body: 'General editorial note.',
+          status: 'accepted',
+          visibility: 'private',
+        },
+      ]);
+      mockTransaction.mockResolvedValueOnce([
+        { results: [{ id: 'revision-uuid' }] },
+        { results: [] },
+      ]);
+
+      const sendValidation = vi.fn().mockResolvedValue(undefined);
+      const unexpectedQueueCall = vi.fn(() =>
+        Promise.reject(new Error('Unexpected validation queue method')),
+      );
+      env.EPUB_VALIDATION_QUEUE = {
+        send: sendValidation,
+        sendBatch: unexpectedQueueCall,
+        metrics: unexpectedQueueCall,
+      };
+      const putSpy = vi.fn().mockResolvedValue(null);
+      env.BOOKS_BUCKET.put = putSpy;
+
+      const res = await app.fetch(
+        new Request('http://localhost/api/author/books/book-1/publish', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
+          body: JSON.stringify({ expectedVersion: 2, feedbackIds: [suggestionId, commentId] }),
+        }),
+        env,
+        makePassThroughContext(),
+      );
+
+      expect(res.status).toBe(201);
+
+      // The lookup only selects accepted, private feedback belonging to the book.
+      const feedbackCall = mockQueryAll.mock.calls.find((call) =>
+        String(call[1]).includes('FROM editorial_feedback'),
+      );
+      expect(feedbackCall).toBeDefined();
+      expect(String(feedbackCall?.[1])).toContain("status = 'accepted'");
+      expect(String(feedbackCall?.[1])).toContain("visibility = 'private'");
+      expect(feedbackCall?.[2]).toEqual(['book-1', suggestionId, commentId]);
+
+      // Both editorial kinds export as 'comment' annotations: the Web
+      // Annotation export format (EpubExportAnnotation.type) only allows
+      // 'highlight' | 'comment' | 'bookmark', so a distinct 'suggestion' type
+      // is not representable in the appendix.
+      const epubBytes = putSpy.mock.calls[0]?.[1] as Uint8Array;
+      const entries = unzipSync(epubBytes);
+      const appendixName = Object.keys(entries).find((name) => name.endsWith('annotations.xhtml'));
+      if (!appendixName) throw new Error('annotations appendix missing from exported EPUB');
+      const appendixEntry = entries[appendixName];
+      if (!appendixEntry) throw new Error('annotations appendix entry is empty');
+      const appendix = strFromU8(appendixEntry);
+      expect(appendix).toContain('Comment 1');
+      expect(appendix).toContain('Comment 2');
+      expect(appendix).toContain('Consider rewording this sentence.');
+      expect(appendix).toContain('General editorial note.');
+      expect(appendix).not.toContain('Highlight');
+      expect(appendix).not.toContain('Bookmark');
     });
     it('rejects publish when expectedVersion does not match the current draft', async () => {
       mockQueryFirst
