@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2027-01-01T11:48:01.965Z",
+  "generatedAt": "2027-01-01T12:05:35.137Z",
   "routes": [
     {
       "path": "/api/admin/account/mfa/passkey/:id",
@@ -194,6 +194,60 @@
           ],
           "additionalProperties": false
         }
+      },
+      "responseSchemaShape": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    {
+      "path": "/api/collections/:id",
+      "method": "DELETE",
+      "auth": "reader",
+      "statusCodes": [
+        200
+      ],
+      "responseKind": "json",
+      "requestSchemaShape": {
+        "query": null,
+        "body": null
+      },
+      "responseSchemaShape": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    {
+      "path": "/api/collections/:id/items/:bookId",
+      "method": "DELETE",
+      "auth": "reader",
+      "statusCodes": [
+        200
+      ],
+      "responseKind": "json",
+      "requestSchemaShape": {
+        "query": null,
+        "body": null
       },
       "responseSchemaShape": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2751,6 +2805,145 @@
       }
     },
     {
+      "path": "/api/collections",
+      "method": "GET",
+      "auth": "reader",
+      "statusCodes": [
+        200
+      ],
+      "responseKind": "json",
+      "requestSchemaShape": {
+        "query": null,
+        "body": null
+      },
+      "responseSchemaShape": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sortOrder": {
+                  "type": "number"
+                },
+                "itemCount": {
+                  "type": "number"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "description",
+                "sortOrder",
+                "itemCount",
+                "createdAt",
+                "updatedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "data"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    {
+      "path": "/api/collections/:id/items",
+      "method": "GET",
+      "auth": "reader",
+      "statusCodes": [
+        200
+      ],
+      "responseKind": "json",
+      "requestSchemaShape": {
+        "query": null,
+        "body": null
+      },
+      "responseSchemaShape": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "bookId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "authorName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "coverImageUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sortOrder": {
+                  "type": "number"
+                },
+                "addedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "bookId",
+                "title",
+                "authorName",
+                "coverImageUrl",
+                "sortOrder",
+                "addedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "data"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    {
       "path": "/api/creator/books",
       "method": "GET",
       "auth": "reader",
@@ -3416,6 +3609,89 @@
             },
             "required": [
               "id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "data"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    {
+      "path": "/api/collections/:id",
+      "method": "PATCH",
+      "auth": "reader",
+      "statusCodes": [
+        200
+      ],
+      "responseKind": "json",
+      "requestSchemaShape": {
+        "query": null,
+        "body": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "sortOrder": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "responseSchemaShape": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sortOrder": {
+                "type": "number"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "description",
+              "sortOrder",
+              "createdAt",
+              "updatedAt"
             ],
             "additionalProperties": false
           }
@@ -6389,6 +6665,137 @@
         "required": [
           "ok",
           "data"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    {
+      "path": "/api/collections",
+      "method": "POST",
+      "auth": "reader",
+      "statusCodes": [
+        201
+      ],
+      "responseKind": "json",
+      "requestSchemaShape": {
+        "query": null,
+        "body": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "responseSchemaShape": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sortOrder": {
+                "type": "number"
+              },
+              "itemCount": {
+                "type": "number"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "description",
+              "sortOrder",
+              "itemCount",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "data"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    {
+      "path": "/api/collections/:id/items",
+      "method": "POST",
+      "auth": "reader",
+      "statusCodes": [
+        201
+      ],
+      "responseKind": "json",
+      "requestSchemaShape": {
+        "query": null,
+        "body": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "bookId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "sortOrder": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "bookId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "responseSchemaShape": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
         ],
         "additionalProperties": {}
       }

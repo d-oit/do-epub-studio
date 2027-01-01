@@ -4,6 +4,7 @@ import { readerRoutes } from './routes-reader';
 import { authorRoutes } from './routes-author';
 import { adminRoutes } from './routes-admin';
 import { adminAuthRoutes } from './routes-admin-auth';
+import { collectionsRoutes } from './routes-collections';
 
 /**
  * The full hand-maintained API contract registry (issue #1489). The snapshot
@@ -17,6 +18,7 @@ export const API_CONTRACT_ROUTES: readonly ApiContractEntry[] = [
   ...authorRoutes,
   ...adminRoutes,
   ...adminAuthRoutes,
+  ...collectionsRoutes,
 ];
 
 /** A compiled route matcher: literal prefix segments + param segment types. */
