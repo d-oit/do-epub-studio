@@ -14,12 +14,29 @@ export const booksRouter = new Hono<{ Bindings: Env; Variables: { auth: AuthCont
 
 booksRouter.get('/', readerAuth, zValidator('query', LibraryQuerySchema), async (c) => {
   const auth = c.get('auth');
-  const { limit, offset, sort } = c.req.valid('query');
+  const { limit, offset, sort, q } = c.req.valid('query');
 
-  const whereClause = `WHERE b.archived_at IS NULL
+  // Base authorization filter — always applied regardless of search query.
+  const baseWhere = `WHERE b.archived_at IS NULL
     AND g.email = ?
     AND g.revoked_at IS NULL
     AND (g.expires_at IS NULL OR g.expires_at > datetime('now'))`;
+
+  // Scoped title/author search (#1691). Uses LIKE with escaped wildcards;
+  // the query is bounded to 255 chars by the schema. Search runs server-side
+  // so results span all authorized pages, not just the current 50 in memory.
+  // Wildcard escaping is regex-free (replaceAll chain, backslash first) per
+  // ADR-034: no raw regex ever runs on untrusted input.
+  const searchClause = q
+    ? ` AND (LOWER(b.title) LIKE LOWER(?) ESCAPE '\\' OR LOWER(b.author_name) LIKE LOWER(?) ESCAPE '\\')`
+    : '';
+  const escapedQuery = q
+    ? `%${q.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')}%`
+    : '';
+  const whereClause = baseWhere + searchClause;
+  const queryParams: (string | number)[] = q
+    ? [auth.email, escapedQuery, escapedQuery]
+    : [auth.email];
 
   const countResult = await queryAll<{ cnt: number }>(
     c.env,
@@ -27,7 +44,7 @@ booksRouter.get('/', readerAuth, zValidator('query', LibraryQuerySchema), async 
      FROM books b
      JOIN book_access_grants g ON b.id = g.book_id
      ${whereClause}`,
-    [auth.email],
+    queryParams,
   );
   const total = countResult[0]?.cnt ?? 0;
 
@@ -63,7 +80,7 @@ booksRouter.get('/', readerAuth, zValidator('query', LibraryQuerySchema), async 
      ${whereClause}
      ${orderBy}
      LIMIT ? OFFSET ?`,
-    [auth.email, limit, offset],
+    [...queryParams, limit, offset],
   );
 
   const page = Math.floor(offset / limit) + 1;
