@@ -39,6 +39,18 @@ function frameBodyText(page: Page): Promise<string | null> {
   });
 }
 
+/**
+ * Read the `alt` of the first image in the iframe document, or `null` while the
+ * frame document is still unavailable. Polling this value keeps the wait
+ * pending until the chapter with the image has actually rendered.
+ */
+function frameImageAlt(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const iframe = document.querySelector('iframe');
+    return iframe?.contentDocument?.querySelector('img')?.getAttribute('alt') ?? null;
+  });
+}
+
 /** Upper bound on Tab presses when walking the focus order in one direction. */
 const MAX_TAB_STEPS = 40;
 
@@ -280,15 +292,9 @@ test.describe('Screen-reader structural prerequisites (issue #1650)', () => {
     // Poll on the alt value itself so the wait stays pending while the frame
     // document is still unavailable. Polling `querySelector('img') !== null`
     // resolves `undefined !== null` to `true` and would assert nothing.
-    const imageAlt = (): Promise<string | null> =>
-      page.evaluate(() => {
-        const iframe = document.querySelector('iframe');
-        return iframe?.contentDocument?.querySelector('img')?.getAttribute('alt') ?? null;
-      });
+    await expect.poll(() => frameImageAlt(page), { timeout: 15000 }).not.toBeNull();
 
-    await expect.poll(imageAlt, { timeout: 15000 }).not.toBeNull();
-
-    const alt = await imageAlt();
+    const alt = await frameImageAlt(page);
     expect(alt).not.toBeNull();
     expect(alt?.trim().length ?? 0).toBeGreaterThan(0);
   });
