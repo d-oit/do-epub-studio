@@ -83,11 +83,33 @@ export type CreatorAssign = z.infer<typeof CreatorAssignSchema>;
 export const FeedbackListQuerySchema = z.object({
   status: FeedbackStatusSchema.optional(),
   category: FeedbackCategorySchema.optional(),
+  kind: z.enum(['comment', 'suggestion']).optional(),
   limit: z.coerce.number().int().positive().max(200).default(100),
   offset: z.coerce.number().int().nonnegative().default(0),
 });
 
 export type FeedbackListQuery = z.infer<typeof FeedbackListQuerySchema>;
+
+/**
+ * Bulk status update for editorial feedback triage (#1705).
+ *
+ * Reader-scoped: the route verifies ownership per item, and `withdrawn` is
+ * the only status existing reader routes allow a submitter to set (the
+ * single-item withdraw handler hardcodes it). Creator dispositions
+ * (accepted/declined/resolved/open) stay behind `requireCreator` +
+ * `assertLegalFeedbackTransition` on the creator route, so this schema
+ * rejects them at the boundary instead of letting a reader self-assign them.
+ */
+export const FeedbackBulkUpdateSchema = z.object({
+  feedbackIds: z
+    .array(z.string().uuid())
+    .min(1)
+    .max(50)
+    .refine((ids) => new Set(ids).size === ids.length, 'Feedback IDs must be unique'),
+  status: z.literal('withdrawn'),
+});
+
+export type FeedbackBulkUpdate = z.infer<typeof FeedbackBulkUpdateSchema>;
 
 // ── Wave 3 (COL-03): references & style profile ──────────────────────────
 

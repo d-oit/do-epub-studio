@@ -10,6 +10,7 @@ import {
   FeedbackExportSchema,
   CreatorAssignSchema,
   FeedbackListQuerySchema,
+  FeedbackBulkUpdateSchema,
   ReferenceCreateSchema,
   ReferenceVerifySchema,
   ReferenceListQuerySchema,
@@ -157,6 +158,39 @@ describe('FeedbackListQuerySchema', () => {
   it('clamps limit at 200 and rejects negatives', () => {
     expect(FeedbackListQuerySchema.safeParse({ limit: 201 }).success).toBe(false);
     expect(FeedbackListQuerySchema.safeParse({ offset: -1 }).success).toBe(false);
+  });
+});
+
+describe('FeedbackBulkUpdateSchema', () => {
+  const ids = ['11111111-1111-4111-8111-111111111111'];
+
+  it('accepts a bulk withdraw', () => {
+    expect(
+      FeedbackBulkUpdateSchema.safeParse({ feedbackIds: ids, status: 'withdrawn' }).success,
+    ).toBe(true);
+  });
+
+  it('rejects creator disposition statuses on the reader bulk route', () => {
+    // Readers may only withdraw their own items; accepted/declined/resolved/
+    // open are creator dispositions gated by requireCreator +
+    // assertLegalFeedbackTransition on the creator route.
+    for (const status of ['open', 'accepted', 'declined', 'resolved']) {
+      expect(FeedbackBulkUpdateSchema.safeParse({ feedbackIds: ids, status }).success).toBe(false);
+    }
+  });
+
+  it('rejects empty, duplicate, and non-uuid id lists', () => {
+    expect(
+      FeedbackBulkUpdateSchema.safeParse({ feedbackIds: [], status: 'withdrawn' }).success,
+    ).toBe(false);
+    expect(
+      FeedbackBulkUpdateSchema.safeParse({ feedbackIds: [...ids, ...ids], status: 'withdrawn' })
+        .success,
+    ).toBe(false);
+    expect(
+      FeedbackBulkUpdateSchema.safeParse({ feedbackIds: ['not-a-uuid'], status: 'withdrawn' })
+        .success,
+    ).toBe(false);
   });
 });
 

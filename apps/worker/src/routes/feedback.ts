@@ -9,6 +9,7 @@ import {
   FeedbackCreateSchema,
   FeedbackReplySchema,
   FeedbackListQuerySchema,
+  FeedbackBulkUpdateSchema,
 } from '@do-epub-studio/schema';
 import { assertBookAccess } from '../lib/tenant-isolation';
 import { getRequestTraceId } from '../lib/api-error';
@@ -202,7 +203,7 @@ feedbackRouter.get(
     );
     if (mismatch) return mismatch.response;
 
-    const { status, category, limit, offset } = c.req.valid('query');
+    const { status, category, kind, limit, offset } = c.req.valid('query');
     const args: (string | number)[] = [bookId, auth.email];
     let sql = `SELECT * FROM editorial_feedback WHERE book_id = ? AND submitter_email = ?`;
     if (status) {
@@ -212,6 +213,10 @@ feedbackRouter.get(
     if (category) {
       sql += ` AND category = ?`;
       args.push(category);
+    }
+    if (kind) {
+      sql += ` AND kind = ?`;
+      args.push(kind);
     }
     sql += ` ORDER BY created_at DESC LIMIT ? OFFSET ?`;
     args.push(limit, offset);
@@ -248,6 +253,89 @@ feedbackRouter.get(
     );
 
     return c.json({ ok: true, data });
+  },
+);
+
+/**
+ * Bulk status update for editorial feedback triage (#1705).
+ * Returns per-item outcomes rather than false all-or-nothing success.
+ * Ownership is verified per item — items not owned by the caller are
+ * reported as 'not_found' without leaking existence. The schema restricts
+ * the target status to 'withdrawn', the only transition reader routes
+ * allow; creator dispositions stay on the creator route behind
+ * requireCreator + assertLegalFeedbackTransition.
+ */
+feedbackRouter.patch(
+  '/books/:bookId/feedback/bulk',
+  readerAuth,
+  zValidator('json', FeedbackBulkUpdateSchema),
+  async (c) => {
+    const bookId = c.req.param('bookId');
+    const auth = c.get('auth');
+    const { feedbackIds, status } = c.req.valid('json');
+
+    const mismatch = await assertBookAccess(
+      c.env,
+      auth,
+      bookId,
+      c.executionCtx,
+      getRequestTraceId(c),
+    );
+    if (mismatch) return mismatch.response;
+
+    const now = new Date().toISOString();
+    const results: { id: string; ok: boolean; error?: string }[] = [];
+
+    for (const id of feedbackIds) {
+      try {
+        const row = await queryFirst<{ id: string; status: string }>(
+          c.env,
+          `SELECT id, status FROM editorial_feedback WHERE id = ? AND book_id = ? AND submitter_email = ?`,
+          [id, bookId, auth.email],
+        );
+        if (!row) {
+          results.push({ id, ok: false, error: 'not_found' });
+          continue;
+        }
+        // Idempotent like the single-item withdraw route: an item already in
+        // the target status is reported ok without a duplicate event row.
+        if (row.status !== status) {
+          await execute(
+            c.env,
+            `UPDATE editorial_feedback SET status = ?, updated_at = ? WHERE id = ?`,
+            [status, now, id],
+          );
+          await execute(
+            c.env,
+            `INSERT INTO feedback_events (id, feedback_id, actor_email, event, created_at)
+             VALUES (?, ?, ?, ?, ?)`,
+            [crypto.randomUUID(), id, auth.email, status, now],
+          );
+        }
+        results.push({ id, ok: true });
+      } catch {
+        results.push({ id, ok: false, error: 'update_failed' });
+      }
+    }
+
+    const succeeded = results.filter((r) => r.ok).length;
+    const failed = results.length - succeeded;
+
+    await logAudit(
+      c.env,
+      {
+        entityType: 'book',
+        entityId: bookId,
+        action: 'feedback_bulk_update',
+        payload: { status, succeeded, failed, total: results.length },
+      },
+      c.executionCtx,
+    );
+
+    return c.json({
+      ok: true,
+      data: { results, succeeded, failed },
+    });
   },
 );
 
