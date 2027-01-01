@@ -42,12 +42,15 @@ searchRouter.get(
     );
     if (mismatch) return mismatch.response;
 
-    // Check if book is indexed
-    const indexStatus = await queryFirst<{ indexed_at: string; chapter_count: number }>(
-      c.env,
-      `SELECT indexed_at, chapter_count FROM book_search_index WHERE book_id = ?`,
-      [bookId],
-    );
+    // Check if book is indexed and the index status (#1708: don't serve
+    // partial results as complete during reindexing).
+    const indexStatus = await queryFirst<{
+      indexed_at: string;
+      chapter_count: number;
+      status: string;
+    }>(c.env, `SELECT indexed_at, chapter_count, status FROM book_search_index WHERE book_id = ?`, [
+      bookId,
+    ]);
 
     if (!indexStatus) {
       // Book not indexed — fall back to LIKE search on comments/highlights
@@ -58,6 +61,25 @@ searchRouter.get(
           total: 0,
           indexed: false,
           message: 'Book content not yet indexed for full-text search.',
+        },
+      });
+    }
+
+    // During reindexing or after a failure, don't serve partial results as
+    // complete. Return an explicit stale/indexing indicator instead.
+    const status = indexStatus.status ?? 'complete';
+    if (status === 'indexing' || status === 'failed' || status === 'stale') {
+      return c.json({
+        ok: true,
+        data: {
+          results: [],
+          total: 0,
+          indexed: false,
+          indexStatus: status,
+          message:
+            status === 'indexing'
+              ? 'Search index is being rebuilt. Results will be available shortly.'
+              : 'Search index is stale. Reindexing may be required.',
         },
       });
     }
