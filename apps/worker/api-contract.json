@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-31T08:30:42.051Z",
+  "generatedAt": "2027-01-01T11:48:01.965Z",
   "routes": [
     {
       "path": "/api/admin/account/mfa/passkey/:id",
@@ -1389,6 +1389,18 @@
               "enum": [
                 "recent",
                 "resume"
+              ]
+            },
+            "q": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "downloaded": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
               ]
             }
           },
@@ -5612,6 +5624,15 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 9007199254740991
+            },
+            "feedbackIds": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
             }
           },
           "required": [
