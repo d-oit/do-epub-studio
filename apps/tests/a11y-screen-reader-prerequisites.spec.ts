@@ -28,9 +28,7 @@ const SR_EPUB = buildScreenReaderEpub();
 
 /** Poll until the EPUB rendition has produced body text inside the iframe. */
 async function waitForRendition(page: Page): Promise<void> {
-  await expect
-    .poll(() => frameBodyText(page), { timeout: 30000 })
-    .not.toBeNull();
+  await expect.poll(() => frameBodyText(page), { timeout: 30000 }).not.toBeNull();
 }
 
 /** Read the iframe document's body text content. */
@@ -39,6 +37,72 @@ function frameBodyText(page: Page): Promise<string | null> {
     const iframe = document.querySelector('iframe');
     return iframe?.contentDocument?.body?.textContent ?? null;
   });
+}
+
+/** Upper bound on Tab presses when walking the focus order in one direction. */
+const MAX_TAB_STEPS = 40;
+
+/** Whether `document.activeElement` in the app document is the content frame. */
+function contentFrameHasFocus(page: Page): Promise<boolean> {
+  return page.evaluate(() => document.activeElement?.tagName.toLowerCase() === 'iframe');
+}
+
+/**
+ * Tab forward from app chrome until the book content frame takes focus.
+ *
+ * The frame is reached through the browser's natural focus order (no
+ * programmatic `focus()` call), because that is how a keyboard or screen-reader
+ * user enters the publication. Returns `false` when the frame is unreachable
+ * within `MAX_TAB_STEPS`, which would be a real keyboard-access defect.
+ */
+async function tabIntoContentFrame(page: Page): Promise<boolean> {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.());
+  for (let step = 0; step < MAX_TAB_STEPS; step++) {
+    await page.keyboard.press('Tab');
+    if (await contentFrameHasFocus(page)) return true;
+  }
+  return false;
+}
+
+/**
+ * Tab forward until focus leaves the book content frame.
+ *
+ * Guards against the keyboard trap a sandboxed epub.js frame would create if
+ * none of its focusable content could hand focus back to the app.
+ */
+async function tabOutOfContentFrame(page: Page): Promise<boolean> {
+  for (let step = 0; step < MAX_TAB_STEPS; step++) {
+    await page.keyboard.press('Tab');
+    if (!(await contentFrameHasFocus(page))) return true;
+  }
+  return false;
+}
+
+/** `data-container-name` of the element that currently holds focus, if any. */
+function activeContainerName(page: Page): Promise<string> {
+  return page.evaluate(
+    () =>
+      (document.activeElement as HTMLElement | null)
+        ?.closest('[data-container-name]')
+        ?.getAttribute('data-container-name') ?? '',
+  );
+}
+
+/**
+ * Open the contents dialog and activate a chapter entry.
+ *
+ * `TableOfContents.tsx` renders chapter entries and landmarks as `<button>`
+ * inside the `role="dialog"` panel — the panel holds no anchors at all — so
+ * entries must be queried by the button role. Querying by link role silently
+ * finds nothing and every dependent assertion times out (issue #1650 review).
+ */
+async function selectChapterFromContents(page: Page, name: RegExp): Promise<void> {
+  await clickToolbarButton(page, /Contents/i);
+  const contentsDialog = page.getByRole('dialog');
+  await expect(contentsDialog).toBeVisible({ timeout: 10000 });
+  const chapterEntry = contentsDialog.getByRole('button', { name });
+  await expect(chapterEntry).toBeVisible({ timeout: 5000 });
+  await chapterEntry.click();
 }
 
 test.describe('Screen-reader structural prerequisites (issue #1650)', () => {
@@ -67,22 +131,46 @@ test.describe('Screen-reader structural prerequisites (issue #1650)', () => {
     const frame = page.locator(`${EPUB_CONTENT_HOST_SELECTOR} iframe`).first();
     await expect(frame).toBeAttached({ timeout: 30000 });
 
-    await frame.focus();
-    const frameFocused = await page.evaluate(() => {
-      const el = document.activeElement;
-      return el?.tagName.toLowerCase() === 'iframe';
-    });
-    expect(frameFocused, 'iframe element can receive focus').toBe(true);
-
-    await page.keyboard.press('Shift+Tab');
-    const stillOnIframe = await page.evaluate(() => {
-      const el = document.activeElement;
-      return el?.tagName.toLowerCase() === 'iframe';
-    });
+    // Entry uses the browser's natural focus order: a keyboard user Tabs from
+    // app chrome into the publication, landing on the first in-content link.
     expect(
-      stillOnIframe,
-      'Shift+Tab moves focus out of the iframe back to app chrome',
-    ).toBe(false);
+      await tabIntoContentFrame(page),
+      'Tab reaches the EPUB content frame from app chrome',
+    ).toBe(true);
+
+    // Forward exit: tabbing past the last in-content focusable stops on the
+    // app-owned exit control that follows the content region. Without that
+    // control the engines diverge — Chromium falls back to `document.body`
+    // while Firefox wraps back into the frame — so both the exit and its
+    // destination are asserted here.
+    expect(
+      await tabOutOfContentFrame(page),
+      'tabbing past the last in-content focusable leaves the frame',
+    ).toBe(true);
+
+    const exitControl = page.getByTestId('reader-content-exit');
+    await expect(exitControl, 'forward Tab reaches the content exit control').toBeFocused();
+
+    // Activating the exit control returns focus to the reader toolbar, so the
+    // publication is escapable without a pointer in every engine.
+    await page.keyboard.press('Enter');
+    expect(
+      await activeContainerName(page),
+      'activating the exit control restores focus to the reader toolbar',
+    ).toBe('reader-toolbar');
+    expect(await contentFrameHasFocus(page), 'the exit control leaves the frame').toBe(false);
+
+    // Backward exit: Shift+Tab from the first in-content focusable returns
+    // focus to the reader toolbar rather than trapping it in the frame.
+    expect(
+      await tabIntoContentFrame(page),
+      'the content frame is re-entered on a second pass',
+    ).toBe(true);
+    await page.keyboard.press('Shift+Tab');
+    expect(await contentFrameHasFocus(page), 'Shift+Tab leaves the frame').toBe(false);
+    expect(await activeContainerName(page), 'Shift+Tab restores focus to the reader toolbar').toBe(
+      'reader-toolbar',
+    );
   });
 
   test('chapter 1 heading hierarchy has no skipped levels (h1 -> h2 -> h3)', async ({ page }) => {
@@ -136,13 +224,7 @@ test.describe('Screen-reader structural prerequisites (issue #1650)', () => {
   });
 
   test('data table has caption and scoped header cells', async ({ page }) => {
-    await clickToolbarButton(page, /Contents/i);
-    const contentsDialog = page.getByRole('dialog');
-    await expect(contentsDialog).toBeVisible({ timeout: 10000 });
-
-    const chapter2Link = contentsDialog.getByRole('link', { name: /Data and Language/i });
-    await expect(chapter2Link).toBeVisible({ timeout: 5000 });
-    await chapter2Link.click();
+    await selectChapterFromContents(page, /Data and Language/i);
 
     await expect.poll(() => frameBodyText(page), { timeout: 15000 }).toContain('Rainfall');
 
@@ -171,11 +253,7 @@ test.describe('Screen-reader structural prerequisites (issue #1650)', () => {
   });
 
   test('language changes are marked with lang attributes', async ({ page }) => {
-    await clickToolbarButton(page, /Contents/i);
-    const contentsDialog = page.getByRole('dialog');
-    await expect(contentsDialog).toBeVisible({ timeout: 10000 });
-    const chapter2Link = contentsDialog.getByRole('link', { name: /Data and Language/i });
-    await chapter2Link.click();
+    await selectChapterFromContents(page, /Data and Language/i);
 
     await expect.poll(() => frameBodyText(page), { timeout: 15000 }).toContain('Bonjour');
 
@@ -197,36 +275,22 @@ test.describe('Screen-reader structural prerequisites (issue #1650)', () => {
   });
 
   test('informative image has non-empty alt text', async ({ page }) => {
-    await clickToolbarButton(page, /Contents/i);
-    const contentsDialog = page.getByRole('dialog');
-    await expect(contentsDialog).toBeVisible({ timeout: 10000 });
-    const chapter3Link = contentsDialog.getByRole('link', { name: /Images and Landmarks/i });
-    await chapter3Link.click();
+    await selectChapterFromContents(page, /Images and Landmarks/i);
 
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() => {
-            const iframe = document.querySelector('iframe');
-            return iframe?.contentDocument?.querySelector('img') !== null;
-          }),
-        { timeout: 15000 },
-      )
-      .toBe(true);
+    // Poll on the alt value itself so the wait stays pending while the frame
+    // document is still unavailable. Polling `querySelector('img') !== null`
+    // resolves `undefined !== null` to `true` and would assert nothing.
+    const imageAlt = (): Promise<string | null> =>
+      page.evaluate(() => {
+        const iframe = document.querySelector('iframe');
+        return iframe?.contentDocument?.querySelector('img')?.getAttribute('alt') ?? null;
+      });
 
-    const img = await page.evaluate(() => {
-      const iframe = document.querySelector('iframe');
-      const el = iframe?.contentDocument?.querySelector('img');
-      if (!el) return null;
-      return {
-        alt: el.getAttribute('alt') ?? '',
-        src: el.getAttribute('src') ?? '',
-      };
-    });
+    await expect.poll(imageAlt, { timeout: 15000 }).not.toBeNull();
 
-    expect(img).not.toBeNull();
-    if (!img) return;
-    expect(img.alt.length).toBeGreaterThan(0);
+    const alt = await imageAlt();
+    expect(alt).not.toBeNull();
+    expect(alt?.trim().length ?? 0).toBeGreaterThan(0);
   });
 
   test('contents dialog traps focus and restores it on Escape', async ({ page }) => {
@@ -271,7 +335,7 @@ test.describe('Screen-reader structural prerequisites (issue #1650)', () => {
     await clickToolbarButton(page, /Contents/i);
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 10000 });
-    await dialog.getByRole('link', { name: /Images and Landmarks/i }).click();
+    await dialog.getByRole('button', { name: /Images and Landmarks/i }).click();
 
     await expect
       .poll(() => frameBodyText(page), { timeout: 15000 })

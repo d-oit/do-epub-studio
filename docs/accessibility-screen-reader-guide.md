@@ -21,7 +21,11 @@ These tests verify — without a screen reader — that:
 
 - The EPUB content `<iframe>` has a non-empty accessible name (`title`)
 - The iframe is sandboxed without `allow-scripts`
-- Keyboard focus can enter and exit the content frame
+- Keyboard focus can enter the content frame by Tab (landing on the first
+  in-content link) and leave it in both directions: Tab past the last
+  in-content focusable stops on the reader's "Exit book content" control, and
+  Shift+Tab from the first in-content focusable returns to the reader toolbar
+- Activating the "Exit book content" control moves focus into the reader toolbar
 - Heading hierarchy has no skipped levels (h1 → h2 → h3)
 - All in-content links have discernible text
 - The data table has a caption and scoped header cells
@@ -41,29 +45,32 @@ The session uses `buildScreenReaderEpub()` from `@do-epub-studio/testkit`
 (`packages/testkit/src/screen-reader-epub-factory.ts`). It is a deterministic,
 synthetic reflowable EPUB 3.0 publication:
 
-| Property | Value |
-| --- | --- |
-| Fixture ID | `screen-reader-reflow` |
-| Title | Accessible Reading Journey |
-| Identifier | `urn:uuid:screen-reader-reflow-0001` |
-| Language | `en` |
-| Chapters | 3 (Getting Started, Data and Language, Images and Landmarks) |
-| Rendition | Reflowable (no fixed-layout metadata) |
+| Property   | Value                                                        |
+| ---------- | ------------------------------------------------------------ |
+| Fixture ID | `screen-reader-reflow`                                       |
+| Title      | Accessible Reading Journey                                   |
+| Identifier | `urn:uuid:screen-reader-reflow-0001`                         |
+| Language   | `en`                                                         |
+| Chapters   | 3 (Getting Started, Data and Language, Images and Landmarks) |
+| Rendition  | Reflowable (no fixed-layout metadata)                        |
 
 ### Chapter contents
 
 **Chapter 1 — Getting Started**
+
 - One `h1`, two `h2`, one `h3` (tests heading-level navigation)
 - Unordered list with 3 items (tests list navigation)
 - In-content links to chapter 2 and to a fragment within chapter 1
 
 **Chapter 2 — Data and Language**
+
 - Data table with `caption`, `thead`, `th scope="col"`, `th scope="row"`
 - Language changes: `lang="fr"` and `lang="de"` spans
 - Ordered list with 3 items
 - Links to chapters 1 and 3
 
 **Chapter 3 — Images and Landmarks**
+
 - Informative SVG image with descriptive `alt` text
 - Links back to chapters 1 and 2
 - Summary paragraph
@@ -109,12 +116,25 @@ Fill in the Session block of the record template:
    Is the frame name informative?
 4. Navigate within the frame content (see steps 2–5 below).
 5. Use the screen reader's command to leave the frame and return to the reader
-   toolbar controls.
+   toolbar controls. Two routes exist, and both should be tried:
+   - Tab forward past the last in-content focusable. Focus stops on the
+     visually hidden "Exit book content" control, which appears when focused;
+     activate it to move focus into the reader toolbar.
+   - Shift+Tab from the first in-content focusable, which returns focus to the
+     reader toolbar directly.
 6. **Record:** Can you leave the frame? Where does focus land? Is the target
-   control announced correctly?
+   control announced correctly? Does the "Exit book content" control appear
+   visually when focused, and is its name announced?
 
 **Expected:** The frame has an informative name (the publication title). Focus
-can enter and leave. No keyboard trap.
+can enter and leave in both directions. No keyboard trap.
+
+The "Exit book content" control exists because the publication frame is the last
+focusable subtree in the reader document. Without it, the engines diverge at the
+end of the content: Chromium drops focus to `document.body`, while Firefox wraps
+back into the frame. The control gives both engines one deterministic stop. A
+defect in this direction is an application defect, not a fixture limitation —
+report it.
 
 ### 2. Heading navigation
 

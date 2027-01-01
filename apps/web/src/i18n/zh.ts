@@ -74,6 +74,7 @@ export const zh: Record<TranslationKeys, TranslationValue> = {
   'help.demoBody': '在登录界面使用演示凭据登录，或使用一键演示按钮。无需创建账户。',
   'help.backToLogin': '返回登录',
   'reader.untitledBook': '无标题书籍',
+  'reader.exitContent': '退出图书正文',
   'reader.signOut': '退出',
   'reader.search': '搜索',
   'reader.searchPlaceholder': '在书中搜索…',

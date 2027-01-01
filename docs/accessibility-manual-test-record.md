@@ -119,20 +119,20 @@ and file a defect.
 
 ### Procedure and observations
 
-| Area | Actions performed | Expected behavior | Actual announcements / observations | Result | Defect ID or notes |
-| --- | --- | --- | --- | --- | --- |
-| Frame entry | Navigate SR focus into the publication iframe | Frame name is announced; focus enters content | | | |
-| Frame exit | Use SR command to leave the frame | Focus returns to reader toolbar controls; no trap | | | |
-| Heading navigation (ch.1) | SR heading command through all headings | h1→h2→h3→h2 announced with correct levels, no skips | | | |
-| Link navigation (ch.1) | SR link command through all links | Each link has discernible text; activation navigates correctly | | | |
-| List navigation (ch.1) | SR list/item command through the ul | List announced with item count; each li is a distinct stop | | | |
-| Contents dialog | Open via keyboard, navigate, select ch.2, Escape | Dialog announced; focus trapped; chapter changes; focus restored to trigger | | | |
-| Table navigation (ch.2) | SR table command through the data table | Caption, column headers, row headers announced with cells | | | |
-| Language changes (ch.2) | Read the lang="fr" and lang="de" spans | SR switches pronunciation/voice for marked language changes | | | |
-| Ordered list (ch.2) | SR list command through the ol | List announced as ordered; items announced in sequence | | | |
-| Image alternative (ch.3) | Navigate to the image in ch.3 | Descriptive alt text is announced | | | |
-| Chapter switching (ch.3) | Open contents, select ch.3, verify content | Content updates; reading position is correct | | | |
-| Reading order (all) | Continuous read through all 3 chapters | Announced sequence matches intended publication order | | | |
+| Area                      | Actions performed                                | Expected behavior                                                           | Actual announcements / observations | Result | Defect ID or notes |
+| ------------------------- | ------------------------------------------------ | --------------------------------------------------------------------------- | ----------------------------------- | ------ | ------------------ |
+| Frame entry               | Navigate SR focus into the publication iframe    | Frame name is announced; focus enters content                               |                                     |        |                    |
+| Frame exit                | Use SR command to leave the frame                | Focus returns to reader toolbar controls; no trap                           |                                     |        |                    |
+| Heading navigation (ch.1) | SR heading command through all headings          | h1→h2→h3→h2 announced with correct levels, no skips                         |                                     |        |                    |
+| Link navigation (ch.1)    | SR link command through all links                | Each link has discernible text; activation navigates correctly              |                                     |        |                    |
+| List navigation (ch.1)    | SR list/item command through the ul              | List announced with item count; each li is a distinct stop                  |                                     |        |                    |
+| Contents dialog           | Open via keyboard, navigate, select ch.2, Escape | Dialog announced; focus trapped; chapter changes; focus restored to trigger |                                     |        |                    |
+| Table navigation (ch.2)   | SR table command through the data table          | Caption, column headers, row headers announced with cells                   |                                     |        |                    |
+| Language changes (ch.2)   | Read the lang="fr" and lang="de" spans           | SR switches pronunciation/voice for marked language changes                 |                                     |        |                    |
+| Ordered list (ch.2)       | SR list command through the ol                   | List announced as ordered; items announced in sequence                      |                                     |        |                    |
+| Image alternative (ch.3)  | Navigate to the image in ch.3                    | Descriptive alt text is announced                                           |                                     |        |                    |
+| Chapter switching (ch.3)  | Open contents, select ch.3, verify content       | Content updates; reading position is correct                                |                                     |        |                    |
+| Reading order (all)       | Continuous read through all 3 chapters           | Announced sequence matches intended publication order                       |                                     |        |                    |
 
 ### Defects
 

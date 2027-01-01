@@ -88,6 +88,7 @@ export const en = {
     'Sign in with the demo credentials on the login screens, or use the one-click demo button. No account creation needed.',
   'help.backToLogin': 'Back to sign in',
   'reader.untitledBook': 'Untitled Book',
+  'reader.exitContent': 'Exit book content',
   'reader.signOut': 'Sign Out',
   'reader.search': 'Search',
   'reader.searchPlaceholder': 'Search in book…',

@@ -85,6 +85,7 @@ export const fr: Record<TranslationKeys, TranslationValue> = {
     'Connectez-vous avec les identifiants de démo sur les écrans de connexion, ou utilisez le bouton de démo en un clic. Aucune création de compte requise.',
   'help.backToLogin': 'Retour à la connexion',
   'reader.untitledBook': 'Livre sans titre',
+  'reader.exitContent': 'Quitter le contenu du livre',
   'reader.signOut': 'Déconnexion',
   'reader.search': 'Rechercher',
   'reader.searchPlaceholder': 'Rechercher dans le livre…',

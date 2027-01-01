@@ -83,6 +83,7 @@ export const es: Record<TranslationKeys, TranslationValue> = {
     'Inicia sesi\u00f3n con las credenciales de demo en las pantallas de inicio de sesi\u00f3n, o usa el bot\u00f3n de demo de un clic. No se requiere crear una cuenta.',
   'help.backToLogin': 'Volver a iniciar sesi\u00f3n',
   'reader.untitledBook': 'Libro sin t\u00edtulo',
+  'reader.exitContent': 'Salir del contenido del libro',
   'reader.signOut': 'Cerrar sesi\u00f3n',
   'reader.search': 'Buscar',
   'reader.searchPlaceholder': 'Buscar en el libro\u2026',

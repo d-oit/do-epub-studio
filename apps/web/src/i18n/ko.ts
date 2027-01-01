@@ -81,6 +81,7 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
     '로그인 화면에서 데모 자격 증명으로 로그인하거나 원클릭 데모 버튼을 사용하세요. 계정 생성이 필요 없습니다.',
   'help.backToLogin': '로그인으로 돌아가기',
   'reader.untitledBook': '제목 없는 도서',
+  'reader.exitContent': '책 본문에서 나가기',
   'reader.signOut': '로그아웃',
   'reader.search': '검색',
   'reader.searchPlaceholder': '도서 내 검색…',

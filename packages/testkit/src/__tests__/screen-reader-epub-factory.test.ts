@@ -66,7 +66,9 @@ describe('screen-reader epub factory', () => {
   it('declares correct package metadata', () => {
     const opf = readZipEntries(buildScreenReaderEpub()).get('content.opf')?.toString('utf8') ?? '';
 
-    expect(opf).toContain(`<dc:identifier id="book-id">${SCREEN_READER_FIXTURE_META.identifier}</dc:identifier>`);
+    expect(opf).toContain(
+      `<dc:identifier id="book-id">${SCREEN_READER_FIXTURE_META.identifier}</dc:identifier>`,
+    );
     expect(opf).toContain(`<dc:title>${SCREEN_READER_FIXTURE_META.title}</dc:title>`);
     expect(opf).toContain(`<dc:language>${SCREEN_READER_FIXTURE_META.language}</dc:language>`);
     expect(opf).toContain('version="3.0"');

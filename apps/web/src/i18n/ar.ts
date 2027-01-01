@@ -82,6 +82,7 @@ export const ar: Record<TranslationKeys, TranslationValue> = {
     'سجّل الدخول ببيانات النسخة التجريبية في شاشات تسجيل الدخول، أو استخدم زر النسخة التجريبية بنقرة واحدة. لا حاجة لإنشاء حساب.',
   'help.backToLogin': 'العودة إلى تسجيل الدخول',
   'reader.untitledBook': 'كتاب بدون عنوان',
+  'reader.exitContent': 'الخروج من محتوى الكتاب',
   'reader.signOut': 'تسجيل الخروج',
   'reader.search': 'بحث',
   'reader.searchPlaceholder': 'البحث في الكتاب…',

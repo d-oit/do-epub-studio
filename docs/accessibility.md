@@ -65,6 +65,13 @@ structural regression checks only — they are not a screen-reader test and make
 no WCAG conformance claim. The manual session procedure is in the
 [screen-reader acceptance session guide](accessibility-screen-reader-guide.md).
 
+The publication frame is the last focusable subtree in the reader document, so
+`ContentExitControl` renders a visually hidden "Exit book content" control after
+it. The control appears when focused and moves focus into the reader toolbar.
+Without it, forward Tab traversal at the end of the content diverges by engine
+(Chromium falls back to `document.body`; Firefox wraps back into the frame), so
+the control is what makes the publication escapable by keyboard in every engine.
+
 ## Manual publication and reader procedure
 
 Use synthetic or approved test publications; never paste private EPUB text or

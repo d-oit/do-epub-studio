@@ -126,7 +126,7 @@ const CHAPTERS: ChapterSpec[] = [
       '<h2 id="ch3-summary">Summary</h2>',
       '<p>When you reach this paragraph you have traversed all three chapters. ',
       'The reading order should have been: chapter one headings and list, chapter ',
-      'two table and language changes, then this chapter\'s image and summary.</p>',
+      "two table and language changes, then this chapter's image and summary.</p>",
     ].join('\n'),
   },
 ];

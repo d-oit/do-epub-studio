@@ -85,6 +85,7 @@ export const it: Record<TranslationKeys, TranslationValue> = {
     'Accedi con le credenziali demo nelle schermate di accesso oppure usa il pulsante demo con un clic. Non è necessaria la creazione di un account.',
   'help.backToLogin': 'Torna al login',
   'reader.untitledBook': 'Libro senza titolo',
+  'reader.exitContent': 'Esci dal contenuto del libro',
   'reader.signOut': 'Esci',
   'reader.search': 'Cerca',
   'reader.searchPlaceholder': 'Cerca nel libro…',
