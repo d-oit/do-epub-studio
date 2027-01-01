@@ -25,10 +25,14 @@ booksRouter.get('/', readerAuth, zValidator('query', LibraryQuerySchema), async 
   // Scoped title/author search (#1691). Uses LIKE with escaped wildcards;
   // the query is bounded to 255 chars by the schema. Search runs server-side
   // so results span all authorized pages, not just the current 50 in memory.
+  // Wildcard escaping is regex-free (replaceAll chain, backslash first) per
+  // ADR-034: no raw regex ever runs on untrusted input.
   const searchClause = q
     ? ` AND (LOWER(b.title) LIKE LOWER(?) ESCAPE '\\' OR LOWER(b.author_name) LIKE LOWER(?) ESCAPE '\\')`
     : '';
-  const escapedQuery = q ? `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%` : '';
+  const escapedQuery = q
+    ? `%${q.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')}%`
+    : '';
   const whereClause = baseWhere + searchClause;
   const queryParams: (string | number)[] = q
     ? [auth.email, escapedQuery, escapedQuery]
