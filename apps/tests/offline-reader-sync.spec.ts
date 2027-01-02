@@ -1,11 +1,6 @@
 import { test, expect, type Route } from '@playwright/test';
 import { loginAsReader, mockReaderApi } from './fixtures';
-import {
-  EPUB_BUFFER,
-  EPUB_URL,
-  LOGIN_RESPONSE,
-  TEST_USER,
-} from './offline-reader-helpers';
+import { EPUB_BUFFER, EPUB_URL, LOGIN_RESPONSE, TEST_USER } from './offline-reader-helpers';
 
 // ---------------------------------------------------------------------------
 // Offline reader: sync queue operations
