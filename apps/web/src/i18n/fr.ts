@@ -1300,6 +1300,8 @@ export const fr: Record<TranslationKeys, TranslationValue> = {
   },
   'reader.import.partial':
     '{applied} sur {total} importés. Confirmez à nouveau pour réessayer le reste.',
+  'reader.import.interrupted':
+    "L'import s'est arrêté après avoir enregistré {applied} éléments sur cet appareil, car le livre ou la session a changé. Rouvrez le livre d'origine et prévisualisez à nouveau le fichier pour importer le reste.",
   'reader.import.stale':
     'La page a changé pendant l’import. Rien n’a été appliqué — vérifiez l’aperçu et réessayez.',
   'reader.import.tooLarge': 'Ce fichier est trop volumineux pour être importé.',

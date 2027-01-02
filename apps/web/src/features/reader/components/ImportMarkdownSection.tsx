@@ -94,7 +94,7 @@ export function ImportMarkdownSection({ onImported }: ImportMarkdownSectionProps
     try {
       const outcome = await confirmImport(preview.parsed);
       setConfirmResult(outcome);
-      if (!outcome.stale && outcome.failures.length === 0) {
+      if (!outcome.stale && !outcome.interrupted && outcome.failures.length === 0) {
         onImported();
       }
     } finally {
@@ -219,16 +219,24 @@ export function ImportMarkdownSection({ onImported }: ImportMarkdownSectionProps
         </p>
       )}
 
-      {confirmResult && !confirmResult.stale && confirmResult.failures.length > 0 && (
-        <div role="alert" className="text-sm text-accent-error flex flex-col gap-1">
-          <p>{t('reader.import.partial', { applied: confirmResult.applied, total })}</p>
-          <ul className="list-disc ps-5">
-            {confirmResult.failures.map((f) => (
-              <li key={f.id}>{f.type}</li>
-            ))}
-          </ul>
-        </div>
+      {confirmResult?.interrupted && (
+        <p role="alert" className="text-sm text-accent-error">
+          {t('reader.import.interrupted', { applied: confirmResult.applied })}
+        </p>
       )}
+      {confirmResult &&
+        !confirmResult.stale &&
+        !confirmResult.interrupted &&
+        confirmResult.failures.length > 0 && (
+          <div role="alert" className="text-sm text-accent-error flex flex-col gap-1">
+            <p>{t('reader.import.partial', { applied: confirmResult.applied, total })}</p>
+            <ul className="list-disc ps-5">
+              {confirmResult.failures.map((f) => (
+                <li key={f.id}>{f.type}</li>
+              ))}
+            </ul>
+          </div>
+        )}
       {confirmResult?.stale && (
         <p role="alert" className="text-sm text-accent-error">
           {t('reader.import.stale')}

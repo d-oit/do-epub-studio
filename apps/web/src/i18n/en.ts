@@ -1297,6 +1297,8 @@ export const en = {
     other: 'Imported {count} records. Saved on this device and queued for sync.',
   },
   'reader.import.partial': 'Imported {applied} of {total}. Confirm again to retry the rest.',
+  'reader.import.interrupted':
+    'Import stopped after saving {applied} records on this device, because the book or session changed. Open the original book and preview the file again to import the rest.',
   'reader.import.stale':
     'The page changed while importing. Nothing was applied — review the preview and try again.',
   'reader.import.tooLarge': 'This file is too large to import.',

@@ -1175,6 +1175,8 @@ export const ja: Record<TranslationKeys, TranslationValue> = {
   },
   'reader.import.partial':
     '{total} 件のうち {applied} 件を読み込みました。残りを再試行するにはもう一度確定してください。',
+  'reader.import.interrupted':
+    '書籍またはセッションが変わったため、この端末に {applied} 件を保存したところでインポートを中止しました。元の書籍を開き、ファイルを再度プレビューして残りをインポートしてください。',
   'reader.import.stale':
     '読み込み中にページが変わりました。何も適用されていません — プレビューを確認して再試行してください。',
   'reader.import.tooLarge': 'このファイルは大きすぎて読み込めません。',

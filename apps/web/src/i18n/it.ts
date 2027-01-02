@@ -1187,6 +1187,8 @@ export const it: Record<TranslationKeys, TranslationValue> = {
   },
   'reader.import.partial':
     'Importati {applied} di {total}. Conferma di nuovo per riprovare i restanti.',
+  'reader.import.interrupted':
+    "L'importazione si è fermata dopo aver salvato {applied} elementi su questo dispositivo, perché il libro o la sessione è cambiato. Apri il libro originale e visualizza di nuovo l'anteprima del file per importare il resto.",
   'reader.import.stale':
     'La pagina è cambiata durante l’importazione. Non è stato applicato nulla — controlla l’anteprima e riprova.',
   'reader.import.tooLarge': 'Questo file è troppo grande per essere importato.',

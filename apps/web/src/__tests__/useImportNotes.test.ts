@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useImportNotes } from '../features/reader/hooks/useImportNotes';
+import type { ImportConfirmResult } from '../features/reader/hooks/useImportNotes';
 import type { NotesExport } from '../features/reader/lib/notes-types';
 import { NOTES_IMPORT_MAX_FILE_BYTES } from '../features/reader/lib/import-notes-preview';
 import type * as offline from '../lib/offline';
@@ -229,5 +230,89 @@ describe('useImportNotes — preview and confirm (issue #1620)', () => {
       outcome = await result.current.confirmImport(parsedExport());
     });
     expect(outcome?.stale).toBe(true);
+  });
+
+  // Issue #1767: an interrupted import must report the notes that actually
+  // reached storage, and must never keep writing into a reader the user left.
+  // `parsedExport()` yields two anchored notes (one highlight, one bookmark).
+  describe('interrupted import accounting (issue #1767)', () => {
+    it('reports zero writes and no interruption when the book changed before confirm', async () => {
+      const { result } = renderHook(() => useImportNotes());
+      authState = { ...authState, bookId: 'book-2' };
+      let outcome: Awaited<ReturnType<typeof result.current.confirmImport>> | undefined;
+      await act(async () => {
+        outcome = await result.current.confirmImport(parsedExport());
+      });
+      expect(outcome).toMatchObject({ stale: true, interrupted: false, applied: 0 });
+      expect(mockPersist).not.toHaveBeenCalled();
+      expect(readerState.addHighlight).not.toHaveBeenCalled();
+      expect(readerState.addBookmark).not.toHaveBeenCalled();
+    });
+
+    it('counts a commit that lands while the reader navigates away, then stops', async () => {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      mockPersist.mockImplementationOnce(() => gate);
+
+      const { result } = renderHook(() => useImportNotes());
+      let pending!: Promise<ImportConfirmResult>;
+      await act(async () => {
+        pending = result.current.confirmImport(parsedExport());
+        // The first durable write is in flight and unresolved.
+        await vi.waitFor(() => expect(mockPersist).toHaveBeenCalledTimes(1));
+      });
+
+      // Navigation happens mid-commit: the write still lands.
+      authState = { ...authState, bookId: 'book-2' };
+      release();
+
+      let outcome!: ImportConfirmResult;
+      await act(async () => {
+        outcome = await pending;
+      });
+
+      // One note was durably written, so this is an interruption, not a
+      // zero-write stale result, and the queue holds exactly one entry.
+      expect(outcome).toMatchObject({ stale: false, interrupted: true, applied: 1 });
+      expect(mockPersist).toHaveBeenCalledTimes(1);
+      // The new reader must be untouched by the import.
+      expect(readerState.addHighlight).not.toHaveBeenCalled();
+      expect(readerState.addBookmark).not.toHaveBeenCalled();
+    });
+
+    it('stops before the next write when navigation follows the first commit', async () => {
+      // The UI update for the first committed note is the boundary at which
+      // the user leaves; the loop must not start the second write afterwards.
+      readerState.addHighlight.mockImplementationOnce(() => {
+        authState = { ...authState, bookId: 'book-2' };
+      });
+
+      const { result } = renderHook(() => useImportNotes());
+      let outcome!: ImportConfirmResult;
+      await act(async () => {
+        outcome = await result.current.confirmImport(parsedExport());
+      });
+
+      expect(outcome).toMatchObject({ stale: false, interrupted: true, applied: 1 });
+      // Exactly one durable write: no later writes reach the queue.
+      expect(mockPersist).toHaveBeenCalledTimes(1);
+      expect(readerState.addHighlight).toHaveBeenCalledTimes(1);
+      // The second note belongs to a reader the user already left.
+      expect(readerState.addBookmark).not.toHaveBeenCalled();
+    });
+
+    it('completes both notes without interrupting when the reader stays put', async () => {
+      const { result } = renderHook(() => useImportNotes());
+      let outcome!: ImportConfirmResult;
+      await act(async () => {
+        outcome = await result.current.confirmImport(parsedExport());
+      });
+      expect(outcome).toMatchObject({ stale: false, interrupted: false, applied: 2 });
+      expect(mockPersist).toHaveBeenCalledTimes(2);
+      expect(readerState.addHighlight).toHaveBeenCalledTimes(1);
+      expect(readerState.addBookmark).toHaveBeenCalledTimes(1);
+    });
   });
 });

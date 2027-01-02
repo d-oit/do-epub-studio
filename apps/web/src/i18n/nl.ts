@@ -1181,6 +1181,8 @@ export const nl: Record<TranslationKeys, TranslationValue> = {
   },
   'reader.import.partial':
     '{applied} van {total} geïmporteerd. Bevestig opnieuw om de rest opnieuw te proberen.',
+  'reader.import.interrupted':
+    'De import is gestopt nadat {applied} records op dit apparaat zijn opgeslagen, omdat het boek of de sessie is gewijzigd. Open het oorspronkelijke boek en bekijk het bestand opnieuw om de rest te importeren.',
   'reader.import.stale':
     'De pagina is gewijzigd tijdens het importeren. Niets is toegepast — controleer het voorbeeld en probeer het opnieuw.',
   'reader.import.tooLarge': 'Dit bestand is te groot om te importeren.',

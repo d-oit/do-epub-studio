@@ -37,11 +37,25 @@ export interface ImportConfirmFailure {
 }
 
 export interface ImportConfirmResult {
-  /** True when the session or book moved under the preview; nothing applied. */
+  /**
+   * True when the session or book moved under the preview and **no** note was
+   * durably written. This is the only state that may claim nothing was applied.
+   */
   stale: boolean;
+  /**
+   * Notes durably written (each one committed an annotation plus its offline
+   * queue entry). Counted at commit time, not at UI-update time, so a
+   * navigation during the import cannot under-report what reached storage.
+   */
   applied: number;
   skippedUnchanged: number;
   failures: ImportConfirmFailure[];
+  /**
+   * True when applying stopped because the book or session moved **after** at
+   * least one durable write. `applied` reports what was committed; the rest
+   * must be retried from a preview in the original book.
+   */
+  interrupted: boolean;
 }
 
 async function previewParamsFromLiveState(parsed: NotesExport, currentBookId: string) {
@@ -154,7 +168,7 @@ export function useImportNotes(): {
     const bookId = auth.bookId;
     const sessionToken = auth.sessionToken;
     if (!bookId || !sessionToken) {
-      return { stale: true, applied: 0, skippedUnchanged: 0, failures: [] };
+      return { stale: true, interrupted: false, applied: 0, skippedUnchanged: 0, failures: [] };
     }
 
     // Re-check live state immediately before applying: the preview may be
@@ -164,26 +178,56 @@ export function useImportNotes(): {
       parsed,
     });
     if (fresh.bookIdStatus === 'mismatch') {
-      return { stale: true, applied: 0, skippedUnchanged: 0, failures: [] };
+      return { stale: true, interrupted: false, applied: 0, skippedUnchanged: 0, failures: [] };
     }
 
     const state = useReaderStore.getState();
     let applied = 0;
     const failures: ImportConfirmFailure[] = [];
 
+    /** Whether the book or session moved away from the previewed one. */
+    const movedAway = (): boolean => {
+      const current = useAuthStore.getState();
+      return current.bookId !== bookId || current.sessionToken !== sessionToken;
+    };
+
+    /**
+     * Report a stopped import. `applied` is the durable-write count, so the
+     * zero-write "stale" message is reserved for imports that committed
+     * nothing; anything else is an interruption with a real count.
+     */
+    const stopped = (): ImportConfirmResult => ({
+      stale: applied === 0,
+      interrupted: applied > 0,
+      applied,
+      skippedUnchanged: fresh.counts.unchanged,
+      failures,
+    });
+
     for (const annotation of fresh.applicable) {
+      // Guard before every write: once the book or session moved, later writes
+      // would land in the wrong reader's storage.
+      if (movedAway()) return stopped();
+
       const entry = entryFromAnnotation(annotation, bookId);
       if (!entry) continue;
       try {
         await persistAnnotationCreation(entry, sessionToken);
       } catch (err) {
         failures.push({ id: annotation.id, type: annotation.type, error: String(err) });
+        // Guard after a rejected await too: a failed write must not be followed
+        // by further writes once the target moved.
+        if (movedAway()) return stopped();
         continue;
       }
-      const currentAuth = useAuthStore.getState();
-      if (currentAuth.bookId !== bookId || currentAuth.sessionToken !== sessionToken) {
-        return { stale: true, applied, skippedUnchanged: fresh.counts.unchanged, failures };
-      }
+      // Count the durable commit before any UI work, so navigation during the
+      // import cannot report fewer applied notes than storage holds.
+      applied += 1;
+
+      // Guard after the commit: the note is saved, but the reader state now
+      // belongs to a different book/session, so it must not be mutated.
+      if (movedAway()) return stopped();
+
       const nowIso = new Date().toISOString();
       if (annotation.type === 'highlight') {
         const entity: Highlight = {
@@ -224,10 +268,15 @@ export function useImportNotes(): {
         };
         state.addBookmark(entity);
       }
-      applied += 1;
     }
 
-    return { stale: false, applied, skippedUnchanged: fresh.counts.unchanged, failures };
+    return {
+      stale: false,
+      interrupted: false,
+      applied,
+      skippedUnchanged: fresh.counts.unchanged,
+      failures,
+    };
   }, []);
 
   return { previewNotesFile, confirmImport };

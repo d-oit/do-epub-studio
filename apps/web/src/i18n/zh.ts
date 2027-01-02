@@ -1112,6 +1112,8 @@ export const zh: Record<TranslationKeys, TranslationValue> = {
   'reader.import.importing': '正在导入…',
   'reader.import.done': { other: '已导入 {count} 条记录。已保存在本设备并加入同步队列。' },
   'reader.import.partial': '已导入 {applied} / {total} 条。再次确认可重试剩余部分。',
+  'reader.import.interrupted':
+    '由于书籍或会话发生变化，已在本设备保存 {applied} 条记录后停止导入。请打开原始书籍并重新预览文件以导入其余内容。',
   'reader.import.stale': '导入期间页面发生了变化。未应用任何内容——请检查预览后重试。',
   'reader.import.tooLarge': '该文件太大，无法导入。',
   'reader.import.empty': '该文件不包含可导入的记录。',
