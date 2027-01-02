@@ -16,8 +16,15 @@ overrides:
   zod: '>=4.6.6'
   cross-spawn: '>=7.1.0 <8.0.0'
   terser: '>=5.51.3'
-  workbox-build>glob: 14.0.9
-  '@joshwooding/vite-plugin-react-docgen-typescript>glob': 14.0.9
+  # glob: advisory GHSA range >=9.2.0 <15.0.14 (bypass in childrenIgnored) and
+  # >=10.4.0 <=15.0.4 (includeChildMatches leak). Both are patched at
+  # >=15.0.14, so the previous 14.0.9 pins were themselves vulnerable. Scoped
+  # per-parent overrides missed a third consumer (@sentry/bundler-plugins), so
+  # this is a single blanket override: the only requested majors are 14 and 15.
+  glob: '>=15.0.14 <16.0.0'
+  # minimatch: advisory for >=11.0.0 <11.0.25 (superlinear compile-time DoS).
+  # Scoped to the 11.x line so the 3.x/5.x consumers keep their own majors.
+  'minimatch@>=11.0.0 <11.0.25': '>=11.0.25 <12.0.0'
 allowBuilds:
   core-js: true
   es5-ext: true
