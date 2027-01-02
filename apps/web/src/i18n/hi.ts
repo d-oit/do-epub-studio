@@ -1168,6 +1168,8 @@ export const hi: Record<TranslationKeys, TranslationValue> = {
   },
   'reader.import.partial':
     '{total} में से {applied} आयात हुए। बाकी को फिर से आज़माने के लिए दोबारा पुष्टि करें।',
+  'reader.import.interrupted':
+    'पुस्तक या सत्र बदलने के कारण इस डिवाइस पर {applied} रिकॉर्ड सहेजने के बाद आयात रुक गया। मूल पुस्तक खोलें और शेष आयात करने के लिए फ़ाइल का पूर्वावलोकन फिर से करें।',
   'reader.import.stale':
     'आयात के दौरान पृष्ठ बदल गया। कुछ भी लागू नहीं हुआ — पूर्वावलोकन देखें और फिर कोशिश करें।',
   'reader.import.tooLarge': 'यह फ़ाइल आयात के लिए बहुत बड़ी है।',

@@ -1160,6 +1160,8 @@ export const ko: Record<TranslationKeys, TranslationValue> = {
   },
   'reader.import.partial':
     '{total}개 중 {applied}개를 가져왔습니다. 나머지를 다시 시도하려면 확정을 다시 누르세요.',
+  'reader.import.interrupted':
+    '책이나 세션이 변경되어 이 기기에 {applied}개를 저장한 후 가져오기를 중단했습니다. 원래 책을 열고 파일을 다시 미리 본 뒤 나머지를 가져오세요.',
   'reader.import.stale':
     '가져오는 중 페이지가 변경되었습니다. 아무것도 적용되지 않았습니다 — 미리 보기를 확인하고 다시 시도하세요.',
   'reader.import.tooLarge': '이 파일은 너무 커서 가져올 수 없습니다.',

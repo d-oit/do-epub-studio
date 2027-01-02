@@ -1302,6 +1302,8 @@ export const de: Record<TranslationKeys, TranslationValue> = {
   },
   'reader.import.partial':
     '{applied} von {total} importiert. Erneut bestätigen, um den Rest zu wiederholen.',
+  'reader.import.interrupted':
+    'Der Import wurde beendet, nachdem {applied} Einträge auf diesem Gerät gespeichert wurden, weil Buch oder Sitzung gewechselt haben. Öffne das ursprüngliche Buch und zeige die Vorschau erneut an, um den Rest zu importieren.',
   'reader.import.stale':
     'Die Seite hat sich während des Imports geändert. Nichts wurde übernommen — Vorschau prüfen und erneut versuchen.',
   'reader.import.tooLarge': 'Diese Datei ist zu groß zum Import.',
