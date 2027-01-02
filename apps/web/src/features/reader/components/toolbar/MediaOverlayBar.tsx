@@ -64,7 +64,13 @@ export function MediaOverlayBar({
   return (
     <section
       aria-label={t('reader.mediaOverlay.title')}
-      className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-surface border-b border-border shadow-xs text-foreground z-20 text-xs sm:text-sm"
+      // Sticks directly below the reader toolbar. The toolbar is `fixed` at
+      // `z-50` and the reader content deliberately flows underneath it, so an
+      // in-flow bar at y=0 sat behind the toolbar and every control on it was
+      // unclickable — the toolbar subtree intercepted the pointer events
+      // (issue #1771). `top-14` matches the toolbar's `h-14` row; the bar keeps
+      // `z-20` so it stays under the toolbar and every side panel.
+      className="sticky top-14 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-surface border-b border-border shadow-xs text-foreground z-20 text-xs sm:text-sm"
     >
       {/* Screen reader status live region */}
       <div className="sr-only" aria-live="polite" role="status">
