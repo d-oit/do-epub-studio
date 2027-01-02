@@ -1,5 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { createMinimalEpub, loginAsReader, mockReaderApi, waitForServiceWorkerActivation } from './fixtures';
+import {
+  createMinimalEpub,
+  loginAsReader,
+  mockReaderApi,
+  waitForServiceWorkerActivation,
+} from './fixtures';
 import {
   BOOK_FILE_CACHE_PATH,
   BOOK_SLUG,

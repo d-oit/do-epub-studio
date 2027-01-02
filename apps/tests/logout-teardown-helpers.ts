@@ -6,7 +6,12 @@ import { TEST_USER } from './fixtures';
 export const DB_NAME = 'do-epub-studio';
 export const DB_VERSION = 5;
 /** The four user-specific stores this spec seeds and then checks. */
-export const USER_STORES = ['annotations', 'readingInsights', 'feedbackDrafts', 'bookFiles'] as const;
+export const USER_STORES = [
+  'annotations',
+  'readingInsights',
+  'feedbackDrafts',
+  'bookFiles',
+] as const;
 
 export const BOOK_SLUG = 'logout-teardown-book';
 export const BOOK_ID = 'book-logout-teardown';
